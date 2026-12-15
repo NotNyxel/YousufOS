@@ -541,7 +541,7 @@ fn adhan_begin(app: AppHandle, mute_media: bool) {
     embed::pause_and_hide(&app);
     // Chrome (Netflix, Shahid...): pause its videos; it stays open behind the Adhan.
     if let Some(h) = app.state::<ChromeLink>().0.lock().unwrap().as_ref() {
-        held.chrome = h.send(cdp::Cmd::Eval(embed::PAUSE_JS.to_string()));
+        held.chrome = h.send(cdp::Cmd::Eval(PAUSE_JS.to_string()));
     }
     // mpv (Live TV, films): paused, not closed.
     if player::is_running(&app) {
@@ -555,6 +555,11 @@ fn adhan_begin(app: AppHandle, mute_media: bool) {
     }
     show_launcher(&app);
 }
+
+/// Pauses every playing video / sound on a page (Chrome or the embedded app), marking them so they can carry on later.
+pub(crate) const PAUSE_JS: &str = "document.querySelectorAll('video,audio').forEach(m=>{if(!m.paused){m.dataset.yosAdhan='1';m.pause()}})";
+/// Carries on with what PAUSE_JS paused.
+pub(crate) const PLAY_JS: &str = "document.querySelectorAll('video,audio').forEach(m=>{if(m.dataset.yosAdhan){delete m.dataset.yosAdhan;m.play().catch(()=>{})}})";
 
 /// What the Adhan paused, to carry on with it afterwards.
 #[derive(Default)]
@@ -601,7 +606,7 @@ fn adhan_end(app: AppHandle, resume: Option<bool>) {
     }
     if chrome_open {
         if let Some(h) = app.state::<ChromeLink>().0.lock().unwrap().as_ref() {
-            h.send(cdp::Cmd::Eval(embed::PLAY_JS.to_string()));
+            h.send(cdp::Cmd::Eval(PLAY_JS.to_string()));
             h.send(cdp::Cmd::Front);
         }
     }

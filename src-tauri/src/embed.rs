@@ -16,7 +16,7 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, WebviewBuilder, WebviewUrl,
 };
 
-use crate::LaunchOpts;
+use crate::{LaunchOpts, PAUSE_JS, PLAY_JS};
 
 pub const LABEL: &str = "app";
 
@@ -139,10 +139,6 @@ pub fn close(app: &AppHandle) -> bool {
     }
 }
 
-/// Pauses every playing video / sound on a page, marking them so they can carry on later.
-pub const PAUSE_JS: &str = "document.querySelectorAll('video,audio').forEach(m=>{if(!m.paused){m.dataset.yosAdhan='1';m.pause()}})";
-/// Carries on with what PAUSE_JS paused.
-pub const PLAY_JS: &str = "document.querySelectorAll('video,audio').forEach(m=>{if(m.dataset.yosAdhan){delete m.dataset.yosAdhan;m.play().catch(()=>{})}})";
 
 /// After the Adhan: show the app again and carry on with its video. False if none is open.
 pub fn resume_shown(app: &AppHandle) -> bool {
