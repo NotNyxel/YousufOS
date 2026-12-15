@@ -77,7 +77,11 @@ const ANDROID_COMMANDS = {
   },
   update_install: ({ path }) => {
     const r = android().installApk(path);
-    if (r === "permission") throw new Error("Allow YousufOS to install apps (the setting just opened), then press Install again.");
+    if (r === "permission") {
+      const e = new Error("YousufOS isn't allowed to install updates yet (Install unknown apps).");
+      e.code = "permission";
+      throw e;
+    }
     if (r) throw new Error(r);
   },
   system_action: ({ action }) => {
@@ -262,15 +266,40 @@ export async function system(action) {
   return invoke("system_action", { action });
 }
 
+// Sounds playing inside YousufOS itself (Qur'an recitation, music, Live TV in
+// the built-in player) that the Adhan paused, to carry on with afterwards.
+const pausedHere = new Set();
+const mediaHere = new Set();
+/** Media elements made with `new Audio()` register here so the Adhan can pause them. */
+export function trackMedia(el) {
+  if (el) mediaHere.add(el);
+  return el;
+}
+
 export async function adhanBegin(muteMedia) {
+  pausedHere.clear();
+  for (const m of [...document.querySelectorAll("video,audio"), ...mediaHere]) {
+    if (!m.paused && !m.dataset?.adhan) {
+      pausedHere.add(m);
+      m.pause();
+    }
+  }
   if (isAndroid()) {
-    android().playerCommand('["quit"]');
-    android().toFront();
+    const a = android();
+    if (a.adhanBegin) a.adhanBegin();
+    else {
+      a.playerCommand('["quit"]');
+      a.toFront();
+    }
   }
   if (isTauri()) return invoke("adhan_begin", { muteMedia }).catch(console.warn);
 }
-export async function adhanEnd() {
-  if (isTauri()) return invoke("adhan_end").catch(console.warn);
+/** resume: carry on with what was playing before the Adhan (the same video, from where it paused). */
+export async function adhanEnd(resume = true) {
+  if (resume) for (const m of pausedHere) m.play().catch(() => {});
+  pausedHere.clear();
+  if (isAndroid() && android().adhanDone) android().adhanDone(!!resume);
+  if (isTauri()) return invoke("adhan_end", { resume: !!resume }).catch(console.warn);
 }
 
 export async function setAutostart(enabled) {

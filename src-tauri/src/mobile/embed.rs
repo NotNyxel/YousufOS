@@ -13,4 +13,7 @@ pub fn close(_app: &AppHandle) -> bool {
     false
 }
 pub fn pause_and_hide(_app: &AppHandle) {}
+pub fn resume_shown(_app: &AppHandle) -> bool {
+    false
+}
 pub fn key(_app: &AppHandle, _name: &str) {}

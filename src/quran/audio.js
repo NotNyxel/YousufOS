@@ -2,7 +2,7 @@
 // being recited. One player for the whole launcher: it keeps going when you
 // leave the Qur'an page (a small "now reciting" chip shows on other pages).
 import { useSyncExternalStore } from "react";
-import { invoke, isTauri, localAudioUrl } from "../lib/platform";
+import { invoke, isTauri, localAudioUrl, trackMedia } from "../lib/platform";
 import { reciter as findReciter, streamUrl } from "./reciters";
 import { loadQuran } from "./data";
 
@@ -57,7 +57,7 @@ let basmalaBefore = new Set();
 
 function element() {
   if (!audio) {
-    audio = new Audio();
+    audio = trackMedia(new Audio());
     audio.preload = "auto";
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("playing", () => set({ playing: true, loading: false, error: "" }));

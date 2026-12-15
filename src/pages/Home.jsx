@@ -60,21 +60,21 @@ function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJ
       {onJellyfin && <JellyfinHomeRow settings={settings} onOpen={onJellyfin} onShown={setJfRow} />}
 
       {hadithOnly ? (
-        <div className="flex justify-end pb-[4.2rem] ps-[9rem] pe-[3.5rem]">{settings.showHadith && <HadithCard now={now} compact />}</div>
+        <div className="flex justify-end pb-[4.2rem] ps-[9rem] pe-[3.5rem]">{settings.showHadith && <HadithCard now={now} compact text={settings.hadithCardText} />}</div>
       ) : quranOnly ? (
         <div className="flex items-stretch gap-[1.6rem] pb-[4.2rem] ps-[9rem] pe-[3.5rem]">
-          <QuranCard now={now} wide className="flex-1" />
-          {settings.showHadith && <HadithCard now={now} compact />}
+          <QuranCard now={now} wide className="flex-1" text={settings.quranCardText} />
+          {settings.showHadith && <HadithCard now={now} compact text={settings.hadithCardText} />}
         </div>
       ) : focus ? (
         <div className="flex items-end gap-[1.6rem] pb-[1.6rem] ps-[8.5rem] pe-[3.5rem]">
           <div className="mb-[0.2rem] shrink-0">
             <FocusApps apps={apps} onLaunch={onLaunch} />
           </div>
-          <QuranCard now={now} className="mb-[2.6rem] flex-1" />
+          <QuranCard now={now} className="mb-[2.6rem] flex-1" text={settings.quranCardText} />
           {settings.showHadith && (
             <div className="mb-[2.6rem] shrink-0">
-              <HadithCard now={now} compact />
+              <HadithCard now={now} compact text={settings.hadithCardText} />
             </div>
           )}
         </div>
@@ -90,7 +90,7 @@ function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJ
           </section>
           {settings.showHadith && (
             <div className="mb-[2.6rem]">
-              <HadithCard now={now} compact />
+              <HadithCard now={now} compact text={settings.hadithCardText} />
             </div>
           )}
         </div>

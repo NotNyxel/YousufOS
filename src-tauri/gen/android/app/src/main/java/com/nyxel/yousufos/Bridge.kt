@@ -36,6 +36,104 @@ object Bridge {
     }
   }
 
+  // ---------------------------------------------------------- the Adhan
+  // When the Adhan starts, whatever is playing is paused (the YousufOS player
+  // stays open, paused; another app gets the remote's Pause key). When it
+  // ends, the same video carries on: the player comes back, or the app that
+  // was open is opened again and gets Play.
+  @Volatile var mainResumed = false
+  /** The last app YousufOS opened (YouTube, Netflix, Shahid...). */
+  @Volatile var lastApp: String? = null
+  /** True between the Adhan starting and finishing: the player pauses instead of closing. */
+  @Volatile var adhanHold = false
+  @Volatile private var heldAt = 0L
+  @Volatile private var interruptedApp: String? = null
+
+  fun holdForAdhan(ctx: Context) {
+    val now = System.currentTimeMillis()
+    if (adhanHold && now - heldAt < 20 * 60_000) return
+    adhanHold = true
+    heldAt = now
+    // Safety: if the Adhan screen never reports back, the player goes back to normal after 20 minutes.
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (adhanHold && heldAt == now) adhanHold = false }, 20 * 60_000L)
+    val p = player
+    if (p != null) {
+      interruptedApp = null
+      p.holdForAdhan()
+    } else if (!mainResumed) {
+      // Another app is on screen: pause it.
+      interruptedApp = lastApp
+      mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
+    } else {
+      interruptedApp = null
+    }
+  }
+
+  fun adhanDone(ctx: Context, resume: Boolean) {
+    if (!adhanHold) return
+    adhanHold = false
+    val p = player
+    val app = interruptedApp
+    interruptedApp = null
+    if (p != null) {
+      if (!resume) {
+        p.finishQuietly(); return
+      }
+      try {
+        ctx.startActivity(Intent(ctx, PlayerActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+          .putExtra(PlayerActivity.EXTRA_RESUME, true))
+      } catch (_: Exception) {
+      }
+      return
+    }
+    if (!resume || app == null) return
+    val pm = ctx.packageManager
+    val i = pm.getLeanbackLaunchIntentForPackage(app) ?: pm.getLaunchIntentForPackage(app) ?: return
+    try {
+      ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+      return
+    }
+    // Give the app a moment to come back, then press Play for it.
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY) }, 2200)
+  }
+
+  private fun mediaKey(ctx: Context, code: Int) {
+    try {
+      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+      am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    } catch (_: Exception) {
+    }
+  }
+
+  // ---------------------------------------------------------- updates
+  /**
+   * Android wants the person to confirm an update. Started from YousufOS's own
+   * screen (Android blocks screens opened from the background, which is why
+   * updates seemed to do nothing on some boxes), and the interface explains it.
+   */
+  fun confirmInstall(ctx: Context, confirm: Intent) {
+    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Bridge.emit("update-confirm", "{}")
+    val a = main
+    if (a != null) {
+      a.runOnUiThread {
+        try {
+          a.startActivity(confirm)
+        } catch (e: Exception) {
+          emit("update-failed", JSONObject().put("error", e.message ?: "confirm").put("code", "confirm").toString())
+        }
+      }
+      return
+    }
+    try {
+      ctx.startActivity(confirm)
+    } catch (_: Exception) {
+    }
+  }
+
   /** YousufOS (or its player) in front of whatever else is on screen. */
   fun toFront(ctx: Context) {
     val i = Intent(ctx, MainActivity::class.java)
@@ -172,7 +270,9 @@ class JsApi(private val act: MainActivity) {
     val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return false
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
-      act.startActivity(i); true
+      act.startActivity(i)
+      Bridge.lastApp = pkg
+      true
     } catch (_: Exception) {
       false
     }
@@ -215,6 +315,7 @@ class JsApi(private val act: MainActivity) {
       "overlay" -> listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri), Intent(Settings.ACTION_SETTINGS))
       "installs" -> if (Build.VERSION.SDK_INT >= 26) listOf(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri), Intent(Settings.ACTION_SECURITY_SETTINGS)) else listOf(Intent(Settings.ACTION_SECURITY_SETTINGS))
       "apps" -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+      "security" -> listOf(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
       "network" -> listOf(Intent(Settings.ACTION_WIFI_SETTINGS), Intent(Settings.ACTION_SETTINGS))
       "display" -> listOf(Intent(Settings.ACTION_DISPLAY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
       "sound" -> listOf(Intent(Settings.ACTION_SOUND_SETTINGS), Intent(Settings.ACTION_SETTINGS))
@@ -310,6 +411,73 @@ class JsApi(private val act: MainActivity) {
     else act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   }
 
+  // ------------------------------------------------------------- the Adhan
+  /** The Adhan is starting: pause what's playing (see Bridge.holdForAdhan). */
+  @JavascriptInterface
+  fun adhanBegin() {
+    Pip.stop()
+    Bridge.holdForAdhan(act.applicationContext)
+    Bridge.toFront(act)
+  }
+
+  /** The Adhan (and dua) finished: carry on with what was playing, or close it. */
+  @JavascriptInterface
+  fun adhanDone(resume: Boolean) = ui { Bridge.adhanDone(act, resume) }
+
+  // ------------------------------------------------------------- speech (dua voices)
+  private var tts: android.speech.tts.TextToSpeech? = null
+  private var ttsReady = false
+
+  private fun withTts(then: () -> Unit) {
+    val t = tts
+    if (t != null) {
+      if (ttsReady) then()
+      return
+    }
+    tts = android.speech.tts.TextToSpeech(act.applicationContext) { status ->
+      ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS
+      tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+        override fun onStart(id: String?) {}
+        override fun onDone(id: String?) = Bridge.emit("tts-done", JSONObject().put("id", id ?: "").toString())
+        @Deprecated("old API")
+        override fun onError(id: String?) = Bridge.emit("tts-done", JSONObject().put("id", id ?: "").put("error", true).toString())
+      })
+      if (ttsReady) then()
+      else Bridge.emit("tts-voices", "[]")
+    }
+  }
+
+  /** Arabic voices the TV can speak with; the answer arrives as the "tts-voices" event: [{id, name}]. */
+  @JavascriptInterface
+  fun ttsVoices() = ui {
+    withTts {
+      val arr = JSONArray()
+      try {
+        tts?.voices?.filter { it.locale.language == "ar" || it.locale.language == "ara" }?.sortedBy { it.name }?.forEach { v ->
+          val net = v.isNetworkConnectionRequired
+          arr.put(JSONObject().put("id", v.name).put("name", v.locale.displayCountry.ifEmpty { v.locale.displayLanguage } + " · " + v.name + (if (net) " (online)" else "")))
+        }
+      } catch (_: Exception) {
+      }
+      Bridge.emit("tts-voices", arr.toString())
+    }
+  }
+
+  /** Reads text aloud with one of those voices ("" = the TV's default Arabic voice). */
+  @JavascriptInterface
+  fun ttsSpeak(text: String, voice: String, rate: Float, id: String) = ui {
+    withTts {
+      val t = tts ?: return@withTts
+      t.language = java.util.Locale.forLanguageTag("ar")
+      if (voice.isNotEmpty()) t.voices?.firstOrNull { it.name == voice }?.let { t.voice = it }
+      t.setSpeechRate(if (rate > 0f) rate else 0.85f)
+      t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+  }
+
+  @JavascriptInterface
+  fun ttsStop() = ui { tts?.stop() }
+
   // ------------------------------------------------------------- prayer-time alarms
   /** [{at: epoch ms, kind}] - YousufOS comes to the front at these times. */
   @JavascriptInterface
@@ -341,10 +509,71 @@ class JsApi(private val act: MainActivity) {
    * script sets up) it updates without asking; otherwise Android shows its
    * "Update this app?" screen.
    */
+  /**
+   * Can YousufOS update itself? {allowed, restricted, silent, sdk}
+   * allowed: "Install unknown apps" is on for YousufOS; restricted: the TV
+   * blocks unknown apps for everyone (its own security setting); silent:
+   * updates install without a confirmation screen (Android 12+).
+   */
+  @JavascriptInterface
+  fun installStatus(): String {
+    val um = act.getSystemService(Context.USER_SERVICE) as android.os.UserManager
+    val restricted = um.hasUserRestriction(android.os.UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES) ||
+      (Build.VERSION.SDK_INT >= 29 && um.hasUserRestriction(android.os.UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY))
+    val allowed = if (Build.VERSION.SDK_INT >= 26) pm.canRequestPackageInstalls() else {
+      @Suppress("DEPRECATION")
+      Settings.Secure.getInt(act.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
+    }
+    val installer = try {
+      if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(act.packageName).installingPackageName else {
+        @Suppress("DEPRECATION")
+        pm.getInstallerPackageName(act.packageName)
+      }
+    } catch (_: Exception) {
+      null
+    }
+    return JSONObject().put("allowed", allowed && !restricted).put("restricted", restricted).put("sdk", Build.VERSION.SDK_INT)
+      .put("silent", Build.VERSION.SDK_INT >= 31 && installer == act.packageName).put("installer", installer ?: "").toString()
+  }
+
+  /**
+   * The other way to install an update: Android's classic "Install" screen
+   * (works on boxes whose installer ignores the normal way, e.g. some Xiaomi).
+   */
+  @JavascriptInterface
+  fun installApkScreen(path: String): String {
+    if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
+      openSettings("installs")
+      return "permission"
+    }
+    return try {
+      val dir = File(act.cacheDir, "updates").apply { mkdirs() }
+      val copy = File(dir, "YousufOS.apk")
+      File(path).copyTo(copy, overwrite = true)
+      val uri = FileProvider.getUriForFile(act, "${act.packageName}.fileprovider", copy)
+      @Suppress("DEPRECATION")
+      val i = Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+        .putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, act.packageName)
+      ui {
+        try {
+          act.startActivity(i)
+        } catch (e: Exception) {
+          Bridge.emit("update-failed", JSONObject().put("error", e.message ?: "install screen").toString())
+        }
+      }
+      ""
+    } catch (e: Exception) {
+      e.message ?: "install failed"
+    }
+  }
+
   @JavascriptInterface
   fun installApk(path: String): String {
     if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
-      openSettings("installs")
+      // Not opened here: an update found in the background mustn't throw the
+      // TV's settings over a film. The interface shows how to allow it.
       return "permission"
     }
     return try {
@@ -379,16 +608,21 @@ class InstallReceiver : android.content.BroadcastReceiver() {
       android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
         @Suppress("DEPRECATION")
         val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-          ctx.startActivity(confirm)
-        } catch (_: Exception) {
-        }
+        Bridge.confirmInstall(ctx, confirm)
       }
       android.content.pm.PackageInstaller.STATUS_SUCCESS -> {}
       else -> {
         val msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
-        Bridge.emit("update-failed", JSONObject().put("error", msg).toString())
+        // blocked / aborted: the interface offers the classic install screen next.
+        val code = when (status) {
+          android.content.pm.PackageInstaller.STATUS_FAILURE_BLOCKED -> "blocked"
+          android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> "aborted"
+          android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT -> "conflict"
+          android.content.pm.PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible"
+          android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE -> "storage"
+          else -> "failed"
+        }
+        Bridge.emit("update-failed", JSONObject().put("error", msg).put("code", code).toString())
       }
     }
   }

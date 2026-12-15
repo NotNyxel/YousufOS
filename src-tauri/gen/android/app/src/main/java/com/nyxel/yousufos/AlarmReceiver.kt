@@ -21,7 +21,8 @@ class AlarmReceiver : BroadcastReceiver() {
   override fun onReceive(ctx: Context, intent: Intent) {
     val kind = intent.getStringExtra(EXTRA_KIND) ?: "adhan"
     Pip.stop()
-    Bridge.player?.finishQuietly()
+    // Pause what's playing (it carries on after the Adhan); other alarms close the player.
+    if (kind == "adhan") Bridge.holdForAdhan(ctx) else Bridge.player?.finishQuietly()
     val i = Intent(ctx, MainActivity::class.java)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
       .putExtra(EXTRA_KIND, kind)

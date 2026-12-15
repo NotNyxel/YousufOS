@@ -6,6 +6,28 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.9.2 · 15 December 2026
+
+For the laptop, Windows and Android TV.
+
+### Adhan
+- **Whatever is playing pauses when the Adhan starts and carries on by itself afterwards**: the same video, from where it stopped. This works for YouTube, Netflix, Shahid and other TV apps on Android TV, for YousufOS's own player (Live TV, Jellyfin) and for Qur'an recitation and music. On the laptop it covers mpv, the apps opened in Chrome and the apps inside YousufOS. A live channel picks up at "now". You can turn this off in Settings → Prayer & Adhan → *Carry on watching after the Adhan*.
+- **The dua after the Adhan**: when the Adhan ends, «اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ…» is shown in the middle of the screen and read aloud. Settings → Prayer & Adhan → *Dua voice*: Kareem (built in), Kareem slower, any Arabic voice the TV or computer has, or text only.
+- Reminder banners (iftar, suhoor, Laylat al-Qadr, istighfar) are centred, including in Arabic, and show the Arabic text only.
+
+### Updates (Android TV)
+- Updates no longer fail without a word. If the TV hasn't allowed YousufOS to install updates ("Install unknown apps" / "Unknown sources"), YousufOS shows what to do and opens the right setting. When Android asks for confirmation, the "Update" screen now opens properly (on some boxes, Xiaomi especially, it used to be blocked). If Android's normal installer refuses, **Install another way** uses Android's classic install screen.
+- Settings → System → Updates shows whether this TV can update YousufOS by itself.
+
+### Live TV
+- **Many more channels**: the whole iptv-org catalogue plus the Free-TV list, which includes MBC 1, MBC 4, MBC 5, MBC Drama, MBC Bollywood and MBC Masr.
+- **Sort the channel lists by Type, Country or Language** (Settings → Live TV).
+- **Regions**: a checklist in Settings → Live TV picks which parts of the world appear in the lists and in search (the Gulf, the Middle East, North Africa, International and UK & North America to start with).
+- Android TV: an extra set of sound decoders (FFmpeg). These help channels whose sound was silent on the TV's own decoder.
+
+### Home screen
+- The Ayah of the day and Today's hadith each have their own text setting: Arabic and English, Arabic only, or English only (Settings → Home Screen).
+
 ## 1.9.1 · 24 November 2026
 
 For the laptop and Android TV.

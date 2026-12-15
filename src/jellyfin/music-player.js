@@ -1,6 +1,7 @@
 // Music plays inside YousufOS (an <audio> element; no separate window).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TICKS } from "./api";
+import { trackMedia } from "../lib/platform";
 
 export function useMusic(client) {
   const audio = useRef(null);
@@ -23,7 +24,7 @@ export function useMusic(client) {
   );
 
   useEffect(() => {
-    if (!audio.current) audio.current = new Audio();
+    if (!audio.current) audio.current = trackMedia(new Audio());
     const a = audio.current;
     const tick = () => {
       setState({ pos: a.currentTime || 0, duration: a.duration || 0, paused: a.paused });

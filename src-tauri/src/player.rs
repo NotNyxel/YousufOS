@@ -59,7 +59,20 @@ pub fn command(app: &AppHandle, args: &[&str]) {
             let _ = s.write_all(line.as_bytes());
         }
     }
-    #[cfg(not(unix))]
+    // Windows: mpv's IPC is a named pipe (mpv adds the \\.\pipe\ prefix to the path it's given).
+    #[cfg(windows)]
+    {
+        let socket = match app.state::<Player>().0.lock().unwrap().as_ref() {
+            Some(p) => p.socket.clone(),
+            None => return,
+        };
+        let pipe = format!(r"\\.\pipe\{}", socket.display());
+        if let Ok(mut s) = fs::OpenOptions::new().read(true).write(true).open(&pipe) {
+            let line = serde_json::json!({ "command": args }).to_string() + "\n";
+            let _ = s.write_all(line.as_bytes());
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
     let _ = (app, args);
 }
 

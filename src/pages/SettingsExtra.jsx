@@ -2,7 +2,7 @@
 // morning screen, picture-in-picture, updates and backups.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Globe, KeyRound, RefreshCw, Save, Send, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
+import { Download, Globe, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
 import CountryPicker from "../components/CountryPicker";
 import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
@@ -13,7 +13,7 @@ import { useI18n } from "../lib/settings-store";
 import { keyLabel } from "../lib/remote";
 import { newTopic, notifyPhones } from "../lib/notify";
 import { makeBackup, backupName, readBackup } from "../lib/backup";
-import { checkUpdate, installUpdate, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
+import { checkUpdate, installUpdate, installStatus, showUpdateHelp, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
 
 const newPin = () => {
   const a = new Uint32Array(1);
@@ -185,10 +185,12 @@ export function UpdatesRows({ settings, update, setStatus }) {
     try {
       await installUpdate(u, state.release, (step) => setStatus(step === "download" ? t("Downloading the update…") : isAndroid() || isWindows() ? t("Installing the update…") : t("Installing: enter your password when asked")));
     } catch (e) {
-      setStatus(String(e));
       setState({ ...state, busy: false });
+      if (isAndroid()) showUpdateHelp(e?.code === "permission" ? "permission" : "failed", String(e?.message || e));
+      else setStatus(String(e));
     }
   };
+  const can = isAndroid() ? installStatus() : null;
   const status = state?.busy
     ? t("Checking…")
     : state?.error
@@ -205,6 +207,15 @@ export function UpdatesRows({ settings, update, setStatus }) {
       <ToggleRow label="Check every day" value={u.auto !== false} onChange={(v) => update("updates.auto", v)} />
       {isAndroid() && (
         <ToggleRow label="Install updates automatically" hint={t("New versions install by themselves (never during a video or the Adhan)")} value={u.autoInstall !== false} onChange={(v) => update("updates.autoInstall", v)} />
+      )}
+      {can && (
+        <ActionRow label="Can this TV update YousufOS?" Icon={ShieldCheck}
+          hint={!can.allowed
+            ? t("No: “Install unknown apps” is off for YousufOS. Press to fix it")
+            : can.silent
+              ? t("Yes, by itself")
+              : t("Yes, after you press “Update” on Android's screen (this Android version always asks)")}
+          onAction={() => !can.allowed && showUpdateHelp("permission")} />
       )}
       <ActionRow label="GitHub repository" hint={repoName(u.repo) || DEFAULT_REPO} Icon={Pencil} onAction={() => setEditing("repo")} />
       <ActionRow label="GitHub token" hint={u.token ? t("Saved ({tail})", { tail: "…" + cleanToken(u.token).slice(-4) }) : t("Not needed for a public repository. For a private one: a fine-grained token with read access to its contents")} Icon={KeyRound} onAction={() => setEditing("token")} />

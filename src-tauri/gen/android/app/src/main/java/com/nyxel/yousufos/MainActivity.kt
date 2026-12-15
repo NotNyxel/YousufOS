@@ -56,11 +56,13 @@ class MainActivity : TauriActivity() {
   override fun onResume() {
     super.onResume()
     Bridge.main = this
+    Bridge.mainResumed = true
     Bridge.emit("android-resume", "{}")
   }
 
   override fun onPause() {
     super.onPause()
+    Bridge.mainResumed = false
     Bridge.emit("android-pause", "{}")
   }
 

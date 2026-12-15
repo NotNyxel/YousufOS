@@ -1,3 +1,4 @@
+import { trackMedia } from "./platform";
 // Ambient sound for the living room. Everything except the Qur'an option is
 // generated live with the Web Audio API: no audio files, no licences, and it
 // never repeats exactly.
@@ -260,7 +261,7 @@ const SCENES = {
 function startQuran(id) {
   const reciter = RECITERS[id];
   let i = Math.floor(Math.random() * SURAHS.length);
-  audioEl = new Audio();
+  audioEl = trackMedia(new Audio());
   audioEl.volume = Math.min(1, volume * 1.1);
   const next = () => {
     const n = String(SURAHS[i++ % SURAHS.length]).padStart(3, "0");

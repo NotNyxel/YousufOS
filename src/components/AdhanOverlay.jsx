@@ -5,6 +5,7 @@ import { prayerWallpaper } from "../lib/wallpapers";
 import { adhanBegin, adhanEnd, localAudioUrl, playableUrl } from "../lib/platform";
 import { formatTime } from "../lib/prayer";
 import { IFTAR_DUA } from "../lib/ramadan";
+import { DUA_AFTER_ADHAN, speakDua } from "../lib/dua-voice";
 import { useI18n } from "../lib/settings-store";
 
 // Bundled recordings live in public/adhan; a file with the same name in
@@ -39,6 +40,8 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
   const { t, locale } = useI18n();
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  // "adhan", then "dua": the dua after the Adhan, read aloud (Settings → Adhan).
+  const [phase, setPhase] = useState("adhan");
   const closeRef = useRef(onClose);
   useLayoutEffect(() => {
     closeRef.current = onClose;
@@ -60,12 +63,26 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
     let fallback;
     let i = 0;
     let cancelled = false;
+    let dua = null;
+    let duaTimer;
     const blobs = [];
+    const withDua = settings.adhan.dua !== false;
+    const startDua = () => {
+      if (cancelled) return;
+      if (!withDua) return closeRef.current();
+      setPlaying(false);
+      setPhase("dua");
+      const voice = settings.adhan.duaVoice || "kareem";
+      dua = speakDua(voice, settings.adhan.volume);
+      // Text only: long enough to read it; with a voice: a few seconds after it ends.
+      if (voice === "off") duaTimer = setTimeout(() => closeRef.current(), 25000);
+      else dua.done.then(() => !cancelled && (duaTimer = setTimeout(() => closeRef.current(), 5000)));
+    };
     const tryNext = async () => {
       if (cancelled) return;
       if (i >= sources.length) {
         // No audio file available: keep the notice up for a minute.
-        fallback = setTimeout(() => closeRef.current(), 60000);
+        fallback = setTimeout(startDua, 60000);
         return;
       }
       let src;
@@ -80,7 +97,10 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
       audio.play().then(() => setPlaying(true), tryNext);
     };
     audio.onerror = () => tryNext();
-    audio.onended = () => setTimeout(() => closeRef.current(), 4000);
+    audio.onended = () => {
+      setPlaying(false);
+      fallback = setTimeout(startDua, withDua ? 1500 : 4000);
+    };
     adhanSource(settings.adhan, prayer.key)
       .then((s) => {
         sources = s.list;
@@ -92,9 +112,12 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
       cancelled = true;
       blobs.forEach((u) => URL.revokeObjectURL(u));
       clearTimeout(fallback);
+      clearTimeout(duaTimer);
+      dua?.stop();
       audio.onerror = null;
+      audio.onended = null;
       audio.pause();
-      adhanEnd();
+      adhanEnd(settings.adhan.resumeMedia !== false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -113,15 +136,26 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
         <div className="breathe flex h-[7rem] w-[7rem] items-center justify-center rounded-full bg-accent/20 ring-1 ring-accent/50">
           <MosqueIcon className="h-[3.6rem] w-[3.6rem] text-accent" strokeWidth={1.5} />
         </div>
-        <div className="mt-[2rem] text-[6.5rem] font-bold leading-none tracking-tight">{t(prayer.en)}</div>
-        <div className="arabic mt-[1rem] text-[3rem] font-semibold text-accent">حان الآن موعد أذان {prayer.ar}</div>
-        <div className="mt-[1.2rem] text-[1.8rem] text-white/75">{t("The Adhan has begun")} · {formatTime(prayer.time, settings.clock24, locale)}</div>
-        <div className="mt-[0.4rem] text-[1.2rem] text-white/50">{settings.location.label}</div>
+        {phase === "dua" ? (
+          <>
+            <div className="mt-[2rem] text-[3.2rem] font-bold leading-none tracking-tight">{t(prayer.en)}</div>
+            <div className="mx-auto mt-[2.2rem] flex w-[min(78rem,90vw)] flex-col items-center rounded-[1.8rem] bg-black/40 px-[3rem] py-[2rem] text-center ring-1 ring-accent/40">
+              <div className="text-[1rem] font-bold uppercase tracking-[0.2em] text-accent">{t("Dua after the Adhan")}</div>
+              <div dir="rtl" className="quran mt-[0.8rem] w-full text-center text-[3rem] leading-[1.8]">{DUA_AFTER_ADHAN.ar}</div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mt-[2rem] text-[6.5rem] font-bold leading-none tracking-tight">{t(prayer.en)}</div>
+            <div className="arabic mt-[1rem] text-[3rem] font-semibold text-accent">حان الآن موعد أذان {prayer.ar}</div>
+            <div className="mt-[1.2rem] text-[1.8rem] text-white/75">{t("The Adhan has begun")} · {formatTime(prayer.time, settings.clock24, locale)}</div>
+            <div className="mt-[0.4rem] text-[1.2rem] text-white/50">{settings.location.label}</div>
+          </>
+        )}
         {iftar && (
-          <div className="mt-[2rem] max-w-[60rem] rounded-[1.6rem] bg-black/35 px-[2.4rem] py-[1.2rem] ring-1 ring-accent/40">
+          <div className="mx-auto mt-[2rem] flex w-max max-w-[min(60rem,90vw)] flex-col items-center rounded-[1.6rem] bg-black/35 px-[2.4rem] py-[1.2rem] text-center ring-1 ring-accent/40">
             <div className="text-[1rem] font-bold uppercase tracking-[0.2em] text-accent">{t("Iftar time")} · {t("Dua for breaking the fast")}</div>
-            <div dir="rtl" className="quran mt-[0.4rem] text-[2.4rem] leading-[1.7]">{IFTAR_DUA.ar}</div>
-            <div className="text-[1.2rem] text-white/75">{t(IFTAR_DUA.en)}</div>
+            <div dir="rtl" className="quran mt-[0.4rem] w-full text-center text-[2.4rem] leading-[1.7]">{IFTAR_DUA.ar}</div>
           </div>
         )}
 
@@ -143,7 +177,7 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
           onClick={onClose}
           className="focus-row mt-[3rem] rounded-full border border-white/25 bg-white/10 px-[2.4rem] py-[1rem] text-[1.25rem] font-semibold backdrop-blur"
         >
-          {playing ? t("Stop Adhan") : t("Dismiss")}
+          {phase === "dua" ? t("Close") : playing ? t("Stop Adhan") : t("Dismiss")}
         </button>
       </div>
     </div>

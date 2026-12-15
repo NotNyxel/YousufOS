@@ -1,6 +1,7 @@
 package com.nyxel.yousufos
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -89,6 +90,10 @@ object Media {
  * (media-progress, media-closed, player-closed, media-key).
  */
 class PlayerActivity : ComponentActivity() {
+  companion object {
+    const val EXTRA_RESUME = "yousufos.resume"
+  }
+
   private lateinit var req: JSONObject
   private lateinit var player: ExoPlayer
   private lateinit var view: PlayerView
@@ -120,7 +125,16 @@ class PlayerActivity : ComponentActivity() {
     WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
 
     val headers = Media.headers(req.optJSONObject("headers"))
-    player = ExoPlayer.Builder(this).setMediaSourceFactory(Media.sourceFactory(this, headers, req.optString("userAgent"), if (live) req.optString("proxy") else null)).build()
+    // FFmpeg's audio decoders (AAC, AC-3, MP2, DTS...) as well as the TV's own:
+    // some channels' sound is silent on a TV's built-in decoder. Live TV uses
+    // FFmpeg first; films use the TV's decoder and FFmpeg when it can't.
+    val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(this)
+      .setEnableDecoderFallback(true)
+      .setExtensionRendererMode(
+        if (live) androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+        else androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
+      )
+    player = ExoPlayer.Builder(this, renderers).setMediaSourceFactory(Media.sourceFactory(this, headers, req.optString("userAgent"), if (live) req.optString("proxy") else null)).build()
     view = PlayerView(this).apply {
       player = this@PlayerActivity.player
       setShutterBackgroundColor(Color.BLACK)
@@ -402,12 +416,40 @@ class PlayerActivity : ComponentActivity() {
     finish()
   }
 
-  /** Replaced by another video or stopped for the Adhan. */
+  /** Replaced by another video. */
   fun finishQuietly() = close()
+
+  // ------------------------------------------------------------- the Adhan
+  private var heldForAdhan = false
+
+  /** The Adhan is starting: pause and wait behind YousufOS (Bridge.adhanDone brings it back). */
+  fun holdForAdhan() {
+    heldForAdhan = true
+    if (::player.isInitialized) player.playWhenReady = false
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    if (intent.getBooleanExtra(EXTRA_RESUME, false) && heldForAdhan) {
+      heldForAdhan = false
+      if (!::player.isInitialized) return
+      // A live channel continues from "now" (reloaded), a film from where it was paused.
+      if (live) playChannel() else {
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        player.playWhenReady = true
+      }
+      progress(force = true)
+    }
+  }
 
   override fun onStop() {
     super.onStop()
-    // Home pressed, or another app opened over the player: stop playing.
+    // Covered by the Adhan: stay paused. Home pressed, or another app opened over the player: stop playing.
+    if (!isFinishing && (heldForAdhan || Bridge.adhanHold)) {
+      heldForAdhan = true
+      if (::player.isInitialized) player.playWhenReady = false
+      return
+    }
     if (!isFinishing) close()
   }
 

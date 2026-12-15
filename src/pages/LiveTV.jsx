@@ -5,6 +5,7 @@ import TextEntry from "../components/TextEntry";
 import TvPlayer from "../components/TvPlayer";
 import { allChannels, matchChannels } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
+import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
 import { focusDefault, focusEl } from "../lib/nav";
 import { invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
 import { keyLabel } from "../lib/remote";
@@ -101,8 +102,25 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
 }
 
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const iptv = settings.iptv;
+  // The catalogue's chips: by type, country or language (Settings → Live TV).
+  const groupBy = iptv.groupBy || "type";
+  const regionsKey = (iptv.regions || DEFAULT_REGIONS).join(",");
+  const [catalog, setCatalog] = useState({ key: "", status: "loading", groups: [] });
+  const catalogKey = `${groupBy}|${regionsKey}|${lang}`;
+  useEffect(() => {
+    if (kids) return;
+    let alive = true;
+    loadCatalog(groupBy, regionsKey.split(",").filter(Boolean), lang)
+      .then((groups) => alive && setCatalog({ key: catalogKey, status: "ok", groups }))
+      .catch(() => alive && setCatalog({ key: catalogKey, status: "error", groups: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [kids, groupBy, regionsKey, lang, catalogKey]);
+  const groups = catalog.key === catalogKey ? catalog.groups : [];
+  const catalogStatus = catalog.key === catalogKey ? catalog.status : "loading";
   // Android TV: always the TV's own video player (plays nearly every stream).
   const player = isAndroid() ? "mpv" : iptv.player || "auto";
   const sources = useMemo(
@@ -110,8 +128,13 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       kids
         ? // Kids profile: children's channels and the Qur'an channels only.
           [SOURCES.find((x) => x.id === "kids"), { id: "kidsquran", label: "Qur'an & Sunnah", channels: OFFICIAL.filter((c) => c.group === "Islamic") }]
-        : [{ id: "fav", label: "Favourites" }, ...SOURCES, ...(iptv.playlists || [])],
-    [iptv.playlists, kids],
+        : [
+            { id: "fav", label: "Favourites" },
+            SOURCES[0], // official channels
+            ...groups.map((g) => ({ id: g.key, label: g.label, channels: g.channels })),
+            ...(iptv.playlists || []),
+          ],
+    [iptv.playlists, kids, groups, groupBy],
   );
   // 1.3 opens on the new official channels once; after that, the last list used.
   const [sourceId, setSourceId] = useState(kids ? "kids" : iptv.v13 && iptv.source ? iptv.source : "official");
@@ -286,7 +309,8 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         {(status === "ok" || query) && <div className="text-[1.05rem] text-ink-faint">{t("{n} channels", { n: channels.length })}</div>}
       </div>
 
-      <div className="mt-[1.4rem] flex flex-wrap gap-[0.6rem]">
+      {/* Many chips (countries, languages): one row that scrolls sideways. */}
+      <div className={`mt-[1.4rem] flex gap-[0.6rem] ${sources.length > 16 ? "no-scrollbar -mx-[0.6rem] overflow-x-auto px-[0.6rem] py-[0.5rem] [&>*]:shrink-0" : "flex-wrap"}`}>
         <button
           data-nav
           onClick={() => setTyping(true)}
@@ -325,6 +349,12 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             </button>
           );
         })}
+        {!kids && catalogStatus !== "ok" && (
+          <div className="flex items-center gap-[0.5rem] px-[0.8rem] py-[0.6rem] text-[1rem] text-ink-faint">
+            {catalogStatus === "loading" ? <LoaderCircle className="h-[1.1rem] w-[1.1rem] animate-spin" /> : null}
+            {catalogStatus === "loading" ? t("Loading channel lists…") : t("Couldn't load the channel lists. Check the internet connection.")}
+          </div>
+        )}
       </div>
 
       {notice && <div className="mt-[1rem] rounded-[0.9rem] bg-accent/15 px-[1.1rem] py-[0.7rem] text-[1.05rem] text-accent">{notice}</div>}

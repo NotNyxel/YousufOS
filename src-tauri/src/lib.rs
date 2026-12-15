@@ -520,15 +520,35 @@ fn expand_path(app: AppHandle, path: String) -> String {
 /// Prayer time: pause whatever is playing and put the launcher on top.
 #[tauri::command]
 fn adhan_begin(app: AppHandle, mute_media: bool) {
+    let mut held = AdhanHeld::default();
     if mute_media {
         #[cfg(target_os = "linux")]
-        let _ = Command::new("playerctl").args(["--all-players", "pause"]).status();
+        {
+            // Remember which players were playing, to carry on with them afterwards.
+            if let Ok(o) = Command::new("playerctl").args(["--all-players", "-f", "{{playerName}}|{{status}}", "metadata"]).output() {
+                held.playerctl = String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .filter_map(|l| l.split_once('|'))
+                    .filter(|(_, s)| s.trim() == "Playing")
+                    .map(|(n, _)| n.trim().to_string())
+                    .collect();
+            }
+            let _ = Command::new("playerctl").args(["--all-players", "pause"]).status();
+        }
     }
     // The embedded app sits on top of the launcher: pause and hide it.
+    held.embed = embed::is_open(&app);
     embed::pause_and_hide(&app);
-    if player::stop(&app) {
-        let _ = app.emit("player-closed", serde_json::json!({ "error": false }));
+    // Chrome (Netflix, Shahid...): pause its videos; it stays open behind the Adhan.
+    if let Some(h) = app.state::<ChromeLink>().0.lock().unwrap().as_ref() {
+        held.chrome = h.send(cdp::Cmd::Eval(embed::PAUSE_JS.to_string()));
     }
+    // mpv (Live TV, films): paused, not closed.
+    if player::is_running(&app) {
+        player::command(&app, &["set_property", "pause", "yes"]);
+        held.player = true;
+    }
+    *app.state::<AdhanHolder>().0.lock().unwrap() = Some(held);
     #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_always_on_top(true);
@@ -536,15 +556,63 @@ fn adhan_begin(app: AppHandle, mute_media: bool) {
     show_launcher(&app);
 }
 
-/// Adhan finished: close the streaming app and return to the launcher.
+/// What the Adhan paused, to carry on with it afterwards.
+#[derive(Default)]
+pub(crate) struct AdhanHeld {
+    #[allow(dead_code)]
+    playerctl: Vec<String>,
+    embed: bool,
+    chrome: bool,
+    player: bool,
+}
+#[derive(Default)]
+pub(crate) struct AdhanHolder(Mutex<Option<AdhanHeld>>);
+
+/// Adhan (and its dua) finished. resume: carry on with what was playing
+/// (the same video, from where it paused); otherwise close it as before.
 #[tauri::command]
-fn adhan_end(app: AppHandle) {
-    if close_apps(&app) {
-        let _ = app.emit("app-closed", ());
-    }
+fn adhan_end(app: AppHandle, resume: Option<bool>) {
+    let held = app.state::<AdhanHolder>().0.lock().unwrap().take().unwrap_or_default();
     #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_always_on_top(false);
+    }
+    if !resume.unwrap_or(true) {
+        if close_apps(&app) {
+            let _ = app.emit("app-closed", ());
+        }
+        if held.player && player::stop(&app) {
+            let _ = app.emit("player-closed", serde_json::json!({ "error": false }));
+        }
+        show_launcher(&app);
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    for name in &held.playerctl {
+        let _ = Command::new("playerctl").args(["-p", name, "play"]).status();
+    }
+    if held.embed && embed::resume_shown(&app) {
+        return;
+    }
+    let chrome_open = held.chrome && app.state::<Running>().0.lock().unwrap().is_some();
+    let player_open = held.player && player::is_running(&app);
+    if player_open {
+        player::command(&app, &["set_property", "pause", "no"]);
+    }
+    if chrome_open {
+        if let Some(h) = app.state::<ChromeLink>().0.lock().unwrap().as_ref() {
+            h.send(cdp::Cmd::Eval(embed::PLAY_JS.to_string()));
+            h.send(cdp::Cmd::Front);
+        }
+    }
+    if player_open || chrome_open {
+        // Step aside so the video is in front again (the launcher comes back when it closes).
+        #[cfg(desktop)]
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.set_fullscreen(false);
+            let _ = w.minimize();
+        }
+        return;
     }
     show_launcher(&app);
 }
@@ -1125,6 +1193,7 @@ pub fn run() {
     builder
         .manage(Running::default())
         .manage(ChromeLink::default())
+        .manage(AdhanHolder::default())
         .manage(Current::default())
         .manage(player::Player::default())
         .register_asynchronous_uri_scheme_protocol("iptv", |_ctx, request, responder| {

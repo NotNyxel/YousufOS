@@ -31,7 +31,8 @@ import CastPhoto from "./components/CastPhoto";
 import MorningScreen from "./components/MorningScreen";
 import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/admin-bridge";
 import { notifyPhones } from "./lib/notify";
-import { checkUpdate, installUpdate } from "./lib/updates";
+import { checkUpdate, installUpdate, showUpdateHelp } from "./lib/updates";
+import UpdateHelp from "./components/UpdateHelp";
 import { useSettings } from "./lib/settings-store";
 import { applyFonts } from "./lib/fonts";
 import { startAmbient, stopAmbient, setAmbientVolume } from "./lib/ambient";
@@ -659,7 +660,8 @@ export default function App() {
       listen("remote-button", (b) => isAndroid() && android().key(String(b))),
       listen("bring-to-front", () => isAndroid() && android().toFront()),
       listen("android-alarm", () => setScreensaver(null)),
-      listen("update-failed", (e) => setToast(t("The update didn't install: {error}", { error: e?.error || "" }))),
+      // Android shows its own help for this (components/UpdateHelp).
+      listen("update-failed", (e) => !isAndroid() && setToast(t("The update didn't install: {error}", { error: e?.error || "" }))),
       listen("volume", (level) => setVolume({ level, at: Date.now() })),
       listen("gamepad-connected", (name) => setToast(t("Controller connected: {name}", { name }))),
       listen("app-moved-to-chrome", () => setToast(t("This video is protected, so it opened in Chrome"))),
@@ -862,6 +864,12 @@ export default function App() {
   }, [minute, settings.morning, loaded]);
 
   // ---- Daily update check -------------------------------------------------
+  // "Try again" in the update help: check (and install) at the next minute.
+  useEffect(() => {
+    const retry = () => update("updates.lastCheck", 0);
+    window.addEventListener("yos-update-retry", retry);
+    return () => window.removeEventListener("yos-update-retry", retry);
+  }, [update]);
   useEffect(() => {
     const u = settings.updates;
     // Android TV installs updates by itself, so it looks more often.
@@ -877,7 +885,11 @@ export default function App() {
           return;
         }
         setToast(t("Updating YousufOS to {version}…", { version: r.latest }));
-        installUpdate(u, r.release).catch((e) => setToast(t("The update didn't install: {error}", { error: String(e?.message || e) })));
+        installUpdate(u, r.release).catch((e) => {
+          // Never fail quietly: say what's wrong and how to fix it.
+          if (e?.code === "permission") showUpdateHelp("permission");
+          else showUpdateHelp("failed", String(e?.message || e));
+        });
         return;
       }
       setToast(t("YousufOS {version} is available: Settings → System → Updates", { version: r.latest }));
@@ -993,6 +1005,7 @@ export default function App() {
       {launching && <LaunchSplash app={launching} />}
       {volume && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}
       {screensaver && !lockReason && <Screensaver mode={screensaver} fallback={builtIn} settings={settings} schedule={schedule} wallpapers={wallpapers} />}
+      {isAndroid() && <UpdateHelp onToast={setToast} />}
       {reminder && !adhan && <ReminderBanner reminder={reminder} volume={settings.adhan.volume} onDone={() => setReminder(null)} />}
       {doorbell && <DoorbellBanner key={doorbell.at} name={doorbell.name} seconds={doorbell.seconds} onDone={() => setDoorbell(null)} />}
       {sleepMenu && (

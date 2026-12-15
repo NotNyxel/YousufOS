@@ -45,18 +45,19 @@ export default function ReminderBanner({ reminder, volume, onDone }) {
     };
   }, [takbir, reminder.sound, reminder.duration, volume]);
 
+  // left (not start): centred the same way in Arabic, where "start" is the right edge.
   return (
     <div
-      className="glass-strong fixed start-1/2 top-[2.2rem] z-[85] flex max-w-[64rem] items-center gap-[1.6rem] rounded-[1.6rem] px-[2.2rem] py-[1.2rem] shadow-[0_1.5rem_4rem_rgb(0_0_0/0.5)]"
+      className="glass-strong fixed left-1/2 top-[2.2rem] z-[85] flex w-max max-w-[min(64rem,92vw)] flex-col items-center rounded-[1.6rem] px-[2.6rem] py-[1.2rem] text-center shadow-[0_1.5rem_4rem_rgb(0_0_0/0.5)]"
       style={{ animation: "banner-in 700ms cubic-bezier(.2,.7,.2,1) both" }}
     >
-      <div className="breathe h-[0.7rem] w-[0.7rem] shrink-0 rounded-full bg-accent" />
-      <div className="min-w-0">
-        {takbir && <div className="text-[0.85rem] font-bold uppercase tracking-[0.18em] text-accent">{t("Takbir")} · {t(reminder.eid)}</div>}
-        {reminder.title && <div className="mb-[0.6rem] text-[0.85rem] font-bold uppercase tracking-[0.18em] text-accent">{reminder.title}</div>}
-        <div className={`quran leading-[1.6] text-ink ${takbir ? "text-[2.2rem]" : "text-[2.4rem]"}`}>{reminder.ar}</div>
-        <div className="text-[1.05rem] text-ink-dim">{t(reminder.en)}</div>
-      </div>
+      {(takbir || reminder.title) && (
+        <div className="mb-[0.5rem] flex items-center justify-center gap-[0.7rem] text-[0.85rem] font-bold uppercase tracking-[0.18em] text-accent">
+          <span className="breathe h-[0.6rem] w-[0.6rem] shrink-0 rounded-full bg-accent" />
+          {takbir ? `${t("Takbir")} · ${t(reminder.eid)}` : reminder.title}
+        </div>
+      )}
+      <div className={`quran text-center leading-[1.6] text-ink ${takbir ? "text-[2.2rem]" : "text-[2.4rem]"}`}>{reminder.ar}</div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // New versions from GitHub releases (see README → Updates).
-import { invoke, isAndroid, isTauri, isWindows } from "./platform";
+import { android, invoke, isAndroid, isTauri, isWindows } from "./platform";
 
 // The package for this TV: the Android .apk or the Ubuntu .deb.
 const pkgOf = (r) => (isAndroid() ? r?.apk : isWindows() ? r?.exe : r?.deb);
@@ -35,9 +35,27 @@ export async function checkUpdate(cfg) {
     return { current: CURRENT, error: String(e) };
   }
 }
+// The last update downloaded (Android: "Install another way" uses it).
+let downloaded = "";
+export const lastDownload = () => downloaded;
 export async function installUpdate(cfg, release, onStep) {
   onStep?.("download");
-  const path = await invoke("update_download", { token: cleanToken(cfg.token), debUrl: pkgOf(release).url, debName: pkgOf(release).name, sumsUrl: release.sums || null });
+  const path = (downloaded = await invoke("update_download", { token: cleanToken(cfg.token), debUrl: pkgOf(release).url, debName: pkgOf(release).name, sumsUrl: release.sums || null }));
   onStep?.("install");
   await invoke("update_install", { path });
+}
+
+/** Android: opens the on-screen update help. reason "permission" | "failed", error text. */
+export function showUpdateHelp(reason, error = "") {
+  window.dispatchEvent(new CustomEvent("yos-update-help", { detail: { reason, error } }));
+}
+
+/** Android: {allowed, restricted, silent, sdk} - can this TV update YousufOS by itself? */
+export function installStatus() {
+  if (!isAndroid()) return null;
+  try {
+    return JSON.parse(android().installStatus?.() || "null");
+  } catch {
+    return null;
+  }
 }

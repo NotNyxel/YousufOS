@@ -15,7 +15,7 @@ export default function DoorbellBanner({ name, seconds, onDone }) {
   }, [seconds]);
   return (
     <div
-      className="glass-strong fixed start-1/2 top-[2.2rem] z-[86] flex items-center gap-[1.2rem] rounded-[1.6rem] px-[2rem] py-[1.1rem] shadow-[0_1.5rem_4rem_rgb(0_0_0/0.5)]"
+      className="glass-strong fixed left-1/2 top-[2.2rem] z-[86] flex items-center gap-[1.2rem] rounded-[1.6rem] px-[2rem] py-[1.1rem] shadow-[0_1.5rem_4rem_rgb(0_0_0/0.5)]"
       style={{ animation: "banner-in 600ms cubic-bezier(.2,.7,.2,1) both" }}
     >
       <span className="breathe flex h-[3rem] w-[3rem] items-center justify-center rounded-full bg-amber-400/25">

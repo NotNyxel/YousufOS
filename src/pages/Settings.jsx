@@ -20,6 +20,8 @@ import { AndroidRows } from "./SettingsAndroid";
 import { THEMES } from "../lib/themes";
 import { DEFAULT_APPS } from "../lib/apps";
 import { focusEl } from "../lib/nav";
+import { BUILTIN_VOICES, deviceVoices, speakDua } from "../lib/dua-voice";
+import { DEFAULT_REGIONS, REGIONS, displayName } from "../lib/catalog";
 
 const SECTIONS = [
   { id: "language", label: "Language", Icon: Languages },
@@ -203,7 +205,15 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <SectionTitle>Home screen</SectionTitle>
         <ToggleRow isDefault label="Show app cards" hint={showQuran && showApps ? "One large app card (← → to switch) next to the Ayah of the day" : "Your pinned apps"} value={showApps} onChange={(v) => update("showApps", v)} />
         <ToggleRow label="Show the Ayah of the day" hint="Qur'an verse with translation and tafsir" value={showQuran} onChange={(v) => update("showQuran", v)} />
+        {showQuran && (
+          <OptionRow label="Ayah of the day: text" value={settings.quranCardText || "both"} onChange={(v) => update("quranCardText", v)}
+            options={[{ value: "both", label: "Arabic and English" }, { value: "ar", label: "Arabic only" }, { value: "en", label: "English only" }]} />
+        )}
         <ToggleRow label="Show today's hadith" hint="A short authentic hadith that changes daily" value={settings.showHadith} onChange={(v) => update("showHadith", v)} />
+        {settings.showHadith && (
+          <OptionRow label="Today's hadith: text" value={settings.hadithCardText || "both"} onChange={(v) => update("hadithCardText", v)}
+            options={[{ value: "both", label: "Arabic and English" }, { value: "ar", label: "Arabic only" }, { value: "en", label: "English only" }]} />
+        )}
         <ToggleRow label="Show news ticker" value={settings.news.enabled} onChange={(v) => update("news.enabled", v)} />
         <ToggleRow label="Show weather" hint="Today's temperature for your location, under the clock" value={settings.showWeather !== false} onChange={(v) => update("showWeather", v)} />
       </>
@@ -283,6 +293,9 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <SliderRow label="Volume" value={Math.round(settings.adhan.volume * 100)} min={0} max={100} step={5} format={(v) => `${v}%`}
           onChange={(v) => update("adhan.volume", v / 100)} />
         <ToggleRow label="Pause other media during Adhan" hint="Pauses YouTube, Netflix etc. and brings YousufOS to the front" value={settings.adhan.muteMedia} onChange={(v) => update("adhan.muteMedia", v)} />
+        <ToggleRow label="Carry on watching after the Adhan" hint="The same video continues from where it paused" value={settings.adhan.resumeMedia !== false} onChange={(v) => update("adhan.resumeMedia", v)} />
+        <ToggleRow label="Dua after the Adhan" hint="اللهم رب هذه الدعوة التامة… shown and read aloud when the Adhan ends" value={settings.adhan.dua !== false} onChange={(v) => update("adhan.dua", v)} />
+        {settings.adhan.dua !== false && <DuaVoiceRows settings={settings} update={update} />}
         <ToggleRow label="Special Fajr Adhan" hint="Mishary Alafasy, maqam Hijaz, with “prayer is better than sleep”" value={settings.adhan.useFajrFile} onChange={(v) => update("adhan.useFajrFile", v)} />
         <ActionRow label="Test Adhan" hint="Shows the fullscreen notification now" Icon={Play} onAction={actions.testAdhan} />
         <RamadanRows settings={settings} update={update} actions={actions} />
@@ -419,6 +432,18 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           hint={(settings.iptv.holdOk || "fav") === "menu" ? (isAndroid() ? "A quick menu: play, favourite or small window" : "A quick menu: play, favourite, small window or record") : "Adds it to Favourites (or removes it)"}
           value={settings.iptv.holdOk || "fav"} onChange={(v) => update("iptv.holdOk", v)}
           options={[{ value: "fav", label: "Favourite" }, { value: "menu", label: "Quick menu" }]} />
+        <OptionRow label="Sort the channel lists by" hint={{ type: "Kind of channel: News, Religious, Kids, Movies, Music…", country: "Country", language: "Language" }[settings.iptv.groupBy || "type"]}
+          value={settings.iptv.groupBy || "type"} onChange={(v) => update("iptv.groupBy", v)}
+          options={[{ value: "type", label: "Type" }, { value: "country", label: "Country" }, { value: "language", label: "Language" }]} />
+        <SectionTitle>Regions in your channel lists</SectionTitle>
+        {REGIONS.map((r) => {
+          const on = (settings.iptv.regions || DEFAULT_REGIONS).includes(r.id);
+          const sample = r.id === "intl" ? t("Channels made for the whole world") : r.id === "other" ? t("Everywhere else") : r.id === "africa" ? displayName("region", "NG", lang) + ", " + displayName("region", "KE", lang) + ", " + displayName("region", "ZA", lang) + "…" : r.countries.slice(0, 5).map((c) => displayName("region", c, lang)).join(", ") + (r.countries.length > 5 ? "…" : "");
+          return (
+            <ToggleRow key={r.id} label={r.label} hint={sample} value={on}
+              onChange={(v) => update("iptv.regions", (l = DEFAULT_REGIONS) => (v ? [...new Set([...l, r.id])] : l.filter((x) => x !== r.id)))} />
+          );
+        })}
         <div className="px-[1.5rem] pt-[0.6rem] text-[1rem] leading-relaxed text-ink-faint">
           {t("“Official channels” are the broadcasters' own live streams. Other lists are free streams collected by iptv-org; some are blocked outside their home country.")}
         </div>
@@ -549,3 +574,35 @@ function Settings({ settings, update, section, setSection, actions, customCount,
 }
 
 export default memo(Settings);
+
+// The voice reading the dua after the Adhan: built-in recordings, the device's own Arabic voices, or none.
+function DuaVoiceRows({ settings, update }) {
+  const { t } = useI18n();
+  const [device, setDevice] = useState([]);
+  const preview = useRef(null);
+  useEffect(() => {
+    let live = true;
+    deviceVoices().then((v) => live && setDevice(v));
+    return () => {
+      live = false;
+      preview.current?.stop();
+    };
+  }, []);
+  const value = settings.adhan.duaVoice || "kareem";
+  const options = [
+    ...BUILTIN_VOICES.map((v) => ({ value: v.id, label: v.label })),
+    ...device.map((v) => ({ value: v.id, label: v.label })),
+    { value: "off", label: "Text only (no voice)" },
+  ];
+  if (!options.some((o) => o.value === value)) options.splice(BUILTIN_VOICES.length, 0, { value, label: t("Device voice (not found)") });
+  return (
+    <>
+      <OptionRow label="Dua voice" hint={device.length ? "Built-in voices, or this device's own Arabic voices" : "Built-in voices (this device has no Arabic voice of its own)"}
+        value={value} onChange={(v) => update("adhan.duaVoice", v)} options={options} />
+      <ActionRow label="Hear the dua" hint="Plays it now with this voice" Icon={Play} onAction={() => {
+        preview.current?.stop();
+        preview.current = speakDua(value === "off" ? "kareem" : value, settings.adhan.volume);
+      }} />
+    </>
+  );
+}

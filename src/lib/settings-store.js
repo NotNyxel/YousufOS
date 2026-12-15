@@ -46,7 +46,10 @@ export const DEFAULTS = {
     customPath: "",
     volume: 0.8,
     muteMedia: true,
+    resumeMedia: true, // carry on with the video after the Adhan
     useFajrFile: true,
+    dua: true, // the dua after the Adhan
+    duaVoice: "kareem", // kareem | kareem-slow | device:<id> | off
   },
   reminders: {
     istighfar: false,

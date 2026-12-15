@@ -21,6 +21,8 @@ pub enum Cmd {
     Click(f64, f64),
     Wheel(f64, f64, f64, f64),
     Eval(String),
+    /// Brings the page's window to the front.
+    Front,
 }
 
 /// Dropping the handle ends the connection thread.
@@ -164,6 +166,7 @@ fn run(app: AppHandle, profile: PathBuf, script: String, rx: Receiver<Cmd>) {
                         }
                         Cmd::Wheel(x, y, dx, dy) => send(&mut ws, "Input.dispatchMouseEvent", json!({ "type": "mouseWheel", "x": x, "y": y, "deltaX": dx, "deltaY": dy })),
                         Cmd::Eval(js) => send(&mut ws, "Runtime.evaluate", json!({ "expression": js })),
+                        Cmd::Front => send(&mut ws, "Page.bringToFront", json!({})),
                     };
                     if !ok {
                         return;

@@ -1,7 +1,8 @@
 // Live TV channels for the phone remote and the universal search: the
 // official channels, favourites, your own playlists and (for search) the
 // big free lists, loaded once and kept.
-import { OFFICIAL, SOURCES, loadPlaylist, loadSource } from "./iptv";
+import { OFFICIAL, loadPlaylist, loadSource } from "./iptv";
+import { DEFAULT_REGIONS, catalogChannels } from "./catalog";
 
 export function quickChannels(settings) {
   const fav = (settings.iptv?.favorites || []).filter((c) => !c.web);
@@ -10,11 +11,17 @@ export function quickChannels(settings) {
 }
 
 let wide = null;
+let wideKey = "";
 export async function allChannels(settings) {
   const base = quickChannels(settings);
-  if (!wide) {
-    const lists = [SOURCES.find((s) => s.id === "ae"), SOURCES.find((s) => s.id === "ara"), ...(settings.iptv?.playlists || [])].filter(Boolean);
-    wide = Promise.all(lists.map((s) => (s.url ? loadPlaylist(s.url) : loadSource(s)).catch(() => []))).then((l) => l.flat());
+  // The whole catalogue in the regions picked in Settings → Live TV, plus your own playlists.
+  const regions = settings.iptv?.regions || DEFAULT_REGIONS;
+  const key = JSON.stringify([regions, (settings.iptv?.playlists || []).map((p) => p.url)]);
+  if (!wide || key !== wideKey) {
+    wideKey = key;
+    const own = (settings.iptv?.playlists || []).map((s) => (s.url ? loadPlaylist(s.url) : loadSource(s)).catch(() => []));
+    wide = Promise.all([catalogChannels(regions).catch(() => []), ...own]).then((l) => l.flat());
+    wide.catch(() => (wide = null));
   }
   const more = await wide;
   const seen = new Set();
