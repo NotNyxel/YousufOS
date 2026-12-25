@@ -84,11 +84,12 @@ if ($wv) {
 # The TV's own home screen.
 $homeActivity = "$(Adb -s $target shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | Select-Object -Last 1)".Trim()
 $stock = @("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher")
+$recovery = @("com.google.android.tungsten.setupwraith")
 
 if ($Undo) {
   $saved = Join-Path $here "disabled-launcher.txt"
   if (Test-Path $saved) { $stock += (Get-Content $saved | Where-Object { $_ }) }
-  foreach ($p in $stock) { Adb -s $target shell pm enable $p 2>$null | Out-Null }
+  foreach ($p in ($stock + $recovery)) { Adb -s $target shell pm enable $p 2>$null | Out-Null }
   Adb -s $target uninstall $pkg | Out-Host
   Say "Done: the TV's own home screen is back." "Green"
   exit 0
@@ -137,7 +138,8 @@ if ($current -and $current -ne $pkg -and $current -ne "android" -and $current -n
   # Remembered so "Undo YousufOS" can switch it back on.
   Add-Content -Path (Join-Path $here "disabled-launcher.txt") -Value $current
 }
-foreach ($p in $stock) { Adb -s $target shell pm disable-user --user 0 $p 2>$null | Out-Null }
+# Google TV: with its home screen off, its setup/recovery screen takes over Home unless it's off too.
+foreach ($p in ($stock + $recovery)) { Adb -s $target shell pm disable-user --user 0 $p 2>$null | Out-Null }
 Adb -s $target shell cmd package set-home-activity "$pkg/.MainActivity" 2>$null | Out-Null
 Adb -s $target shell am start -n "$pkg/.MainActivity" | Out-Null
 

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Gamepad2, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone } from "lucide-react";
+import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Gamepad2, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -15,7 +15,7 @@ import { METHODS } from "../lib/prayer";
 import { COLLECTIONS } from "../lib/wallpapers";
 import { loadWorldCatalog } from "../lib/worldWallpapers";
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from "../lib/color";
-import { system, setAutostart, isTauri, isAndroid, isWindows } from "../lib/platform";
+import { android, system, setAutostart, isTauri, isAndroid, isWindows } from "../lib/platform";
 import { AndroidRows } from "./SettingsAndroid";
 import { THEMES } from "../lib/themes";
 import { DEFAULT_APPS } from "../lib/apps";
@@ -501,9 +501,17 @@ function Settings({ settings, update, section, setSection, actions, customCount,
 
   return (
     <div className="flex h-full gap-[2.5rem] pb-[3rem] ps-[9rem] pe-[4rem] pt-[4rem]">
-      <div className="w-[20rem] shrink-0">
-        <h1 className="mb-[1.2rem] text-[2.6rem] font-bold tracking-tight">{t("Settings")}</h1>
-        <div className="space-y-[0.2rem]" data-nav-trap="y">
+      <div className="w-[20rem] shrink-0" data-nav-trap="y">
+        <div className="mb-[1.2rem] flex items-center justify-between gap-[0.8rem]">
+          <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Settings")}</h1>
+          {/* Android TV: the TV's own settings (Wi-Fi, picture, sound, inputs), one press away. */}
+          {isAndroid() && (
+            <button data-nav data-tv-settings onClick={() => android().openSettings("")} className="focus-row flex shrink-0 items-center gap-[0.5rem] rounded-full bg-ink/10 px-[1rem] py-[0.6rem] text-[1rem] font-semibold">
+              <MonitorCog className="h-[1.3rem] w-[1.3rem]" /> {t("TV settings")}
+            </button>
+          )}
+        </div>
+        <div className="space-y-[0.2rem]">
           {SECTIONS.map(({ id, label, Icon }) => (
             <button
               key={id}

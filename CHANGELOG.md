@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.10.1 · 25 December 2026
+
+- **Android TV: the TV's own settings are one press away.** A **TV settings** button sits at the top of YousufOS's Settings (Wi-Fi, picture, sound, inputs, apps), and the remote's gear button opens them too. It also works with the TV's own home screen switched off.
+- The installer also switches off Google TV's setup/recovery screen, which could take over the Home button from YousufOS. *Undo YousufOS* switches it back on.
+
 ## 1.10.0 · 25 December 2026
 
 ### Satellite channels (Android TVs with a built-in satellite tuner)

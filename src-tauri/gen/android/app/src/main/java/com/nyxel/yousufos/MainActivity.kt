@@ -134,6 +134,11 @@ class MainActivity : TauriActivity() {
       }
       return true
     }
+    // The remote's gear button (the TV's own home screen used to answer it).
+    if (event.keyCode == KeyEvent.KEYCODE_SETTINGS) {
+      if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) Bridge.tvSettings(this)
+      return true
+    }
     val key = Keys.forLauncher(event.keyCode)
     if (key != null) {
       if (event.action == KeyEvent.ACTION_DOWN) Bridge.emit("gamepad-key", org.json.JSONObject.quote(key))

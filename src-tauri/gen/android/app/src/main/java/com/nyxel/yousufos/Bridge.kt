@@ -154,6 +154,28 @@ object Bridge {
     }
   }
 
+  /**
+   * The TV's full settings. Asked for by name first: with the TV's own home
+   * screen switched off, the general "open settings" request can go nowhere.
+   */
+  fun tvSettings(ctx: Context): Boolean {
+    val pm = ctx.packageManager
+    val tries = listOfNotNull(
+      Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.MainSettings"),
+      Intent(Settings.ACTION_SETTINGS),
+      pm.getLeanbackLaunchIntentForPackage("com.android.tv.settings"),
+      pm.getLaunchIntentForPackage("com.android.tv.settings"),
+      pm.getLaunchIntentForPackage("com.android.settings"),
+    )
+    for (i in tries) {
+      try {
+        ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true
+      } catch (_: Exception) {
+      }
+    }
+    return false
+  }
+
   /** YousufOS (or its player) in front of whatever else is on screen. */
   fun toFront(ctx: Context) {
     val i = Intent(ctx, MainActivity::class.java)
@@ -330,6 +352,7 @@ class JsApi(private val act: MainActivity) {
   /** The TV's own settings ("" = main page, "overlay", "installs", "apps"). */
   @JavascriptInterface
   fun openSettings(which: String): Boolean {
+    if (which.isEmpty()) return Bridge.tvSettings(act)
     val pkgUri = Uri.parse("package:${act.packageName}")
     val intents = when (which) {
       "overlay" -> listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri), Intent(Settings.ACTION_SETTINGS))
@@ -347,7 +370,7 @@ class JsApi(private val act: MainActivity) {
       } catch (_: Exception) {
       }
     }
-    return false
+    return which != "apps" && Bridge.tvSettings(act)
   }
 
   // ------------------------------------------------------------- player

@@ -95,12 +95,16 @@ adb shell appops set com.nyxel.yousufos SCHEDULE_EXACT_ALARM allow
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
 # Switch it off (Android TV: com.google.android.tvlauncher · Google TV: com.google.android.apps.tv.launcherx)
 adb shell pm disable-user --user 0 com.google.android.tvlauncher
+# Google TV only: its setup/recovery screen takes over Home next, so switch it off too
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+adb shell cmd package set-home-activity com.nyxel.yousufos/.MainActivity
 ```
 
 ## Undo (back to the TV's own home screen)
 
 ```
 adb shell pm enable com.google.android.tvlauncher
+adb shell pm enable com.google.android.tungsten.setupwraith
 adb uninstall com.nyxel.yousufos
 ```
 
