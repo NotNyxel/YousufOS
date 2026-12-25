@@ -72,6 +72,7 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     super.onPause()
+    stopBack()
     Bridge.mainResumed = false
     Bridge.emit("android-pause", "{}")
   }
@@ -112,15 +113,51 @@ class MainActivity : TauriActivity() {
   // interface already understands (the same ones a game controller sends).
   // OK: a short press is sent when it's released; held for over half a
   // second it's "LongEnter" (favourite a channel, quick menu, Y on a controller).
+  // Back held for 8 seconds: every button back to normal. Works whatever was
+  // set up, because Back itself can't be.
+  private var backLeft = -1
+  private val backHandler = android.os.Handler(android.os.Looper.getMainLooper())
+  private val backTick = object : Runnable {
+    override fun run() {
+      backLeft--
+      if (backLeft <= 0) {
+        backLeft = -1
+        Keys.set(applicationContext, "{}")
+        Bridge.emit("remote-reset", "{}")
+        return
+      }
+      if (backLeft <= 6) Bridge.emit("remote-reset-in", "$backLeft")
+      backHandler.postDelayed(this, 1000)
+    }
+  }
+  private fun holdBack() {
+    if (backLeft >= 0) return
+    backLeft = 8
+    backHandler.postDelayed(backTick, 1000)
+  }
+  private fun stopBack() {
+    if (backLeft in 0..6) Bridge.emit("remote-reset-in", "0")
+    backLeft = -1
+    backHandler.removeCallbacks(backTick)
+  }
+
   private var okDown = false
   private var okLong = false
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+    if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+      if (event.action == KeyEvent.ACTION_DOWN) holdBack() else stopBack()
+      if (event.action == KeyEvent.ACTION_DOWN && !first) return true // held: one Back, not twenty
+    }
     if (Keys.learning) {
       // Back leaves; anything else is the button being set up.
       if (event.keyCode == KeyEvent.KEYCODE_BACK) Keys.learning = false
-      else if (event.keyCode in Keys.FIXED) return super.dispatchKeyEvent(event)
+      else if (Keys.fixed(event)) {
+        // Not this one: say so, and keep waiting.
+        if (first) Bridge.emit("remote-learn-fixed", "{}")
+        return true
+      }
       else {
         if (first) {
           Keys.learning = false
@@ -183,25 +220,44 @@ object Keys {
     } catch (_: Exception) {
       org.json.JSONObject()
     }
-    custom = o.keys().asSequence().associateWith { o.optString(it) }
+    custom = o.keys().asSequence().filter { it !in FIXED_IDS }.associateWith { o.optString(it) }
   }
 
-  /** Buttons that always keep their job. */
-  val FIXED = setOf(
+  /** Buttons that always keep their job, so no one can lock themselves out. */
+  private val FIXED = setOf(
     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
-    KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-  )
+    KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+  ) + (KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9)
+  private val FIXED_IDS = FIXED.map { "k$it" }.toSet()
+  fun fixed(e: KeyEvent) = id(e) in FIXED_IDS
+
+  /** What a button does over any app (KeyService): only set-up ones, and Simple mode's. */
+  fun everywhere(e: KeyEvent): String? {
+    val c = custom[id(e)]
+    if (c != null && c != "default") return c
+    return if (simpleButton(e)) "simple" else null
+  }
+
+  /**
+   * The keyboard button on MStar / MediaTek TV remotes (ClassPro and others): it
+   * arrives as Linux KEY_NUMERIC_0 (512), apart from the real 0, and Android
+   * has no use for it. It switches Simple mode.
+   */
+  private fun simpleButton(e: KeyEvent) =
+    e.scanCode == 512 && e.keyCode != KeyEvent.KEYCODE_0 && e.device?.name?.contains("MStar", true) == true
   @Volatile var learning = false
   @Volatile var learned: String? = null
 
   /** Android's key code, or the remote's own code for buttons Android has no name for. */
-  fun id(e: KeyEvent) = if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN) "k${e.keyCode}" else "s${e.scanCode}"
-  fun label(e: KeyEvent) = if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN) KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_").replace('_', ' ') else "Button ${e.scanCode}"
+  // (512 and up: a remote's second set of number codes, not the number keys themselves.)
+  fun id(e: KeyEvent) = if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN && e.scanCode !in 512..521) "k${e.keyCode}" else "s${e.scanCode}"
+  fun label(e: KeyEvent) = if (id(e).startsWith("k")) KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_").replace('_', ' ') else "Button ${e.scanCode}"
 
   /** A button that opens something in YousufOS, wherever it's pressed (null: an ordinary button). */
   fun action(e: KeyEvent): String? {
-    custom[id(e)]?.let { return if (it == "default") builtin(e.keyCode) else it }
-    return builtin(e.keyCode)
+    if (fixed(e)) return null
+    return everywhere(e) ?: builtin(e.keyCode)
   }
 
   private fun builtin(code: Int): String? = when (code) {

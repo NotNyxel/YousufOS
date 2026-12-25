@@ -2,7 +2,7 @@
 // Remotes send different codes for the same picture, so instead of guessing,
 // "Set up a button" waits for a press and lets the person pick its function.
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, ShieldCheck } from "lucide-react";
+import { Keyboard, RotateCcw, ShieldCheck } from "lucide-react";
 import { ActionRow, OptionRow, SectionTitle } from "../components/controls";
 import { android, isAndroid, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
@@ -26,7 +26,7 @@ const ACTIONS = [
   { value: "remove", label: "Forget this button" },
 ];
 
-export default function RemoteButtons({ settings, update, action = "livetv" }) {
+export default function RemoteButtons({ settings, update, action = "default" }) {
   const { t } = useI18n();
   const keys = settings.remote?.keys || {};
   const [state, setState] = useState("idle"); // idle | waiting | none
@@ -39,13 +39,15 @@ export default function RemoteButtons({ settings, update, action = "livetv" }) {
     const off = listen("remote-learn", (b) => {
       clearTimeout(timer.current);
       setState("idle");
-      update("remote.keys", (m = {}) => ({ ...m, [b.id]: { name: b.name, action: action !== "livetv" ? action : m[b.id]?.action || "livetv" } }));
+      update("remote.keys", (m = {}) => ({ ...m, [b.id]: { name: b.name, action: action !== "default" ? action : m[b.id]?.action || "default" } }));
     });
+    const no = listen("remote-learn-fixed", () => setState("fixed"));
     // Back from the TV's Accessibility page.
     const back = listen("android-resume", () => setEverywhere(!!android().keyServiceOn?.()));
     return () => {
       off.then((f) => f());
       back.then((f) => f());
+      no.then((f) => f());
       clearTimeout(timer.current);
       android().learnKey(false);
     };
@@ -66,7 +68,7 @@ export default function RemoteButtons({ settings, update, action = "livetv" }) {
       <ActionRow
         label="Set up a button"
         Icon={Keyboard}
-        hint={state === "waiting" ? t("Press the button on the remote now…") : state === "none" ? t("Nothing arrived: the TV keeps that button for itself, so YousufOS can't change it.") : t("Press this, then the button on the remote, then choose what it opens")}
+        hint={state === "waiting" ? t("Press the button on the remote now…") : state === "fixed" ? t("The arrows, OK, numbers and volume always keep their job. Press another button now…") : state === "none" ? t("Nothing arrived: the TV keeps that button for itself, so YousufOS can't change it.") : t("Press this, then the button on the remote, then choose what it opens")}
         onAction={learn}
       />
       <ActionRow
@@ -82,11 +84,12 @@ export default function RemoteButtons({ settings, update, action = "livetv" }) {
           }
         }}
       />
-      {Object.entries(keys).filter(([, k]) => action === "livetv" || k.action === action || k.action === "remove").map(([id, k]) => (
+      {Object.entries(keys).filter(([, k]) => action === "default" || k.action === action || k.action === "remove").map(([id, k]) => (
         <OptionRow key={id} label={t("Button: {name}", { name: k.name })} value={k.action} options={ACTIONS}
           hint={k.action === "remove" ? t("Forgotten when you leave Settings") : undefined}
           onChange={(v) => update("remote.keys", (m = {}) => ({ ...m, [id]: { ...m[id], action: v } }))} />
       ))}
+      <ActionRow label="Reset all buttons" Icon={RotateCcw} confirm hint={t("Every button back to normal. From anywhere in YousufOS: hold Back for 8 seconds")} onAction={() => update("remote.keys", () => ({}))} />
     </>
   );
 }

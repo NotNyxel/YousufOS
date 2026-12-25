@@ -62,6 +62,8 @@ const COLOR_PAGES = { ColorRed: "livetv", ColorGreen: "quran", ColorYellow: "pra
 
 // Pages a Simple mode button can open.
 const SIMPLE_PAGES = ["home", "quran", "prayer"];
+// Android key codes that can never be set up: arrows, OK, Back, Home, numbers, volume, power.
+const FIXED_KEYS = /^k(3|4|[7-9]|1\d|2[0-6]|66|160|164|177)$/;
 // Ctrl+1, Ctrl+2... on a PC.
 const PC_PAGES = ["home", "livetv", "apps", "games", "prayer", "quran", "cameras", "news", "settings"];
 
@@ -559,9 +561,10 @@ export default function App() {
   useEffect(() => {
     if (!isAndroid() || !android().setRemoteKeys) return;
     android().setRemoteKeys(JSON.stringify(Object.fromEntries(Object.entries(remoteKeys || {}).filter(([, k]) => k.action !== "remove").map(([id, k]) => [id, k.action]))));
-    // Buttons marked "Forget" go once Settings is closed.
-    if (page !== "settings" && Object.values(remoteKeys || {}).some((k) => k.action === "remove"))
-      update("remote.keys", (m = {}) => Object.fromEntries(Object.entries(m).filter(([, k]) => k.action !== "remove")));
+    // Buttons marked "Forget" go once Settings is closed; arrows, OK, Back...
+    // (possible to set up before 1.11.2) go straight away.
+    const gone = ([id, k]) => FIXED_KEYS.test(id) || (page !== "settings" && k.action === "remove");
+    if (Object.entries(remoteKeys || {}).some(gone)) update("remote.keys", (m = {}) => Object.fromEntries(Object.entries(m).filter((x) => !gone(x))));
   }, [remoteKeys, page, update]);
   useEffect(() => {
     const off = listen("remote-action", (a) => {
@@ -585,6 +588,17 @@ export default function App() {
       off.then((f) => f());
     };
   }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple]);
+  // Back held on the TV remote: a countdown, then every button is back to normal.
+  useEffect(() => {
+    const offs = [
+      listen("remote-reset-in", (n) => setToast(+n > 0 ? t("Keep holding Back to reset the remote's buttons: {n}", { n }) : "")),
+      listen("remote-reset", () => {
+        update("remote.keys", () => ({}));
+        setToast(t("The remote's buttons are back to normal"));
+      }),
+    ];
+    return () => offs.forEach((p) => p.then((f) => f()));
+  }, [update, t]);
   // A button pressed before the interface was up.
   useEffect(() => {
     if (!loaded || !isAndroid() || android().pendingAction?.() !== "simple") return;

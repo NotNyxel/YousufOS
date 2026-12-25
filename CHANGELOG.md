@@ -6,6 +6,13 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.11.2 · 25 December 2026
+
+- **Fixed: an arrow could be set up as another button by accident**, which left the menus unusable. The arrows, OK, Back, Home, numbers, volume and power now always keep their job, and any that were changed go back to normal with this update.
+- **Reset the remote**: hold Back for 8 seconds (a countdown shows), or Settings → System → *Reset all buttons*.
+- The keyboard button on ClassPro and similar TV remotes switches Simple mode on and off, without setting it up. Turn on *Work in every app* to use it inside other apps too.
+- A newly set-up button does nothing until you choose its function.
+
 ## 1.11.1 · 25 December 2026
 
 - **Fixed: moving down the side menu could stop at Live TV and jump into it.** It happened after Simple mode had been switched on and off.

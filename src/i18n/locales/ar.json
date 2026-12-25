@@ -1266,5 +1266,10 @@
   "Side menu · Home": "القائمة الجانبية · الرئيسية",
   "Back to YousufOS from any app": "العودة إلى YousufOS من أي تطبيق",
   "P▲ P▼: next page, or a screenful of channels in Live TV": "P▲ P▼: الصفحة التالية، أو شاشة كاملة من القنوات في البث المباشر",
-  "Number keys: straight to a channel": "أزرار الأرقام: مباشرة إلى القناة"
+  "Number keys: straight to a channel": "أزرار الأرقام: مباشرة إلى القناة",
+  "The arrows, OK, numbers and volume always keep their job. Press another button now…": "الأسهم وOK والأرقام والصوت تحتفظ دائمًا بوظيفتها. اضغط زرًا آخر الآن…",
+  "Reset all buttons": "إعادة ضبط كل الأزرار",
+  "Every button back to normal. From anywhere in YousufOS: hold Back for 8 seconds": "كل الأزرار تعود إلى وضعها الطبيعي. من أي مكان في YousufOS: اضغط مطولًا على رجوع 8 ثوانٍ",
+  "Keep holding Back to reset the remote's buttons: {n}": "استمر بالضغط على رجوع لإعادة ضبط أزرار الريموت: {n}",
+  "The remote's buttons are back to normal": "عادت أزرار الريموت إلى وضعها الطبيعي"
 }

@@ -40,14 +40,14 @@ class KeyService : AccessibilityService() {
     }
     if (swallowUp == id) return true // held down
     if (Keys.learning) {
-      if (event.keyCode in Keys.FIXED) return false
+      if (Keys.fixed(event)) return false
       Keys.learning = false
       swallowUp = id
       Bridge.emit("remote-learn", JSONObject().put("id", id).put("name", Keys.label(event)).toString())
       return true
     }
-    val action = Keys.custom[id]
-    if (action == null || action == "default") return false
+    if (Keys.fixed(event)) return false
+    val action = Keys.everywhere(event) ?: return false
     swallowUp = id
     Bridge.player?.finishQuietly()
     Bridge.tuner?.finish()
