@@ -499,6 +499,14 @@ class JsApi(private val act: MainActivity) {
     }
   }
 
+  /** Memory the TV has left, in MB (the speed test). */
+  @JavascriptInterface
+  fun freeMemory(): Int {
+    val m = android.app.ActivityManager.MemoryInfo()
+    (act.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(m)
+    return (m.availMem / 1_048_576).toInt()
+  }
+
   /** Milliseconds since the TV started (a restart, or just YousufOS opening again?). */
   @JavascriptInterface
   fun upTime(): Double = android.os.SystemClock.elapsedRealtime().toDouble()

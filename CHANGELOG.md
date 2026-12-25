@@ -6,6 +6,19 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.1.0 · 25 December 2026
+
+### Faster
+- **Starts quicker**: only the home screen is loaded at first; the other pages follow while nothing else is going on.
+- **Live TV no longer freezes while the internet channel lists are sorted**: the work is done in short pieces, so the remote keeps responding.
+- **A much smaller Android TV download**: the wallpapers are carried at the size a TV shows them.
+- **Less memory**: one wallpaper is kept at a time instead of two, and photos aren't resized on the TV any more.
+- **Speed test** (Settings → System): five seconds, and the results of earlier versions stay for comparison.
+
+### Help for the family
+- **Call button** (Settings → Phone & Remote): someone at the TV asks you to call, or says what isn't working, and your phone gets a notification. Through ntfy, which can answer "they saw your message", or a Discord webhook, which adds the version, the TV and any app errors to problem reports. It can be a big button in Simple mode or a button on the remote.
+- **Settings lock** (Settings → System), optional: a PIN on the settings, and on leaving Simple mode if you want.
+
 ## 2.0.0 · 25 December 2026
 
 ### Live TV

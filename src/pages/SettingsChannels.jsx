@@ -10,6 +10,7 @@ import { TYPE_ORDER, displayName } from "../lib/catalog";
 import { SAT_CATEGORIES } from "../lib/satellite";
 import { useI18n } from "../lib/settings-store";
 import { checkChannels, deadList } from "../lib/tuner-events";
+import { startupOptions } from "../lib/simple";
 import { hasTuner } from "../lib/tuner";
 
 const WHY = { encrypted: "Encrypted", signal: "No signal", unavailable: "Doesn't play" };
@@ -119,13 +120,7 @@ export function MyCategories({ settings, update }) {
 export function StartupRow({ settings, update }) {
   const { t } = useI18n();
   const value = settings.startup?.open || "home";
-  const options = [
-    { value: "home", label: t("Home screen") },
-    { value: "last", label: t("The last channel") },
-    { value: "fav", label: t("My channels") },
-    ...(settings.iptv.custom || []).map((c) => ({ value: `my:${c.id}`, label: c.name })),
-    ...SAT_CATEGORIES.filter((c) => c[0] !== "other").map(([id, label]) => ({ value: id, label: t(label) })),
-  ];
+  const options = startupOptions(settings, t);
   return (
     <>
       <SectionTitle>Startup</SectionTitle>

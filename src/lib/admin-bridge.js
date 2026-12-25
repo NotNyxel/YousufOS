@@ -7,6 +7,8 @@ import { quickChannels, allChannels, matchChannels } from "./channels";
 import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
 import { notifyPhones } from "./notify";
+import { discordUrl } from "./help";
+import { startupOptions } from "./simple";
 
 // What the phone may change, grouped as on its Settings tab.
 export function settingsSchema(s, t) {
@@ -19,6 +21,16 @@ export function settingsSchema(s, t) {
         { key: "news.enabled", label: t("News ticker"), type: "toggle", value: !!s.news?.enabled },
         { key: "showWeather", label: t("Weather"), type: "toggle", value: s.showWeather !== false },
         { key: "backgrounds.local", label: t("Wallpapers from your location"), type: "toggle", value: !!s.backgrounds?.local },
+      ],
+    },
+    {
+      title: t("TV"),
+      items: [
+        { key: "startup.open", label: t("When the TV turns on, open"), type: "select", value: s.startup?.open || "home", options: startupOptions(s, t).map((o) => [o.value, o.label]) },
+        { key: "iptv.show", label: t("Channels in Live TV"), type: "select", value: s.iptv?.show || "both", options: [["both", t("Both")], ["sat", t("Satellite")], ["net", t("Internet")]] },
+        { key: "iptv.noTest", label: t("Remove test channels"), type: "toggle", value: s.iptv?.noTest !== false },
+        { key: "iptv.skipDead", label: t("Skip channels that don't play"), type: "toggle", value: s.iptv?.skipDead !== false },
+        ...(s.lock?.pin ? [{ key: "lock.on", label: t("Lock the settings"), hint: t("PIN: {pin}", { pin: s.lock.pin }), type: "toggle", value: !!s.lock?.on }] : []),
       ],
     },
     {
@@ -69,6 +81,14 @@ export function settingsSchema(s, t) {
         { key: "notify.enabled", label: t("Send notifications to phones"), hint: t("Subscribe to the topic in the ntfy app: {topic}", { topic: s.notify?.topic || "–" }), type: "toggle", value: !!s.notify?.enabled },
         { key: "notify.adhan", label: t("When the adhan starts"), type: "toggle", value: s.notify?.adhan !== false },
         { key: "notify.recordings", label: t("When a recording finishes"), type: "toggle", value: s.notify?.recordings !== false },
+      ],
+    },
+    {
+      title: t("Call button"),
+      items: [
+        { key: "help.call", label: t("A button that asks you to call"), type: "toggle", value: !!s.help?.call },
+        { key: "help.name", label: t("Who's asking"), type: "text", value: s.help?.name || "" },
+        { key: "help.discord", label: t("Discord webhook"), hint: s.help?.discord ? t("Saved. Paste a new one to replace it.") : t("Discord → your server → Edit Channel → Integrations → Webhooks → Copy URL"), type: "text", value: "" },
       ],
     },
     {
@@ -184,6 +204,13 @@ export function useAdminBridge(ctx) {
           const allowed = settingsSchema(s, t).flatMap((g) => g.items.map((i) => i.key));
           if (!allowed.includes(args.key)) return { error: "Not allowed" };
           if (args.key === "updates.token" && !args.value) return { ok: true };
+          if (args.key === "help.discord") {
+            if (!args.value) return { ok: true };
+            const url = discordUrl(args.value);
+            if (!url) return { error: "That isn't a Discord webhook link." };
+            update("help", (h = {}) => ({ ...h, discord: url, call: true }));
+            return { ok: true };
+          }
           update(args.key, args.value);
           return { ok: true };
         }

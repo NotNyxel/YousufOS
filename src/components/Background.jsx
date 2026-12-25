@@ -1,3 +1,4 @@
+import { isAndroid } from "../lib/platform";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const FADE_MS = 2600;
@@ -6,7 +7,10 @@ const FADE_MS = 2600;
 // costs a lot for no visible gain, so each photo is scaled once to the
 // screen's real resolution and the smaller copy is reused.
 const fitted = new Map();
+const KEEP = 6; // scaled copies kept in memory
 async function fitToScreen(url) {
+  // On Android TV the built-in photos and the internet ones are already the right size.
+  if (isAndroid() && !/^(blob:|file:)|asset\.localhost|^asset:/i.test(url)) return url;
   const target = Math.round(Math.max(window.innerWidth, screen.width || 0) * (window.devicePixelRatio || 1));
   if (target >= 3200) return url;
   if (fitted.has(url)) return fitted.get(url);
@@ -33,9 +37,15 @@ async function fitToScreen(url) {
     }
   })();
   fitted.set(url, job);
+  if (fitted.size > KEEP) {
+    const [old, copy] = fitted.entries().next().value;
+    fitted.delete(old);
+    // Not straight away: it may still be on its way out.
+    copy.then((u) => u !== old && u.startsWith("blob:") && setTimeout(() => URL.revokeObjectURL(u), 20000));
+  }
   return job;
 }
-const LAYER = { opacity: 0, willChange: "opacity" };
+const LAYER = { opacity: 0 };
 const IMG = { filter: "var(--wall-filter)" };
 
 // Crossfading wallpaper with exactly two layers.
@@ -103,6 +113,8 @@ function Background({ images: given, fallback, interval = 60, onChange, scrim = 
 
       // Hide the spare layer instantly, then load and fully decode the photo.
       layer.style.transition = "none";
+      layer.style.visibility = "visible";
+      layer.style.willChange = "opacity";
       layer.style.opacity = "0";
       img.src = await fitToScreen(item.url);
       try {
@@ -137,6 +149,12 @@ function Background({ images: given, fallback, interval = 60, onChange, scrim = 
       onChangeRef.current?.(item);
 
       setTimeout(() => {
+        // One photo in memory, not two: the covered one goes.
+        layer.style.willChange = "";
+        if (other) {
+          other.style.visibility = "hidden";
+          other.querySelector("img").removeAttribute("src");
+        }
         busy.current = false;
         const q = queued.current;
         queued.current = null;

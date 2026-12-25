@@ -18,6 +18,7 @@ export function tileChoices(apps, t, custom = []) {
     { value: "", label: t("Nothing") },
     ...["all", "fav", ...SAT_CATEGORIES.map((c) => c[0]).filter((c) => c !== "other")].map((c) => ({ value: `tv:${c}`, label: `${t("TV")}: ${t(tvLabel(c))}` })),
     ...custom.map((c) => ({ value: `tv:my:${c.id}`, label: `${t("TV")}: ${c.name}` })),
+    { value: "help:call", label: t("Ask the family to call") },
     { value: "page:quran", label: t("Read the Qur'an") },
     { value: "page:prayer", label: t("Prayer times") },
     ...apps.map((a) => ({ value: `app:${a.id}`, label: `${t("App")}: ${a.name}` })),
@@ -33,6 +34,7 @@ export function tileOf(id, apps, custom = []) {
     return my ? { id, kind, cat: v, label: my.name } : null;
   }
   if (kind === "tv") return { id, kind, cat: v, label: v === "news" ? "News" : tvLabel(v) };
+  if (kind === "help") return { id, kind, label: "Call me" };
   if (kind === "page") return { id, kind, page: v, label: v === "quran" ? "Read the Qur'an" : "Prayer times" };
   if (kind === "app") {
     const app = apps.find((a) => a.id === v);
@@ -95,4 +97,15 @@ export function playNumber(n, settings, t, lang) {
   const all = sorted(settings, lang);
   const i = all.findIndex((c) => c.number === n);
   return i >= 0 && playTuner(all, i, t, { every: all, big: true, label: t("Satellite"), favs: favUrls(settings), skip: settings.iptv?.skipDead !== false });
+}
+
+/** What can open when the TV turns on. */
+export function startupOptions(settings, t) {
+  return [
+    { value: "home", label: t("Home screen") },
+    { value: "last", label: t("The last channel") },
+    { value: "fav", label: t("My channels") },
+    ...(settings.iptv?.custom || []).map((c) => ({ value: `my:${c.id}`, label: c.name })),
+    ...SAT_CATEGORIES.filter((c) => c[0] !== "other").map(([id, label]) => ({ value: id, label: t(label) })),
+  ];
 }

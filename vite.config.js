@@ -8,8 +8,17 @@ const pkg = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url
 
 const host = process.env.TAURI_DEV_HOST;
 
+// The Android TV build carries 1080p copies of the wallpapers (made with
+// scripts/tv-wallpapers.py): the TV draws the interface at 1080p.
+const tv = process.env.TAURI_ENV_PLATFORM === "android";
+const tvWallpapers = {
+  name: "tv-wallpapers",
+  enforce: "pre",
+  transform: (code, id) => (tv && id.endsWith("/src/lib/wallpapers.js") ? code.replace("../assets/wallpapers/", "../assets/wallpapers-tv/") : null),
+};
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [tvWallpapers, react(), tailwindcss()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Tauri expects a fixed port and wants to see Rust errors.
   clearScreen: false,

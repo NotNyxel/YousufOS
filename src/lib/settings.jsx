@@ -3,7 +3,7 @@ import { loadConfig, saveConfig } from "./platform";
 import { DEFAULT_APPS } from "./apps";
 import { ACCENTS, DEFAULTS, SettingsCtx } from "./settings-store";
 import { themeOf } from "./themes";
-import { i18nFor } from "../i18n";
+import { i18nFor, loadLocale } from "../i18n";
 
 function isObj(v) {
   return v && typeof v === "object" && !Array.isArray(v);
@@ -21,9 +21,19 @@ export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
   const saveTimer = useRef();
+  // Another language: its words arrive a moment later.
+  const [words, setWords] = useState("");
+  useEffect(() => {
+    let alive = true;
+    loadLocale(settings.language).then(() => alive && setWords(settings.language));
+    return () => {
+      alive = false;
+    };
+  }, [settings.language]);
 
   useEffect(() => {
-    loadConfig().then((cfg) => {
+    loadConfig().then(async (cfg) => {
+      await loadLocale(cfg?.language);
       // Nothing saved yet: a new installation, which starts with the setup.
       setSettings(cfg ? merge(DEFAULTS, cfg) : { ...DEFAULTS, setup: { done: false } });
       setLoaded(true);
@@ -70,7 +80,8 @@ export function SettingsProvider({ children }) {
     const urls = settings.appUrls || {};
     const apps = (settings.apps || DEFAULT_APPS).map((a) => (urls[a.id] ? { ...a, url: urls[a.id] } : a));
     return { settings, update, replace, loaded, accent, i18n, apps };
-  }, [settings, update, replace, loaded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings, update, replace, loaded, words]);
 
   return <SettingsCtx.Provider value={value}>{children}</SettingsCtx.Provider>;
 }

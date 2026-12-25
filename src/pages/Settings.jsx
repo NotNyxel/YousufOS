@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
-import { BackupRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
+import { BackupRows, LockRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
 import TextEntry from "../components/TextEntry";
 import CountryPicker from "../components/CountryPicker";
@@ -27,6 +27,7 @@ import { hasTuner } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
 import RemoteButtons from "./RemoteButtons";
 import { PcControlsList } from "../components/PcHelp";
+import SpeedTest from "../components/SpeedTest";
 import { ChannelRows, MyCategories, StartupRow } from "./SettingsChannels";
 import { NoteRows } from "./SettingsNotes";
 import { SimpleSection, TvSection } from "./SettingsSimple";
@@ -512,6 +513,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         {!isAndroid() && (<>
         <PcControlsList />
         </>)}
+        <LockRows settings={settings} update={update} />
+        <SpeedTest settings={settings} update={update} />
         <SectionTitle>Setup</SectionTitle>
         <ActionRow label="Run the setup again" hint="Language, city, permissions, channels and Simple mode, step by step" Icon={RotateCcw} onAction={() => update("setup.done", false)} />
         <SectionTitle>Power</SectionTitle>

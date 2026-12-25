@@ -1,7 +1,7 @@
 // Simple mode's home screen: the time, the next prayer and a few big buttons.
 // No sidebar and nothing to get lost in; Home always comes back here.
 import { useEffect, useRef, useState } from "react";
-import { BookOpenText, Heart, LayoutGrid, LoaderCircle, Newspaper, Tv } from "lucide-react";
+import { BookOpenText, Heart, LayoutGrid, LoaderCircle, Newspaper, PhoneCall, Tv } from "lucide-react";
 import { MosqueIcon } from "./icons";
 import HeroClock from "./HeroClock";
 import { logoClass, logoOf } from "../lib/apps";
@@ -11,7 +11,7 @@ import { formatTime } from "../lib/prayer";
 import { DEFAULT_TILES, playCategory, playNumber, tileOf } from "../lib/simple";
 import { useI18n } from "../lib/settings-store";
 
-const COLORS = { news: "#1f4e8c", quran: "#1d6b4f", fav: "#8c2f45", all: "#3b3f8f", kids: "#a15a17", sports: "#2c6e2f", movies: "#6b2a7a", series: "#7a3b2a", egypt: "#8a6a1c" };
+const COLORS = { help: "#1f7a3d", news: "#1f4e8c", quran: "#1d6b4f", fav: "#8c2f45", all: "#3b3f8f", kids: "#a15a17", sports: "#2c6e2f", movies: "#6b2a7a", series: "#7a3b2a", egypt: "#8a6a1c" };
 const ICONS = { news: Newspaper, quran: MosqueIcon, fav: Heart };
 
 function Face({ tile }) {
@@ -21,11 +21,11 @@ function Face({ tile }) {
     if (own || logo) return <img src={own ? own.src : logo} alt="" draggable={false} className={own?.banner ? "h-full w-full object-cover" : own ? "h-[60%] object-contain" : `object-contain ${logoClass(tile.app)}`} />;
     return <LayoutGrid className="h-[6rem] w-[6rem]" strokeWidth={1.6} />;
   }
-  const Icon = tile.page ? (tile.page === "quran" ? BookOpenText : MosqueIcon) : ICONS[tile.cat] || Tv;
+  const Icon = tile.kind === "help" ? PhoneCall : tile.page ? (tile.page === "quran" ? BookOpenText : MosqueIcon) : ICONS[tile.cat] || Tv;
   return <Icon className="h-[6.5rem] w-[6.5rem]" strokeWidth={1.6} />;
 }
 
-export default function SimpleHome({ now, settings, update, schedule, apps, go, onLaunch, onPlayingChange, onExit }) {
+export default function SimpleHome({ now, settings, update, schedule, apps, go, onLaunch, onPlayingChange, onExit, onCall }) {
   const { t, lang, locale } = useI18n();
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
@@ -58,6 +58,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
     if (busy) return;
     if (tile.app) return onLaunch(tile.app);
     if (tile.page) return go(tile.page);
+    if (tile.kind === "help") return onCall();
     setBusy(tile.id);
     playingCat.current = tile.cat;
     try {
@@ -109,7 +110,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
           >
             <span
               className={`flex w-full items-center justify-center overflow-hidden rounded-[1.8rem] shadow-2xl ring-1 ring-white/20 group-focus:ring-[0.45rem] group-focus:ring-white ${tiles.length > 3 ? "h-[12rem]" : "h-[17rem]"}`}
-              style={{ background: tile.app ? tile.app.bg || "#1b1d24" : COLORS[tile.cat] || (tile.page ? "#1d6b4f" : "#2b4a63") }}
+              style={{ background: tile.app ? tile.app.bg || "#1b1d24" : COLORS[tile.kind === "help" ? "help" : tile.cat] || (tile.page ? "#1d6b4f" : "#2b4a63") }}
             >
               {busy === tile.id ? <LoaderCircle className="h-[6rem] w-[6rem] animate-spin" /> : <Face tile={tile} />}
             </span>

@@ -1,6 +1,7 @@
 // Wallpapers are discovered automatically: drop a photo into
 // src/assets/wallpapers named  <collection>-<title>[-night].jpg
 //   collection: landmarks | mosques | desert   (anything else -> "landmarks")
+//   Then run scripts/tv-wallpapers.py for the TV-sized copy.
 //   "-night" anywhere in the name = shown after Maghrib until sunrise.
 const files = import.meta.glob("../assets/wallpapers/*.{jpg,jpeg,png,webp,avif}", {
   eager: true,

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { CheckCircle2, Circle, CircleDot, EyeOff, FolderHeart, Heart, LoaderCircle, PictureInPicture2, Play, Radio, SatelliteDish, Search, TvMinimal, X } from "lucide-react";
 import TextEntry from "../components/TextEntry";
 import Sheet from "../components/Sheet";
-import TvPlayer from "../components/TvPlayer";
+import Page from "../components/Page";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
@@ -693,7 +693,8 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         />
       )}
       {current && (
-        <TvPlayer
+        <Page
+          name="player"
           channels={channels}
           index={playing}
           onIndex={setPlaying}

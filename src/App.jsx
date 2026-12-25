@@ -6,14 +6,8 @@ import Screensaver from "./components/Screensaver";
 import AdhanOverlay from "./components/AdhanOverlay";
 import LaunchSplash from "./components/LaunchSplash";
 import Home from "./pages/Home";
-import Apps from "./pages/Apps";
-import Prayer from "./pages/Prayer";
-import News from "./pages/News";
-import Settings from "./pages/Settings";
-import LiveTV from "./pages/LiveTV";
-import Games from "./pages/Games";
-import Search from "./pages/Search";
-import Quran from "./pages/Quran";
+import Page from "./components/Page";
+import { loadAhead, loadPage } from "./lib/pages";
 import NowReciting from "./quran/NowReciting";
 import { pause as pauseRecitation, useRecitation } from "./quran/audio";
 import { loadQuran } from "./quran/data";
@@ -22,10 +16,8 @@ import { KIDS_PAGES, kidsAllowsApp, kidsLock, today as todayKey } from "./lib/ki
 import KidsLock from "./components/KidsLock";
 import PinPad from "./components/PinPad";
 import { SleepMenu, SleepScreen, SleepWarning } from "./components/SleepTimer";
-import Cameras from "./pages/Cameras";
 import DoorbellBanner from "./components/DoorbellBanner";
 import { popupCamera, snapshot as cameraSnapshot, useDoorbell, watchCamera } from "./lib/cameras";
-import JellyfinApp from "./jellyfin/JellyfinApp";
 import { normalizeServer } from "./jellyfin/api";
 import CastPhoto from "./components/CastPhoto";
 import MorningScreen from "./components/MorningScreen";
@@ -36,7 +28,8 @@ import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
-import SetupWizard from "./components/SetupWizard";
+import CallFamily from "./components/CallFamily";
+import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
 import { dueNotes, nextNotes } from "./lib/notes";
 import { useTunerEvents } from "./lib/tuner-events";
@@ -261,12 +254,29 @@ export default function App() {
 
   useEffect(() => {
     if (pendingFocus.current !== page) return;
-    const id = requestAnimationFrame(() => {
-      pendingFocus.current = null;
-      focusDefault(document.querySelector("[data-main]"));
+    let id = 0;
+    let alive = true;
+    // Once the page is there: at its first opening it still has to load.
+    loadPage(page).finally(() => {
+      if (!alive) return;
+      id = requestAnimationFrame(() => {
+        id = requestAnimationFrame(() => {
+          if (pendingFocus.current !== page) return;
+          pendingFocus.current = null;
+          focusDefault(document.querySelector("[data-main]"));
+        });
+      });
     });
-    return () => cancelAnimationFrame(id);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(id);
+    };
   }, [page, loaded]);
+  useEffect(() => (loaded ? loadAhead() : undefined), [loaded]);
+  // When the home screen was first on screen (the speed test shows it).
+  useEffect(() => {
+    if (loaded) requestAnimationFrame(() => requestAnimationFrame(() => (window.__yosStarted ??= performance.now())));
+  }, [loaded]);
 
   // Coming back from an app (or any window switch): make sure something is focused.
   useEffect(() => {
@@ -547,6 +557,18 @@ export default function App() {
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
   }, [lockReason]);
+  // ---- "Call me", and the optional lock on the settings ---------------------
+  const [calling, setCalling] = useState(false);
+  useEffect(() => {
+    const open = () => setCalling(true);
+    window.addEventListener("yos-call", open);
+    return () => window.removeEventListener("yos-call", open);
+  }, []);
+  const lock = settings.lock || {};
+  const locked = !!lock.on && !!lock.pin;
+  const [unlocked, setUnlocked] = useState(false); // until the settings are left
+  const [leavePin, setLeavePin] = useState(false);
+  if (unlocked && page !== "settings") setUnlocked(false);
   // A page the Kids profile doesn't have shows Home instead.
   const shownPage = (kidsOn && !kidsPages.includes(page)) || (simpleOn && !SIMPLE_PAGES.includes(page)) ? "home" : page;
   const setKids = useCallback(
@@ -598,8 +620,11 @@ export default function App() {
         }
         return;
       }
-      if (a === "simple") {
-        if (!kidsOn) setSimple(!simpleOn);
+      if (a === "call") setCalling(true);
+      else if (a === "simple") {
+        if (kidsOn) return;
+        if (simpleOn && locked && lock.simple) setLeavePin(true);
+        else setSimple(!simpleOn);
       } else if (simpleOn) {
         // Only what can't confuse: home, the sleep timer.
         if (a === "sleep") setSleepMenu(true);
@@ -610,13 +635,15 @@ export default function App() {
         else go("settings", "kids");
       } else if (a === "sleep") setSleepMenu(true);
       else if (a === "tvsettings") {
-        if (!kidsOn) android().openSettings("");
+        if (kidsOn) return;
+        if (locked) go("settings");
+        else android().openSettings("");
       } else go(a);
     });
     return () => {
       off.then((f) => f());
     };
-  }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple]);
+  }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple, locked, lock.simple]);
   // Back held on the TV remote: a countdown, then every button is back to normal.
   useEffect(() => {
     const offs = [
@@ -671,7 +698,7 @@ export default function App() {
     go,
     onBack,
     onHelp: () => setPcHelp((v) => !v),
-    onSimple: () => !kidsOn && setSimple(!simpleOn),
+    onSimple: () => !kidsOn && (simpleOn && locked && lock.simple ? setLeavePin(true) : setSimple(!simpleOn)),
   });
   const sleepAction = settings.sleepAction || "screen";
   const stopEverything = useCallback(() => {
@@ -1059,7 +1086,7 @@ export default function App() {
   const common = { now: minuteNow, settings, schedule, go };
   const pages = {
     home: simpleOn ? (
-      <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => setSimple(false)} />
+      <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onCall={() => setCalling(true)} />
     ) : (
       <Home
         {...common}
@@ -1075,9 +1102,9 @@ export default function App() {
         }}
       />
     ),
-    apps: <Apps apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
+    apps: <Page name="apps" apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
     search: (
-      <Search
+      <Page name="search"
         settings={settings}
         apps={apps}
         onLaunch={onLaunch}
@@ -1087,10 +1114,10 @@ export default function App() {
         }}
       />
     ),
-    livetv: <LiveTV settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
-    games: <Games settings={settings} update={update} onPlayingChange={setGamePlaying} />,
+    livetv: <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
+    games: <Page name="games" settings={settings} update={update} onPlayingChange={setGamePlaying} />,
     prayer: (
-      <Prayer
+      <Page name="prayer"
         {...common}
         ramadan={ramadan}
         update={update}
@@ -1101,11 +1128,14 @@ export default function App() {
         }}
       />
     ),
-    quran: <Quran key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
-    news: <News settings={settings} onOpen={onLaunch} />,
-    cameras: <Cameras settings={settings} go={go} />,
-    settings: (
-      <Settings settings={settings} update={update} section={section} setSection={setSection} actions={actions} customCount={custom.length} liveProxy={liveProxy} apps={apps} />
+    quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
+    news: <Page name="news" settings={settings} onOpen={onLaunch} />,
+    cameras: <Page name="cameras" settings={settings} go={go} />,
+    settings: locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
+      setUnlocked(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
+    }} /> : (
+      <Page name="settings" settings={settings} update={update} section={section} setSection={setSection} actions={actions} customCount={custom.length} liveProxy={liveProxy} apps={apps} />
     ),
   };
 
@@ -1140,7 +1170,7 @@ export default function App() {
         </div>
       )}
       {jellyfin && !lockReason && (
-        <JellyfinApp
+        <Page name="jellyfin"
           server={jellyfin}
           start={jfStart}
           settings={jfSettings}
@@ -1218,8 +1248,18 @@ export default function App() {
           }}
         />
       )}
+      {calling && <CallFamily settings={settings} where={screen().title} onClose={() => setCalling(false)} />}
+      {leavePin && (
+        <PinPad title={t("Settings PIN")} hint={t("To leave Simple mode")} onCancel={() => setLeavePin(false)}
+          onSubmit={(pin) => {
+            if (pin !== lock.pin) return false;
+            setLeavePin(false);
+            setSimple(false);
+            return true;
+          }} />
+      )}
       {setupOpen && (
-        <SetupWizard settings={settings} update={update} detectLocation={runDetect} onDone={() => {
+        <Page name="setup" settings={settings} update={update} detectLocation={runDetect} onDone={() => {
           update("setup.done", true);
           pendingFocus.current = null;
           setPage("home");

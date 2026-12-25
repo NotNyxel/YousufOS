@@ -124,11 +124,21 @@ function guessKind(name) {
 }
 
 // ------------------------------------------------------------ playlists
-function parse(text, source) {
+// Thousands of lines at a time freeze a TV: work in short slices, and let
+// the remote's buttons through in between.
+const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+const SLICE = 10; // ms
+async function parse(text, source) {
+  let since = performance.now();
+  let n = 0;
   const out = [];
   let cur = null;
   let opts = {};
   for (const raw of text.split(/\r?\n/)) {
+    if (++n % 64 === 0 && performance.now() - since > SLICE) {
+      await breathe();
+      since = performance.now();
+    }
     const line = raw.trim();
     if (!line) continue;
     if (line.startsWith("#EXTINF")) {
@@ -210,7 +220,13 @@ export async function loadCatalog(by, regions = DEFAULT_REGIONS, lang = "en") {
     return [isArab(c.country) ? "Arabic" : "Other"];
   };
   // Free-TV first: its streams are checked by hand, so they win when both list a channel.
+  let since = performance.now();
+  let n = 0;
   for (const c of [...free, ...org]) {
+    if (++n % 64 === 0 && performance.now() - since > SLICE) {
+      await breathe();
+      since = performance.now();
+    }
     if (!c.url || !inRegion(c)) continue;
     for (let g of groupFor(c)) {
       if (by === "type" && (g === "Movies" || g === "Series")) g = splitFilms(g, c.name, isArab(c.country));

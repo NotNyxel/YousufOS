@@ -2,7 +2,7 @@
 // morning screen, picture-in-picture, updates and backups.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Globe, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
+import { Download, Globe, PhoneCall, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
 import CountryPicker from "../components/CountryPicker";
 import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
@@ -12,6 +12,8 @@ import { invoke, isAndroid, isTauri, isWindows, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { keyLabel } from "../lib/remote";
 import { newTopic, notifyPhones } from "../lib/notify";
+import { discordUrl, enableCall } from "../lib/help";
+import PinPad from "../components/PinPad";
 import { makeBackup, backupName, readBackup } from "../lib/backup";
 import { checkUpdate, installUpdate, installStatus, showUpdateHelp, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
 
@@ -38,6 +40,77 @@ function Note({ children }) {
 }
 
 // ------------------------------------------------------------- phone & remote
+// "Call me": a button on this TV that reaches the family's phones.
+function CallRows({ settings, update }) {
+  const { t, lang } = useI18n();
+  const [naming, setNaming] = useState(false);
+  const { help = {}, notify = {} } = settings;
+  const topicUrl = `${(notify.server || "https://ntfy.sh").replace(/\/+$/, "")}/${notify.topic}`;
+  return (
+    <>
+      <SectionTitle>Call button</SectionTitle>
+      <ToggleRow label="A button that asks you to call" hint="For “call me” or “something's not working”: your phone gets a notification" value={!!help.call} onChange={(v) => enableCall(update, v)} />
+      {help.call && (
+        <>
+          <ActionRow label="Who's asking" hint={help.name || t("For example Grandma: shown on your phone")} Icon={Pencil} onAction={() => setNaming(true)} />
+          <div className="mx-[1.5rem] my-[0.6rem] flex items-center gap-[2rem] rounded-[1.2rem] bg-white/[0.05] p-[1.4rem]">
+            {notify.topic && <Qr text={topicUrl} size={9} />}
+            <div className="min-w-0 text-[1.05rem] leading-relaxed text-ink-dim">
+              <div>{t("With ntfy (it can answer “seen”): install it on your phone, tap + and subscribe to")}</div>
+              <div className="my-[0.3rem] text-[1.5rem] font-bold text-accent" dir="ltr">{notify.topic}</div>
+              <div>{t("Keep it private: anyone who knows it gets the messages. Tapping the notification tells the TV you saw it.")}</div>
+            </div>
+          </div>
+          <ActionRow label="Discord webhook" Icon={Globe}
+            hint={discordUrl(help.discord) ? t("On: calls and problems also go to your Discord. Press to turn it off") : t("Easiest from your phone: turn on the admin panel above, then paste it on its Settings tab")}
+            confirm={!!help.discord} onAction={() => help.discord && update("help.discord", "")} />
+          <ActionRow label="Try it" Icon={PhoneCall} onAction={() => window.dispatchEvent(new Event("yos-call"))} />
+          <div className="px-[1.5rem] pt-[0.4rem] text-[1rem] leading-relaxed text-ink-faint">{t("Put it on the home screen in Settings → Simple mode → The big buttons, or on a remote button in Settings → System → Remote buttons.")}</div>
+        </>
+      )}
+      {naming && (
+        <TextEntry title={t("Who's asking")} value={help.name} layout="text" arabic={lang === "ar"} onClose={() => setNaming(false)}
+          onSave={(v) => {
+            update("help.name", v.trim().slice(0, 40));
+            setNaming(false);
+          }} />
+      )}
+    </>
+  );
+}
+
+/** Settings -> System: a PIN on the settings, only if someone wants one. */
+export function LockRows({ settings, update }) {
+  const { t } = useI18n();
+  const lock = settings.lock || {};
+  const [first, setFirst] = useState(null); // null: closed, "": choose, "1234": repeat
+  return (
+    <>
+      <SectionTitle>Settings lock</SectionTitle>
+      <ToggleRow label="Lock the settings" hint="Optional: asks for a PIN, so nobody changes things by accident" value={!!lock.on} onChange={(v) => (v ? setFirst("") : update("lock.on", false))} />
+      {lock.on && (
+        <>
+          <ToggleRow label="Also to leave Simple mode" value={!!lock.simple} onChange={(v) => update("lock.simple", v)} />
+          <ActionRow label="Change the PIN" Icon={KeyRound} onAction={() => setFirst("")} />
+        </>
+      )}
+      <div className="px-[1.5rem] pt-[0.4rem] text-[1rem] text-ink-faint">{t("Forgot it? A paired phone shows the PIN on its Settings tab.")}</div>
+      {first !== null && (
+        <PinPad key={first ? "again" : "new"} title={first ? t("Type it again") : t("Choose a PIN")} hint={t("4 numbers")} onCancel={() => setFirst(null)}
+          onSubmit={(pin) => {
+            if (!first) {
+              setFirst(pin);
+              return true;
+            }
+            if (pin !== first) return false;
+            update({ lock: { on: true, pin } });
+            setFirst(null);
+            return true;
+          }} />
+      )}
+    </>
+  );
+}
 export function PhoneSection({ settings, update, setStatus }) {
   const { t } = useI18n();
   const admin = settings.admin || {};
@@ -86,6 +159,8 @@ export function PhoneSection({ settings, update, setStatus }) {
           ))}
         </>
       )}
+
+      <CallRows settings={settings} update={update} />
 
       <SectionTitle>Phone notifications</SectionTitle>
       <ToggleRow

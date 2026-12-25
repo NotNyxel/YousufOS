@@ -99,6 +99,12 @@ export const DEFAULTS = {
   simple: { active: false, tiles: ["tv:news", "app:youtube", "tv:quran"], start: "first", last: {} },
   // Android TV remote: functions chosen for buttons {id: {name, action}}.
   remote: { keys: {} },
+  // The "Call me" button: call = on, name = who's asking ("Grandma"), discord = a webhook's address.
+  help: { call: false, name: "", discord: "" },
+  // Speed test results: {version: {fps, slow, start, free}}.
+  speed: {},
+  // Settings behind a PIN (off unless turned on); simple: also to leave Simple mode.
+  lock: { on: false, pin: "", simple: false },
   // Phone notifications through ntfy (adhan, morning, recordings).
   notify: { enabled: false, server: "https://ntfy.sh", topic: "", adhan: true, recordings: true },
   // Morning screen: days 0 = Sunday.

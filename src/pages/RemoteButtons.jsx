@@ -11,6 +11,7 @@ import { useI18n } from "../lib/settings-store";
 const ACTIONS = [
   { value: "default", label: "Its usual function" },
   { value: "simple", label: "Simple mode on / off" },
+  { value: "call", label: "Ask the family to call" },
   { value: "livetv", label: "Live TV" },
   { value: "apps", label: "Apps" },
   { value: "home", label: "Home" },

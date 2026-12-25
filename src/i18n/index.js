@@ -2,8 +2,16 @@
 // English -> translation; anything missing falls back to English.
 import { langInfo } from "./languages";
 
-const files = import.meta.glob("./locales/*.json", { eager: true, import: "default" });
-const DICTS = Object.fromEntries(Object.entries(files).map(([p, d]) => [p.match(/(\w+)\.json$/)[1], d]));
+import ar from "./locales/ar.json";
+
+// The other languages are loaded when they're chosen (loadLocale).
+const files = import.meta.glob(["./locales/*.json", "!./locales/ar.json"], { import: "default" });
+const DICTS = { ar };
+export async function loadLocale(code) {
+  const get = files[`./locales/${code}.json`];
+  if (!get || DICTS[code]) return;
+  DICTS[code] = await get().catch(() => undefined);
+}
 
 export function makeT(code) {
   const dict = DICTS[code] || {};

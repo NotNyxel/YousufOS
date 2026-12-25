@@ -8,6 +8,7 @@ export function makeBackup(settings, { secrets = true } = {}) {
     }
     if (copy.updates) copy.updates.token = "";
     if (copy.admin) copy.admin.devices = [];
+    if (copy.help) copy.help.discord = "";
   }
   return { app: "YousufOS", version: __APP_VERSION__, created: new Date().toISOString(), settings: copy };
 }

@@ -9,7 +9,9 @@ import "./index.css";
 import App from "./App.jsx";
 import { SettingsProvider } from "./lib/settings";
 import { NewsProvider } from "./lib/news";
+import { watchErrors } from "./lib/help";
 
+watchErrors();
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <SettingsProvider>
