@@ -611,6 +611,7 @@
   "Days": "الأيام",
   "Download": "تنزيل",
   "Download this season": "تنزيل هذا الموسم",
+  "Downloading: {p}% ({done} of {total} MB)": "جارٍ التنزيل: {p}% ({done} من {total} م.ب)",
   "Downloading the update…": "جارٍ تنزيل التحديث…",
   "Downloading {n} episodes…": "جارٍ تنزيل {n} حلقات…",
   "Downloading “{name}”…": "جارٍ تنزيل «{name}»…",

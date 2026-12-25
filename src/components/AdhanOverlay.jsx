@@ -125,7 +125,7 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
   const bg = prayerWallpaper(["maghrib", "isha", "fajr"].includes(prayer.key));
 
   return (
-    <div data-nav-scope className="fixed inset-0 z-[80] overflow-hidden bg-black text-white">
+    <div data-nav-scope data-adhan-screen className="fixed inset-0 z-[80] overflow-hidden bg-black text-white">
       {bg && (
         <div className="absolute inset-0 transition-opacity duration-[2000ms]" style={{ opacity: bgReady ? 0.75 : 0 }}>
           <img src={bg.url} alt="" onLoad={() => setBgReady(true)} className="kenburns h-full w-full object-cover" />

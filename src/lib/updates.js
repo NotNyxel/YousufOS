@@ -41,7 +41,8 @@ export const lastDownload = () => downloaded;
 export async function installUpdate(cfg, release, onStep) {
   onStep?.("download");
   const path = (downloaded = await invoke("update_download", { token: cleanToken(cfg.token), debUrl: pkgOf(release).url, debName: pkgOf(release).name, sumsUrl: release.sums || null }));
-  onStep?.("install");
+  // The caller can hold the install back (a video is playing).
+  await onStep?.("install");
   await invoke("update_install", { path });
 }
 

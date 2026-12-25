@@ -885,7 +885,13 @@ export default function App() {
           return;
         }
         setToast(t("Updating YousufOS to {version}…", { version: r.latest }));
-        installUpdate(u, r.release).catch((e) => {
+        // The download can take a while: if a video, another app or the Adhan is
+        // on by then, the install waits until it's over.
+        const busyNow = () => android().playerOpen() || document.hidden || !!document.querySelector("[data-adhan-screen]");
+        const whenFree = async (step) => {
+          while (step === "install" && busyNow()) await new Promise((ok) => setTimeout(ok, 20000));
+        };
+        installUpdate(u, r.release, whenFree).catch((e) => {
           // Never fail quietly: say what's wrong and how to fix it.
           if (e?.code === "permission") showUpdateHelp("permission");
           else showUpdateHelp("failed", String(e?.message || e));

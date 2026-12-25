@@ -8,7 +8,7 @@ import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
 import { ActionRow, OptionRow, SectionTitle, ToggleRow } from "../components/controls";
 import TextEntry from "../components/TextEntry";
-import { invoke, isAndroid, isTauri, isWindows } from "../lib/platform";
+import { invoke, isAndroid, isTauri, isWindows, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { keyLabel } from "../lib/remote";
 import { newTopic, notifyPhones } from "../lib/notify";
@@ -180,7 +180,7 @@ export function UpdatesRows({ settings, update, setStatus }) {
     update("updates.lastCheck", Date.now());
   };
   const install = async () => {
-    if (!state?.release) return;
+    if (!state?.release || state.busy) return;
     setState({ ...state, busy: true });
     try {
       await installUpdate(u, state.release, (step) => setStatus(step === "download" ? t("Downloading the update…") : isAndroid() || isWindows() ? t("Installing the update…") : t("Installing: enter your password when asked")));
@@ -190,8 +190,19 @@ export function UpdatesRows({ settings, update, setStatus }) {
       else setStatus(String(e));
     }
   };
+  // "Downloading: 42%" while an update comes in.
+  const [progress, setProgress] = useState(null);
+  useEffect(() => {
+    const off = listen("update-progress", (e) => setProgress(e?.total ? e : null));
+    return () => {
+      off.then((f) => f());
+    };
+  }, []);
+  const mb = (n) => Math.round(n / 1048576);
   const can = isAndroid() ? installStatus() : null;
-  const status = state?.busy
+  const status = progress && progress.done < progress.total && (state?.busy || !state)
+    ? t("Downloading: {p}% ({done} of {total} MB)", { p: Math.floor((progress.done / progress.total) * 100), done: mb(progress.done), total: mb(progress.total) })
+    : state?.busy
     ? t("Checking…")
     : state?.error
       ? state.error

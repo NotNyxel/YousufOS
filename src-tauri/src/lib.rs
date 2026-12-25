@@ -1045,40 +1045,143 @@ async fn update_check(repo: String, token: String) -> Result<serde_json::Value, 
     }))
 }
 
+/// Downloads a big file to `part`, however long it takes: there's no limit on
+/// the whole download, only on silence (30 s). When the connection drops it
+/// carries on from where it stopped, also after YousufOS was closed.
+async fn download_file(token: &str, url: &str, part: &std::path::Path, progress: impl Fn(u64, u64)) -> Result<(), String> {
+    use std::io::Write;
+    let client = reqwest::Client::builder()
+        .user_agent("YousufOS")
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut fails = 0;
+    let mut error = String::new();
+    // Gives up after 8 tries in a row that brought nothing.
+    while fails < 8 {
+        if fails > 0 {
+            let wait = Duration::from_secs((2 * fails).min(15));
+            let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(wait)).await;
+        }
+        let have = std::fs::metadata(part).map(|m| m.len()).unwrap_or(0);
+        let mut req = client.get(url).header("Accept", "application/octet-stream").header("Accept-Encoding", "identity");
+        if !token.is_empty() {
+            req = req.header("Authorization", format!("Bearer {token}"));
+        }
+        if have > 0 {
+            req = req.header("Range", format!("bytes={have}-"));
+        }
+        let mut res = match req.send().await {
+            Ok(r) => r,
+            Err(e) => {
+                error = e.to_string();
+                fails += 1;
+                continue;
+            }
+        };
+        let status = res.status().as_u16();
+        if status == 416 {
+            // Nothing left after what's here: complete if the size matches, else start over.
+            let size = res.headers().get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse::<u64>().ok());
+            if size == Some(have) {
+                return Ok(());
+            }
+            let _ = std::fs::remove_file(part);
+            fails += 1;
+            continue;
+        }
+        if !res.status().is_success() {
+            error = format!("HTTP {status}");
+            if status < 500 && status != 429 && status != 408 {
+                break;
+            }
+            fails += 1;
+            continue;
+        }
+        let resumed = status == 206;
+        let mut done = if resumed { have } else { 0 };
+        let total = res.content_length().map(|l| l + done).unwrap_or(0);
+        let mut file = std::fs::OpenOptions::new().create(true).write(true).append(resumed).truncate(!resumed).open(part).map_err(|e| e.to_string())?;
+        let start = done;
+        let mut last = std::time::Instant::now();
+        progress(done, total);
+        loop {
+            match res.chunk().await {
+                Ok(Some(chunk)) => {
+                    file.write_all(&chunk).map_err(|e| format!("Couldn't save the update: {e}"))?;
+                    done += chunk.len() as u64;
+                    if last.elapsed() > Duration::from_millis(500) {
+                        last = std::time::Instant::now();
+                        progress(done, total);
+                    }
+                }
+                Ok(None) => {
+                    if total == 0 || done >= total {
+                        progress(done, total);
+                        return Ok(());
+                    }
+                    error = "the connection closed early".into();
+                    break;
+                }
+                Err(e) => {
+                    error = e.to_string();
+                    break;
+                }
+            }
+        }
+        fails = if done > start { 1 } else { fails + 1 };
+    }
+    Err(format!("The download didn't finish ({error}). Try again: it carries on from where it stopped."))
+}
+
 #[tauri::command]
 async fn update_download(app: AppHandle, token: String, deb_url: String, deb_name: String, sums_url: Option<String>) -> Result<String, String> {
     let dir = admin::app_data_dir(&app).join("updates");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(media::safe_name(&deb_name));
-    let mut res = gh(&token, &deb_url, "application/octet-stream").send().await.map_err(|e| e.to_string())?;
-    if !res.status().is_success() {
-        return Err(format!("Download failed: HTTP {}", res.status()));
-    }
-    let total = res.content_length().unwrap_or(0);
-    let mut buf: Vec<u8> = Vec::with_capacity(total as usize);
-    let mut last = std::time::Instant::now();
-    while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-        buf.extend_from_slice(&chunk);
-        if last.elapsed() > Duration::from_millis(500) {
-            last = std::time::Instant::now();
-            let _ = app.emit("update-progress", serde_json::json!({ "done": buf.len(), "total": total }));
+    // One download at a time (the automatic update and the Settings button).
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    struct Free;
+    impl Drop for Free {
+        fn drop(&mut self) {
+            BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
         }
     }
-    // Checksum.
-    if let Some(su) = sums_url {
-        let sums = gh(&token, &su, "application/octet-stream").send().await.map_err(|e| e.to_string())?.text().await.map_err(|e| e.to_string())?;
-        let want = sums
-            .lines()
-            .find(|l| l.trim_end().ends_with(&deb_name))
-            .and_then(|l| l.split_whitespace().next())
-            .ok_or("The release has no checksum for this file.")?
-            .to_lowercase();
-        let got = sha256_hex(&buf);
+    if BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err("The update is already downloading.".into());
+    }
+    let _free = Free;
+    let want = match sums_url {
+        Some(su) => {
+            let sums = gh(&token, &su, "application/octet-stream").send().await.map_err(|e| e.to_string())?.text().await.map_err(|e| e.to_string())?;
+            let line = sums.lines().find(|l| l.trim_end().ends_with(&deb_name)).and_then(|l| l.split_whitespace().next().map(str::to_lowercase));
+            Some(line.ok_or("The release has no checksum for this file.")?)
+        }
+        None => None,
+    };
+    let part = dir.join(format!("{}.part", media::safe_name(&deb_name)));
+    // Old updates only take up space (a half-finished download of this one is continued).
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for f in rd.flatten() {
+            if f.path() != part {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
+    download_file(&token, &deb_url, &part, |done, total| {
+        let _ = app.emit("update-progress", serde_json::json!({ "done": done, "total": total }));
+    })
+    .await?;
+    if let Some(want) = want {
+        let p = part.clone();
+        let got = tauri::async_runtime::spawn_blocking(move || sha256_file(&p)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
         if got != want {
+            let _ = std::fs::remove_file(&part);
             return Err("The download is damaged (checksum doesn't match). Nothing was installed.".into());
         }
     }
-    std::fs::write(&path, &buf).map_err(|e| e.to_string())?;
+    std::fs::rename(&part, &path).map_err(|e| e.to_string())?;
     log_line(&format!("Update downloaded: {deb_name}"));
     Ok(path.display().to_string())
 }
@@ -1130,7 +1233,14 @@ async fn update_install(app: AppHandle, path: String) -> Result<(), String> {
 }
 
 // Small SHA-256 (no extra crate).
+#[cfg(test)]
 fn sha256_hex(data: &[u8]) -> String {
+    sha256_read(data).unwrap()
+}
+fn sha256_file(path: &std::path::Path) -> std::io::Result<String> {
+    sha256_read(std::io::BufReader::with_capacity(1 << 16, std::fs::File::open(path)?))
+}
+fn sha256_read(mut data: impl std::io::Read) -> std::io::Result<String> {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
         0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -1140,14 +1250,37 @@ fn sha256_hex(data: &[u8]) -> String {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ];
     let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    let mut msg = data.to_vec();
-    let bits = (data.len() as u64).wrapping_mul(8);
-    msg.push(0x80);
-    while msg.len() % 64 != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bits.to_be_bytes());
-    for chunk in msg.chunks(64) {
+    let mut len = 0u64;
+    let mut tail: Vec<u8> = Vec::new(); // the padded end, once the data runs out
+    let mut ended = false;
+    loop {
+        let mut chunk = [0u8; 64];
+        if !ended {
+            let mut n = 0;
+            while n < 64 {
+                match data.read(&mut chunk[n..])? {
+                    0 => break,
+                    k => n += k,
+                }
+            }
+            len += n as u64;
+            if n < 64 {
+                ended = true;
+                tail = chunk[..n].to_vec();
+                tail.push(0x80);
+                while tail.len() % 64 != 56 {
+                    tail.push(0);
+                }
+                tail.extend_from_slice(&len.wrapping_mul(8).to_be_bytes());
+            }
+        }
+        if ended {
+            if tail.is_empty() {
+                break;
+            }
+            chunk.copy_from_slice(&tail[..64]);
+            tail.drain(..64);
+        }
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
@@ -1171,7 +1304,7 @@ fn sha256_hex(data: &[u8]) -> String {
             h[i] = h[i].wrapping_add(v[i]);
         }
     }
-    h.iter().map(|x| format!("{x:08x}")).collect()
+    Ok(h.iter().map(|x| format!("{x:08x}")).collect())
 }
 
 #[cfg(test)]
@@ -1180,6 +1313,44 @@ mod tests {
     fn sha256_known() {
         assert_eq!(super::sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(super::sha256_hex(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        // Around the block size, where padding goes wrong.
+        assert_eq!(super::sha256_hex(&[b'a'; 64]), "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb");
+    }
+
+    // A server that hangs up every 300 kB: the download must resume and end up whole.
+    #[test]
+    fn download_resumes() {
+        use std::io::{Read, Write};
+        let data: Vec<u8> = (0..1_000_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let srv = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/f", srv.local_addr().unwrap());
+        let d = data.clone();
+        std::thread::spawn(move || {
+            for c in srv.incoming() {
+                let mut c = c.unwrap();
+                let mut b = [0u8; 4096];
+                let n = c.read(&mut b).unwrap();
+                let req = String::from_utf8_lossy(&b[..n]).to_lowercase();
+                let from: usize = req.split("bytes=").nth(1).and_then(|x| x.split('-').next()).and_then(|x| x.parse().ok()).unwrap_or(0);
+                let code = if from > 0 { "206 Partial Content" } else { "200 OK" };
+                let _ = write!(c, "HTTP/1.1 {code}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", d.len() - from);
+                let _ = c.write_all(&d[from..(from + 300_000).min(d.len())]);
+            }
+        });
+        let part = std::env::temp_dir().join(format!("yos-dl-{}.part", std::process::id()));
+        let _ = std::fs::remove_file(&part);
+        tauri::async_runtime::block_on(super::download_file("", &url, &part, |_, _| {})).unwrap();
+        assert!(std::fs::read(&part).unwrap() == data);
+        let _ = std::fs::remove_file(&part);
+    }
+
+    // The real thing, on request: YOS_URL=… YOS_SHA=… cargo test real_download -- --ignored
+    #[test]
+    #[ignore]
+    fn real_download() {
+        let part = std::env::temp_dir().join("yos-real.part");
+        tauri::async_runtime::block_on(super::download_file("", &std::env::var("YOS_URL").unwrap(), &part, |_, _| {})).unwrap();
+        assert_eq!(super::sha256_file(&part).unwrap(), std::env::var("YOS_SHA").unwrap());
     }
 }
 

@@ -8,6 +8,8 @@ The source code in this repository starts with 1.7.0. Earlier versions are avail
 
 ## 1.10.1 · 25 December 2026
 
+- **Updates download properly on any internet speed.** The download was cut off after 25 seconds ("error decoding response body"), so only very fast connections ever got the whole file. It now has no time limit, carries on from where it stopped if the connection drops, and Settings shows the percentage. An automatic update that finishes downloading during a video or the Adhan waits until it's over before installing.
+
 - **Android TV: the TV's own settings are one press away.** A **TV settings** button sits at the top of YousufOS's Settings (Wi-Fi, picture, sound, inputs, apps), and the remote's gear button opens them too. It also works with the TV's own home screen switched off.
 - The installer also switches off Google TV's setup/recovery screen, which could take over the Home button from YousufOS. *Undo YousufOS* switches it back on.
 
