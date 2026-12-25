@@ -6,6 +6,10 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.1.1 · 25 December 2026
+
+- **Fixed: in Simple mode with four or more buttons, the clock went off the top of the screen.** Two rows of buttons now have a clock on one line, and everything shrinks to fit at any interface size.
+
 ## 2.1.0 · 25 December 2026
 
 ### Faster

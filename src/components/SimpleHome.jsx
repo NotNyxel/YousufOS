@@ -1,6 +1,6 @@
 // Simple mode's home screen: the time, the next prayer and a few big buttons.
 // No sidebar and nothing to get lost in; Home always comes back here.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpenText, Heart, LayoutGrid, LoaderCircle, Newspaper, PhoneCall, Tv } from "lucide-react";
 import { MosqueIcon } from "./icons";
 import HeroClock from "./HeroClock";
@@ -91,15 +91,35 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
     return () => clearTimeout(id);
   }, [digits, settings, t, lang, onPlayingChange]);
 
+  // Whatever the number of buttons and the interface size, everything stays on the screen.
+  const outer = useRef(null);
+  const inner = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const o = outer.current;
+      const i = inner.current;
+      if (!o || !i) return;
+      const k = Math.min(1, (o.clientHeight * 0.95) / i.offsetHeight, (o.clientWidth * 0.97) / i.offsetWidth);
+      i.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : "";
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(outer.current);
+    watch.observe(inner.current);
+    return () => watch.disconnect();
+  }, []);
+  const rows = tiles.length > 3;
+
   return (
-    <div data-simple className="flex h-full flex-col items-center justify-center gap-[3.2rem] px-[4rem] pb-[2rem]">
-      <div className="flex flex-col items-center">
-        <HeroClock now={now} settings={settings} size="md" />
-        <div className="mt-[1rem] rounded-full bg-black/45 px-[1.8rem] py-[0.7rem] text-[1.7rem] font-semibold text-white">
+    <div ref={outer} data-simple className="flex h-full items-center justify-center overflow-hidden">
+    <div ref={inner} className={`flex shrink-0 flex-col items-center px-[1rem] ${rows ? "gap-[2.2rem]" : "gap-[3.2rem]"}`}>
+      <div className={`flex items-center ${rows ? "gap-[2.6rem]" : "flex-col"}`}>
+        <HeroClock now={now} settings={settings} size={rows ? "row" : "md"} />
+        <div className={`${rows ? "" : "mt-[1rem]"} rounded-full bg-black/45 px-[1.8rem] py-[0.7rem] text-[1.7rem] font-semibold text-white`}>
           {t(schedule.next.en)} <span className="text-accent">{formatTime(schedule.next.time, settings.clock24, locale)}</span>
         </div>
       </div>
-      <div className="flex max-w-[108rem] flex-wrap justify-center gap-[2.4rem]">
+      <div className={`flex flex-wrap justify-center ${tiles.length === 4 ? "w-[62rem]" : "w-max max-w-[108rem]"} ${rows ? "gap-x-[2.4rem] gap-y-[1.6rem]" : "gap-[2.4rem]"}`}>
         {tiles.map((tile, i) => (
           <button
             key={`${tile.id}-${i}`}
@@ -131,6 +151,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
       >
         {isAndroid() ? t("Full menu (hold OK)") : t("Full menu")}
       </button>
+    </div>
       {notice && <div className="fixed bottom-[7rem] left-1/2 z-[70] -translate-x-1/2 rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-center text-[1.8rem] font-semibold text-white">{notice}</div>}
       {digits && <div className="tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.4rem] bg-black/80 px-[2.4rem] py-[1rem] text-[4.5rem] font-bold text-accent">{digits}</div>}
     </div>
