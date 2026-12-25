@@ -23,6 +23,20 @@ Built with **React + Tailwind** (UI) and **Tauri / Rust** (native layer).
 | ![Settings](docs/screenshots/settings.jpg) | ![Games](docs/screenshots/games.jpg) |
 | **Settings.** 14 themes, fonts, card glass and blur, 22 languages, and prayer calculation methods. | **Games.** Snake, Blocks, 2048, Memory Match and Tic-Tac-Toe, played with the remote. |
 
+### Layouts (2.2 – 2.5)
+
+Settings → Appearance → *Layout*. Shown in Arabic; every layout works in both directions.
+
+| Cinema | Discover |
+|---|---|
+| ![Cinema: a big slide and the apps in a dock](docs/screenshots/layout-cinema.jpg) | ![Discover: rows of apps, channels and prayer times](docs/screenshots/layout-discover.jpg) |
+| **Guide** | **Mosaic** |
+| ![Guide: channels in a list](docs/screenshots/layout-guide.jpg) | ![Mosaic: big tiles](docs/screenshots/layout-mosaic.jpg) |
+
+**Calm**
+
+![Calm: the picture, the time and a few words](docs/screenshots/layout-calm.jpg)
+
 ### New in 1.8
 
 | | |

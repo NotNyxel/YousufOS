@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, CircleDot, EyeOff, FolderHeart, Heart, LoaderCirc
 import TextEntry from "../components/TextEntry";
 import Sheet from "../components/Sheet";
 import Page from "../components/Page";
+import GuideList from "../layouts/GuideList";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
@@ -548,6 +549,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           if (g.scrollTop + g.clientHeight * 2 > g.scrollHeight) growTo(cardCount + 48);
         }}
         onKeyDown={(e) => {
+          if (e.defaultPrevented) return;
           // The coloured buttons work on the channel (elsewhere they open pages).
           const on = [...grid.current.querySelectorAll("[data-channel]")].indexOf(document.activeElement);
           if (on >= 0 && !kids && /^Color/.test(e.key)) {
@@ -601,8 +603,21 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
                 : t("No channels found.")}
           </div>
         )}
+        {iptv.view === "list" && status === "ok" && channels.length > 0 && (
+          <GuideList className="glass-strong h-full rounded-[1.4rem] py-[0.7rem]" channels={channels} favs={favUrls} clock24={settings.clock24} onPlay={(ch, i) => open(i)}
+            onKey={(e, ch, i) => {
+              if (e.key === "y" || e.key === "Y") {
+                e.preventDefault();
+                if (holdMenu) setMenuFor(i);
+                else favNotice(ch);
+              } else if ((e.key === "x" || e.key === "X") && !ch.tuner) {
+                e.preventDefault();
+                togglePip(ch);
+              }
+            }} />
+        )}
         <div className="grid grid-cols-6 gap-[1.1rem]">
-          {channels.slice(0, cardCount).map((ch, i) => (
+          {(iptv.view === "list" ? [] : channels).slice(0, cardCount).map((ch, i) => (
             <ChannelCard
               key={ch.url}
               ch={ch}
@@ -618,7 +633,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             />
           ))}
         </div>
-        {status === "ok" && channels.length > 0 && (
+        {status === "ok" && channels.length > 0 && iptv.view !== "list" && (
           <div className="mt-[1.4rem] text-[0.95rem] text-ink-faint">
             {holdMenu ? t("{key} on a channel: more options", { key: keyLabel("y", t) }) : t("{key} on a channel: add or remove a favourite", { key: keyLabel("y", t) })}
             {isTauri() && " · " + t("{key}: small window", { key: keyLabel("x", t) })}

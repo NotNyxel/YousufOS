@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Background from "./components/Background";
 import Sidebar from "./components/Sidebar";
 import TopNav from "./layouts/TopNav";
-import { layoutOf } from "./layouts";
+import { LAYOUTS, layoutOf } from "./layouts";
 import NewsTicker from "./components/NewsTicker";
 import Screensaver from "./components/Screensaver";
 import AdhanOverlay from "./components/AdhanOverlay";
@@ -654,7 +654,13 @@ export default function App() {
         else if (settings.kids?.pin) setKids(true);
         else go("settings", "kids");
       } else if (a === "sleep") setSleepMenu(true);
-      else if (a === "tvsettings") {
+      else if (a === "layout") {
+        if (kidsOn) return;
+        const next = LAYOUTS[(LAYOUTS.findIndex((l) => l.id === layout.id) + 1) % LAYOUTS.length];
+        update("layout", next.id);
+        setToast(t("Layout: {name}", { name: t(next.label) }));
+        go("home");
+      } else if (a === "tvsettings") {
         if (kidsOn) return;
         if (locked) go("settings");
         else android().openSettings("");
@@ -663,7 +669,7 @@ export default function App() {
     return () => {
       off.then((f) => f());
     };
-  }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple, locked, lock.simple]);
+  }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple, locked, lock.simple, layout.id, update, t]);
   // Back held on the TV remote: a countdown, then every button is back to normal.
   useEffect(() => {
     const offs = [

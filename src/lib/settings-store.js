@@ -85,7 +85,7 @@ export const DEFAULTS = {
   // noTest: no test channels; merge: one of each channel; skipDead: hide channels that
   // don't play (dead: {key: {n, why, name}}); hiddenChannels: [{key, name}] hidden by hand;
   // custom: your own categories [{id, name, types, countries, channels: [{key, ch}]}].
-  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], noTest: true, merge: true, skipDead: true, dead: {}, hiddenChannels: [], custom: [], lastWatched: null, recent: [], proxy: { when: "off", url: "", countries: ["AE"] } },
+  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", view: "cards", satOrder: "smart", hidden: [], noTest: true, merge: true, skipDead: true, dead: {}, hiddenChannels: [], custom: [], lastWatched: null, recent: [], proxy: { when: "off", url: "", countries: ["AE"] } },
   // Apps: open inside YousufOS (auto) or always in Chrome; chromeApps = ids that always use Chrome.
   appView: { mode: "auto", chromeApps: [] },
   appUrls: {}, // e.g. { jellyfin: "http://192.168.1.20:8096" }

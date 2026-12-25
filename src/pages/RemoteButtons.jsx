@@ -13,6 +13,7 @@ const ACTIONS = [
   { value: "simple", label: "Simple mode on / off" },
   { value: "call", label: "Ask the family to call" },
   { value: "livetv", label: "Live TV" },
+  { value: "layout", label: "Next layout" },
   { value: "apps", label: "Apps" },
   { value: "home", label: "Home" },
   { value: "search", label: "Search" },

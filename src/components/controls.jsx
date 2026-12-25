@@ -28,6 +28,8 @@ function Row({ refEl, label, hint, children, onClick, adjust = false, isDefault 
     <div
       ref={refEl}
       data-nav
+      data-label={tr(t, label)}
+      data-hint={typeof hint === "string" ? t(hint) : undefined}
       data-adjust={adjust || undefined}
       data-nav-default={isDefault || undefined}
       tabIndex={-1}

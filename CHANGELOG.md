@@ -6,6 +6,12 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.5.0 · 26 December 2026
+
+- **Choose a layout by its picture**: Settings → Appearance shows all six, drawn small; OK wears one straight away. Also in the first-time setup and on the phone panel, and *Next layout* can go on a remote button.
+- **Live TV as a list** (Settings → Live TV → *Live TV shows channels as*): number, name, what's on now, how far along it is and what's next. The coloured buttons, holding OK and P+ / P− work as they do on the cards.
+- **Settings are grouped** (Look, TV and apps, Prayer and reminders, Sound and news, Family, This device), and **Find a setting** searches all of them by name, in your language.
+
 ## 2.4.0 · 26 December 2026
 
 Three more layouts (Settings → Appearance → *Layout*):

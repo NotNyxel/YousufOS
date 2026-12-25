@@ -7,6 +7,7 @@ import { quickChannels, allChannels, matchChannels } from "./channels";
 import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
 import { notifyPhones } from "./notify";
+import { LAYOUTS } from "../layouts";
 import { discordUrl } from "./help";
 import { startupOptions } from "./simple";
 
@@ -17,6 +18,7 @@ export function settingsSchema(s, t) {
     {
       title: t("Home screen"),
       items: [
+        { key: "layout", label: t("Layout"), type: "select", value: s.layout || "classic", options: LAYOUTS.map((l) => [l.id, t(l.label)]) },
         { key: "jellyfin.homeRow", label: t("Jellyfin “Continue watching” on Home"), type: "toggle", value: s.jellyfin?.homeRow !== false },
         { key: "news.enabled", label: t("News ticker"), type: "toggle", value: !!s.news?.enabled },
         { key: "showWeather", label: t("Weather"), type: "toggle", value: s.showWeather !== false },

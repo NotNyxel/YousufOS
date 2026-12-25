@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Armchair, Check, Download, Globe, Languages, Layers, LayoutGrid, LocateFixed, MapPin, Radar, SatelliteDish, Tv } from "lucide-react";
 import CountryPicker from "./CountryPicker";
+import LayoutPicker from "../layouts/LayoutPicker";
 import { MosqueIcon } from "./icons";
 import { LANGUAGES } from "../i18n/languages";
 import { findCountry } from "../lib/locations";
@@ -39,7 +40,7 @@ function Choice({ Icon, title, hint, on, done, onClick, isDefault }) {
 
 export default function SetupWizard({ settings, update, detectLocation, onDone }) {
   const { t, lang } = useI18n();
-  const steps = ["language", "city", ...(isAndroid() ? ["allow"] : []), ...(hasTuner() ? ["dish"] : []), "who"];
+  const steps = ["language", "look", "city", ...(isAndroid() ? ["allow"] : []), ...(hasTuner() ? ["dish"] : []), "who"];
   const [at, setAt] = useState(0);
   const step = steps[at];
   const [picking, setPicking] = useState(false);
@@ -83,6 +84,7 @@ export default function SetupWizard({ settings, update, detectLocation, onDone }
   const last = at === steps.length - 1;
   const TITLES = {
     language: ["Welcome to YousufOS", "Choose your language"],
+    look: ["How should it look?", "Pick one now; Settings → Appearance changes it at any time"],
     city: ["Where are you?", "For the prayer times and the weather"],
     allow: ["Two things to allow", "The TV opens a page for each: switch YousufOS on there, then press Back"],
     dish: ["Satellite channels", "If the dish cable is connected to this TV, its channels play right inside YousufOS"],
@@ -91,7 +93,7 @@ export default function SetupWizard({ settings, update, detectLocation, onDone }
   const { status, channels } = tv.dish;
   return createPortal(
     <div data-nav-scope data-setup className="fixed inset-0 z-[78] flex items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#20313c,#0a0f13_70%)] text-ink">
-      <div className="flex max-h-[94vh] w-[64rem] flex-col">
+      <div className="flex max-h-[94vh] w-[68rem] flex-col">
         <div className="mb-[1.6rem] flex items-center gap-[1.2rem]">
           <MosqueIcon className="h-[3.4rem] w-[3.4rem] text-accent" strokeWidth={1.5} />
           <div>
@@ -104,6 +106,7 @@ export default function SetupWizard({ settings, update, detectLocation, onDone }
             <Choice key={l.code} Icon={Languages} title={l.name} on={settings.language === l.code} isDefault={settings.language === l.code}
               onClick={() => (settings.language === l.code ? setAt(at + 1) : update("language", l.code))} />
           ))}
+          {step === "look" && <LayoutPicker isDefault value={settings.layout} onPick={(v) => (v === (settings.layout || "classic") ? setAt(at + 1) : update("layout", v))} />}
           {step === "city" && (
             <>
               <Choice Icon={Globe} title={(lang === "ar" && country.ar) || country.short} hint={t("Press to change the country")} onClick={() => setPicking(true)} />

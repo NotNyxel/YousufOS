@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility } from "lucide-react";
+import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LockRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -17,7 +17,8 @@ import { loadWorldCatalog } from "../lib/worldWallpapers";
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from "../lib/color";
 import { android, system, setAutostart, isTauri, isAndroid, isWindows } from "../lib/platform";
 import { AndroidRows } from "./SettingsAndroid";
-import { LAYOUTS, layoutOf } from "../layouts";
+import LayoutPicker from "../layouts/LayoutPicker";
+import SettingsSearch from "./SettingsSearch";
 import { THEMES } from "../lib/themes";
 import { DEFAULT_APPS } from "../lib/apps";
 import { focusEl } from "../lib/nav";
@@ -33,26 +34,57 @@ import { ChannelRows, MyCategories, StartupRow } from "./SettingsChannels";
 import { NoteRows } from "./SettingsNotes";
 import { SimpleSection, TvSection } from "./SettingsSimple";
 
-const SECTIONS = [
-  { id: "language", label: "Language", Icon: Languages },
-  { id: "appearance", label: "Appearance", Icon: Palette },
-  { id: "home", label: "Home Screen", Icon: House },
-  { id: "simple", label: "Simple mode", Icon: Accessibility },
-  { id: "tv", label: "TV", Icon: MonitorCog },
-  { id: "apps", label: "Apps", Icon: AppWindow },
-  { id: "livetv", label: "Live TV", Icon: Tv },
-  { id: "location", label: "Location", Icon: MapPin },
-  { id: "prayer", label: "Prayer & Adhan", Icon: MosqueIcon },
-  { id: "reminders", label: "Reminders", Icon: BellRing },
-  { id: "sound", label: "Ambient Sound", Icon: Music },
-  { id: "screensaver", label: "Screensaver", Icon: MonitorPlay },
-  { id: "backgrounds", label: "Backgrounds", Icon: ImageIcon },
-  { id: "news", label: "News", Icon: Newspaper },
-  { id: "kids", label: "Kids profile", Icon: Baby },
-  { id: "cameras", label: "Cameras", Icon: Cctv },
-  { id: "phone", label: "Phone & Remote", Icon: Smartphone },
-  { id: "system", label: "System", Icon: Cpu },
+const GROUPS = [
+  {
+    label: "Look",
+    items: [
+      { id: "appearance", label: "Appearance", Icon: Palette },
+      { id: "home", label: "Home Screen", Icon: House },
+      { id: "backgrounds", label: "Backgrounds", Icon: ImageIcon },
+      { id: "screensaver", label: "Screensaver", Icon: MonitorPlay },
+      { id: "language", label: "Language", Icon: Languages },
+    ],
+  },
+  {
+    label: "TV and apps",
+    items: [
+      { id: "livetv", label: "Live TV", Icon: Tv },
+      { id: "simple", label: "Simple mode", Icon: Accessibility },
+      { id: "apps", label: "Apps", Icon: AppWindow },
+      { id: "tv", label: "TV", Icon: MonitorCog },
+    ],
+  },
+  {
+    label: "Prayer and reminders",
+    items: [
+      { id: "prayer", label: "Prayer & Adhan", Icon: MosqueIcon },
+      { id: "reminders", label: "Reminders", Icon: BellRing },
+      { id: "location", label: "Location", Icon: MapPin },
+    ],
+  },
+  {
+    label: "Sound and news",
+    items: [
+      { id: "sound", label: "Ambient Sound", Icon: Music },
+      { id: "news", label: "News", Icon: Newspaper },
+    ],
+  },
+  {
+    label: "Family",
+    items: [
+      { id: "phone", label: "Phone & Remote", Icon: Smartphone },
+      { id: "kids", label: "Kids profile", Icon: Baby },
+      { id: "cameras", label: "Cameras", Icon: Cctv },
+    ],
+  },
+  {
+    label: "This device",
+    items: [
+      { id: "system", label: "System", Icon: Cpu },
+    ],
+  },
 ];
+const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.items.map((s) => [s.id, s.label])));
 
 const VOICE_HINTS = {
   makkah: "Masjid al-Haram, Makkah",
@@ -102,6 +134,17 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     return () => clearTimeout(t);
   }, [status]);
 
+  // Finding a setting by name.
+  const [asking, setAsking] = useState(false);
+  const [query, setQuery] = useState("");
+  const titles = Object.fromEntries(Object.entries(TITLES).filter(([id]) => id !== "tv" || isAndroid()).map(([id, l]) => [id, t(l)]));
+  const openFound = (r) => {
+    setQuery("");
+    setSection(r.section);
+    // The section draws itself, then its row takes the highlight.
+    setTimeout(() => focusEl([...document.querySelectorAll("[data-nav-enter] [data-label]")].find((el) => el.dataset.label === r.label)), 260);
+  };
+
   // Back from a setting returns to its section in the list.
   const panel = useRef(null);
   const sectionTimer = useRef();
@@ -110,7 +153,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     if (!el) return;
     const onBack = (e) => {
       e.preventDefault();
-      focusEl(document.querySelector(`[data-settings-section="${section}"]`));
+      focusEl(document.querySelector(query ? "[data-settings-search]" : `[data-settings-section="${section}"]`));
     };
     el.addEventListener("nav-back", onBack);
     return () => el.removeEventListener("nav-back", onBack);
@@ -176,7 +219,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     appearance: (
       <>
         <SectionTitle>Layout</SectionTitle>
-        <OptionRow isDefault label="Layout" hint={layoutOf(settings.layout).hint} value={layoutOf(settings.layout).id} onChange={(v) => update("layout", v)} options={LAYOUTS.map((l) => ({ value: l.id, label: l.label }))} />
+        <LayoutPicker isDefault value={settings.layout} onPick={(v) => update("layout", v)} />
         <SectionTitle>Theme</SectionTitle>
         <OptionRow label="Theme" value={settings.theme === "amoled" ? "onyx" : settings.theme} onChange={(v) => update("theme", v)}
           options={Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label }))} />
@@ -459,6 +502,9 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               options={[{ value: "smart", label: "Sorted" }, { value: "tv", label: "The TV's own" }]} />
           </>
         )}
+        <OptionRow label="Live TV shows channels as" value={settings.iptv.view || "cards"} onChange={(v) => update("iptv.view", v)}
+          hint={(settings.iptv.view || "cards") === "cards" ? "A wall of cards" : "A list with what's on now and next, like a receiver"}
+          options={[{ value: "cards", label: "Cards" }, { value: "list", label: "List" }]} />
         <OptionRow label="Sort the channel lists by" hint={{ type: "Kind of channel: News, Religious, Kids, Movies, Music…", country: "Country", language: "Language" }[settings.iptv.groupBy || "type"]}
           value={settings.iptv.groupBy || "type"} onChange={(v) => update("iptv.groupBy", v)}
           options={[{ value: "type", label: "Type" }, { value: "country", label: "Country" }, { value: "language", label: "Language" }]} />
@@ -549,7 +595,14 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           )}
         </div>
         <div className="no-scrollbar -mx-[0.6rem] min-h-0 flex-1 space-y-[0.2rem] overflow-y-auto px-[0.6rem] pb-[0.6rem]">
-          {SECTIONS.filter((s) => s.id !== "tv" || isAndroid()).map(({ id, label, Icon }) => (
+          <button data-nav data-settings-search onClick={() => setAsking(true)} className={`focus-row flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.62rem] text-start text-[1.15rem] font-semibold ${query ? "bg-ink/10 text-ink" : "text-ink-dim"}`}>
+            <Search className="h-[1.5rem] w-[1.5rem]" strokeWidth={1.8} />
+            <span className="truncate">{query ? `“${query}”` : t("Find a setting")}</span>
+          </button>
+          {GROUPS.map((g) => (
+            <div key={g.label}>
+              <div className="px-[1.2rem] pb-[0.2rem] pt-[0.8rem] text-[0.85rem] font-bold uppercase tracking-[0.14em] text-ink-faint">{t(g.label)}</div>
+              {g.items.filter((s) => s.id !== "tv" || isAndroid()).map(({ id, label, Icon }) => (
             <button
               key={id}
               data-nav
@@ -558,20 +611,25 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               onFocus={() => {
                 // Show the section once you stop on it, so moving down the list stays quick.
                 clearTimeout(sectionTimer.current);
-                sectionTimer.current = setTimeout(() => setSection(id), 160);
+                sectionTimer.current = setTimeout(() => {
+                  setQuery("");
+                  setSection(id);
+                }, 160);
               }}
-              className={`focus-row flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.62rem] text-left text-[1.15rem] font-semibold ${
-                section === id ? "bg-ink/10 text-ink" : "text-ink-dim"
+              className={`focus-row flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.62rem] text-start text-[1.15rem] font-semibold ${
+                section === id && !query ? "bg-ink/10 text-ink" : "text-ink-dim"
               }`}
             >
               <Icon className="h-[1.5rem] w-[1.5rem]" strokeWidth={1.8} />
               {t(label)}
             </button>
+              ))}
+            </div>
           ))}
         </div>
       </div>
-      <div ref={panel} data-nav-enter className="glass min-w-0 flex-1 overflow-y-auto rounded-[1.8rem] p-[1.2rem]" key={section}>
-        <div className="fade-up">{content[section]}</div>
+      <div ref={panel} data-nav-enter className="glass min-w-0 flex-1 overflow-y-auto rounded-[1.8rem] p-[1.2rem]" key={query ? `find-${query}` : section}>
+        <div className="fade-up">{query ? <SettingsSearch query={query} content={content} titles={titles} onOpen={openFound} /> : content[section]}</div>
         {status && <div className="mx-[1.5rem] mt-[1rem] rounded-[0.8rem] bg-accent/15 px-[1rem] py-[0.7rem] text-[1rem] text-accent">{status}</div>}
         {wallPick && photoCountries && (
           <CountryPicker
@@ -602,6 +660,14 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               setStatus(t("Location set to {place}. Prayer times use the {method} method.", { place: `${city.name}, ${(lang === "ar" && c.ar) || c.short}`, method: t(METHODS[c.method]?.label || c.method) }));
             }}
           />
+        )}
+        {asking && (
+          <TextEntry title={t("Find a setting")} hint={t("Part of its name is enough, e.g. adhan, clock, wallpaper")} value={query} layout="text" arabic={lang === "ar"} saveLabel={t("Search")} onClose={() => setAsking(false)}
+            onSave={(v) => {
+              setAsking(false);
+              setQuery(v.trim());
+              if (v.trim()) setTimeout(() => focusEl(document.querySelector("[data-found] [data-nav-default]")), 450);
+            }} />
         )}
         {editing && (
           <TextEntry
