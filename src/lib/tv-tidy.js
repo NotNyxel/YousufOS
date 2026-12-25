@@ -119,3 +119,6 @@ export function customChannels(my, sat, net, labelOf) {
   }
   return out;
 }
+
+/** Channels watched lately, newest first (for the home screens). */
+export const addRecent = (list = [], c) => [{ name: c.name, url: c.url, logo: c.logo || "", ...(c.ua ? { ua: c.ua } : {}), ...(c.light ? { light: true } : {}), ...(c.tuner ? { tuner: c.tuner } : {}) }, ...(list || []).filter((x) => x.url !== c.url)].slice(0, 8);

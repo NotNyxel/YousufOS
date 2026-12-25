@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { android, isAndroid, listen, playedChannel } from "./platform";
 import { organise, satelliteChannels } from "./satellite";
-import { chKey, countFailure, countSuccess, isDead } from "./tv-tidy";
+import { addRecent, chKey, countFailure, countSuccess, isDead } from "./tv-tidy";
 import { hasTuner, playTuner, tunerChannels } from "./tuner";
 
 export function useTunerEvents({ settings, update, t, lang, toast }) {
@@ -47,7 +47,10 @@ export function useTunerEvents({ settings, update, t, lang, toast }) {
         if (!ch) return;
         if (ok) {
           if (iptv.dead?.[chKey(ch)]) update("iptv.dead", (d) => countSuccess(d, ch));
-          if (iptv.lastWatched?.url !== ch.url) update("iptv.lastWatched", () => ({ url: ch.url, name: ch.name }));
+          if (iptv.lastWatched?.url !== ch.url) {
+            update("iptv.lastWatched", () => ({ url: ch.url, name: ch.name }));
+            update("iptv.recent", (l) => addRecent(l, ch));
+          }
         } else update("iptv.dead", (d) => countFailure(d, ch, why, Date.now() - works.current < 10 * 60000));
       }),
       // Settings -> Live TV -> Check every channel.

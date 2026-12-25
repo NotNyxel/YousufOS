@@ -249,3 +249,19 @@ nav[data-sidebar]:focus-within .side-label {
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .fx-performance [style*="jf-fade"] { animation-duration: 1ms !important; }
+
+/* ---- Layouts (src/layouts) ------------------------------------------------
+   Pages are written for the rail at the side: with a menu on top, or none,
+   the room it needed goes back to them. */
+[data-bar="top"] [data-main] { padding-top: 6.4rem; }
+[data-bar="top"] [data-main] [class*="ps-[9rem]"],
+[data-bar="none"] [data-main] [class*="ps-[9rem]"] { padding-inline-start: 5rem; }
+[data-bar="top"] [data-main] [class*="pt-[3.5rem]"],
+[data-bar="top"] [data-main] [class*="pt-[4rem]"] { padding-top: 1.2rem; }
+.layout-bleed > section { padding-inline: 0 !important; }
+
+[data-layout="cinema"] .focus-row:focus { transform: scale(1.04); }
+[data-layout="cinema"] [data-settings-section].focus-row:focus,
+[data-layout="cinema"] [data-adjust].focus-row:focus { transform: scale(1.012); }
+.shade { position: fixed; inset: 0; z-index: -1; background: color-mix(in srgb, var(--canvas) 78%, transparent); opacity: 0; transition: opacity 260ms ease-out; }
+.shade.on { opacity: 1; }

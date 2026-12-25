@@ -1,6 +1,9 @@
 // Pages are loaded when they're first opened (or, once things are quiet, ahead
 // of time), so the TV starts with only what the home screen needs.
+import { LAYOUTS } from "../layouts";
+
 const LOADERS = {
+  ...Object.fromEntries(LAYOUTS.filter((l) => l.load).map((l) => [`home:${l.id}`, l.load])),
   livetv: () => import("../pages/LiveTV"),
   settings: () => import("../pages/Settings"),
   apps: () => import("../pages/Apps"),

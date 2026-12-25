@@ -58,8 +58,18 @@ export function moveFocus(dir) {
     focusDefault();
     return true;
   }
+  // A menu along the top: Down enters the page, Left/Right stay in the menu.
+  const bar = document.querySelector('[data-sidebar][data-bar="top"]');
+  if (bar?.contains(cur)) {
+    if (dir === "down") {
+      cur.click();
+      return true;
+    }
+    if (dir === "up") return false;
+    items = items.filter((el) => bar.contains(el));
+  } else if (bar) items = items.filter((el) => !bar.contains(el));
   // Sidebar: Right enters the page; Up/Down never leave the rail.
-  if (cur.closest("[data-sidebar]") && dir === (document.documentElement.dir === "rtl" ? "left" : "right")) {
+  else if (cur.closest("[data-sidebar]") && dir === (document.documentElement.dir === "rtl" ? "left" : "right")) {
     cur.click();
     return true;
   }
@@ -68,6 +78,9 @@ export function moveFocus(dir) {
   // Up/Down inside a page stay in the page: at the top or bottom nothing
   // happens (it used to slip into the sidebar and open another page).
   if ((dir === "up" || dir === "down") && !cur.closest("[data-sidebar]")) items = items.filter((el) => !el.closest("[data-sidebar]"));
+  // Left/Right at the end of a row stop there.
+  const line = (dir === "left" || dir === "right") && cur.closest("[data-nav-row], [data-nav-top]");
+  if (line) items = items.filter((el) => line.contains(el));
   const r = cur.getBoundingClientRect();
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
@@ -119,6 +132,11 @@ export function moveFocus(dir) {
     focusEl(best.el);
     return true;
   }
+  // Nothing further up: the menu along the top.
+  if (bar && dir === "up" && !bar.contains(cur) && !document.querySelector("[data-nav-scope]")) {
+    const active = bar.querySelector("[data-active]") || bar.querySelector("[data-nav]");
+    if (active) return focusEl(active), true;
+  }
   return false;
 }
 
@@ -158,14 +176,17 @@ function reveal(el) {
     const canY = /(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1;
     const canX = /(auto|scroll)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1;
     if (!canY && !canX) continue;
+    // A titled row is shown whole; the top of a home screen goes all the way up.
     const r = el.getBoundingClientRect();
+    const row = (el.closest("[data-nav-row]") || el).getBoundingClientRect();
     const pr = p.getBoundingClientRect();
     let top = 0;
     let left = 0;
     if (canY) {
       const pad = Math.min(pr.height * 0.12, 120);
-      if (r.top < pr.top + pad) top = r.top - pr.top - pad;
-      else if (r.bottom > pr.bottom - pad) top = r.bottom - pr.bottom + pad;
+      if (el.closest("[data-nav-top]")) top = -p.scrollTop;
+      else if (row.top < pr.top + pad) top = row.top - pr.top - pad;
+      else if (row.bottom > pr.bottom - pad) top = Math.min(row.bottom - pr.bottom + pad, row.top - pr.top - pad);
     }
     if (canX) {
       const pad = Math.min(pr.width * 0.06, 120);

@@ -7,7 +7,7 @@ import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
 import { satLabel, satelliteChannels, satelliteGroups } from "../lib/satellite";
-import { chKey, customChannels, visible } from "../lib/tv-tidy";
+import { addRecent, chKey, customChannels, visible } from "../lib/tv-tidy";
 import { formatTime } from "../lib/prayer";
 import { hasTuner, playTuner, playerWords, tunerChannels } from "../lib/tuner";
 import { focusDefault, focusEl } from "../lib/nav";
@@ -292,6 +292,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         const net = list.filter((c) => !c.tuner);
         await playExternal(net, Math.max(0, net.indexOf(list[i])), { favs: (iptv.favorites || []).map((c) => c.url), words: playerWords(t, t(source.label)) });
         if (!kids) update("iptv.lastWatched", () => ({ url: list[i].url, name: list[i].name, ...(list[i].ua ? { ua: list[i].ua } : {}) }));
+        if (!kids) update("iptv.recent", (l) => addRecent(l, list[i]));
         onPlayingChange?.(true);
       } catch (e) {
         setNotice(String(e));

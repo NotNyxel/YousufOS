@@ -17,6 +17,7 @@ import { loadWorldCatalog } from "../lib/worldWallpapers";
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from "../lib/color";
 import { android, system, setAutostart, isTauri, isAndroid, isWindows } from "../lib/platform";
 import { AndroidRows } from "./SettingsAndroid";
+import { LAYOUTS, layoutOf } from "../layouts";
 import { THEMES } from "../lib/themes";
 import { DEFAULT_APPS } from "../lib/apps";
 import { focusEl } from "../lib/nav";
@@ -174,8 +175,10 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     ),
     appearance: (
       <>
+        <SectionTitle>Layout</SectionTitle>
+        <OptionRow isDefault label="Layout" hint={layoutOf(settings.layout).hint} value={layoutOf(settings.layout).id} onChange={(v) => update("layout", v)} options={LAYOUTS.map((l) => ({ value: l.id, label: l.label }))} />
         <SectionTitle>Theme</SectionTitle>
-        <OptionRow isDefault label="Theme" value={settings.theme === "amoled" ? "onyx" : settings.theme} onChange={(v) => update("theme", v)}
+        <OptionRow label="Theme" value={settings.theme === "amoled" ? "onyx" : settings.theme} onChange={(v) => update("theme", v)}
           options={Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label }))} />
         <OptionRow label="Accent colour" value={settings.accent} onChange={(v) => update("accent", v)}
           options={[{ value: "theme", label: "Match theme" }, ...Object.keys(ACCENTS).filter((k) => k !== "theme").map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) })), { value: "custom", label: "Custom" }]} />

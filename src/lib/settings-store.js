@@ -21,6 +21,7 @@ export const DEFAULTS = {
   language: "en", // see src/i18n/languages.js
   uiFont: "manrope", // see src/lib/fonts.js
   arabicFont: "amiri", // hadith & Qur'an text
+  layout: "classic", // see src/layouts
   homeLayout: "row", // row (app cards) | focus (one card + Qur'an) | quran (no apps, wide Qur'an card)
   ambient: { sound: "off", volume: 35, onlyHome: true }, // see src/lib/ambient.js
   showHadith: true,
@@ -84,7 +85,7 @@ export const DEFAULTS = {
   // noTest: no test channels; merge: one of each channel; skipDead: hide channels that
   // don't play (dead: {key: {n, why, name}}); hiddenChannels: [{key, name}] hidden by hand;
   // custom: your own categories [{id, name, types, countries, channels: [{key, ch}]}].
-  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], noTest: true, merge: true, skipDead: true, dead: {}, hiddenChannels: [], custom: [], lastWatched: null, proxy: { when: "off", url: "", countries: ["AE"] } },
+  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], noTest: true, merge: true, skipDead: true, dead: {}, hiddenChannels: [], custom: [], lastWatched: null, recent: [], proxy: { when: "off", url: "", countries: ["AE"] } },
   // Apps: open inside YousufOS (auto) or always in Chrome; chromeApps = ids that always use Chrome.
   appView: { mode: "auto", chromeApps: [] },
   appUrls: {}, // e.g. { jellyfin: "http://192.168.1.20:8096" }

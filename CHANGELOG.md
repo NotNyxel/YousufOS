@@ -6,6 +6,14 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.2.0 · 26 December 2026
+
+- **Layouts**: YousufOS can now look different. Settings → Appearance → *Layout*. Everything stays where it is until you choose another one, and only the layout in use is loaded.
+- **Cinema**, the first new one: full-screen pictures, a menu along the top, a slide with what you were watching, the next prayer, the ayah of the day and the news, your apps in a dock, and rows with your channels (and what's on now), Jellyfin and the rest of the apps.
+- The channels you watched last are remembered and come first in *My channels*.
+- Left and Right stop at the end of a row instead of jumping to another one.
+- The clock in the menu follows the interface language.
+
 ## 2.1.1 · 25 December 2026
 
 - **Fixed: in Simple mode with four or more buttons, the clock went off the top of the screen.** Two rows of buttons now have a clock on one line, and everything shrinks to fit at any interface size.

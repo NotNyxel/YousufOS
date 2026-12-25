@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Background from "./components/Background";
 import Sidebar from "./components/Sidebar";
+import TopNav from "./layouts/TopNav";
+import { layoutOf } from "./layouts";
 import NewsTicker from "./components/NewsTicker";
 import Screensaver from "./components/Screensaver";
 import AdhanOverlay from "./components/AdhanOverlay";
@@ -94,6 +96,8 @@ export default function App() {
     [kidsOn, kidsAccount, settings],
   );
   const { t } = i18n;
+  // How it looks: the home screen and the way around (not in Simple mode).
+  const layout = layoutOf(settings.layout);
   // Checks run every 5 s; pages only re-render when the minute changes.
   const now = useNow(5000);
   const [page, setPage] = useState("home");
@@ -140,6 +144,12 @@ export default function App() {
     applyFonts(root, settings);
     root.style.setProperty("--on-accent", onColor(accent));
   }, [settings, accent]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.layout = simpleOn ? "simple" : layout.id;
+    root.dataset.bar = simpleOn ? "none" : layout.nav;
+  }, [layout.id, layout.nav, simpleOn]);
 
   // ---- Language ------------------------------------------------------------
   useEffect(() => {
@@ -253,17 +263,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (pendingFocus.current !== page) return;
+    if (!loaded || pendingFocus.current !== page) return;
     let id = 0;
     let alive = true;
     // Once the page is there: at its first opening it still has to load.
-    loadPage(page).finally(() => {
+    loadPage(page === "home" ? `home:${layout.id}` : page).finally(() => {
       if (!alive) return;
       id = requestAnimationFrame(() => {
         id = requestAnimationFrame(() => {
           if (pendingFocus.current !== page) return;
           pendingFocus.current = null;
-          focusDefault(document.querySelector("[data-main]"));
+          // Some pages have nothing to focus until their data is there.
+          const land = (tries) => {
+            focusDefault(document.querySelector("[data-main]"));
+            if (tries && alive && document.activeElement === document.body) setTimeout(() => alive && document.activeElement === document.body && land(tries - 1), 150);
+          };
+          land(12);
         });
       });
     });
@@ -271,7 +286,7 @@ export default function App() {
       alive = false;
       cancelAnimationFrame(id);
     };
-  }, [page, loaded]);
+  }, [page, loaded, layout.id]);
   useEffect(() => (loaded ? loadAhead() : undefined), [loaded]);
   // When the home screen was first on screen (the speed test shows it).
   useEffect(() => {
@@ -309,7 +324,10 @@ export default function App() {
       if (page !== "home") return go("home");
       return restoreMain();
     }
-    if (page !== "home") return focusEl(document.querySelector(`[data-sidebar] [data-page="${page}"]`));
+    if (page !== "home") {
+      const entry = document.querySelector(`[data-sidebar] [data-page="${page}"]`);
+      return entry ? focusEl(entry) : go("home");
+    }
     const def = document.querySelector("[data-main] [data-nav-default]");
     if (def && document.activeElement !== def) focusEl(def);
     else focusEl(document.querySelector(`[data-sidebar] [data-page="home"]`));
@@ -1084,23 +1102,24 @@ export default function App() {
   }, [minute, loaded]);
 
   const common = { now: minuteNow, settings, schedule, go };
+  const homeProps = {
+    settings: jfSettings,
+    apps,
+    wallpaper,
+    onLaunch,
+    eid,
+    ramadan,
+    onJellyfin: kidsOn && !kidsAccount ? null : (item) => {
+      setJfStart({ item, play: true });
+      setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
+    },
+  };
+  const Nav = layout.nav === "top" ? TopNav : Sidebar;
   const pages = {
     home: simpleOn ? (
       <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onCall={() => setCalling(true)} />
     ) : (
-      <Home
-        {...common}
-        settings={jfSettings}
-        apps={apps}
-        wallpaper={wallpaper}
-        onLaunch={onLaunch}
-        eid={eid}
-        ramadan={ramadan}
-        onJellyfin={kidsOn && !kidsAccount ? null : (item) => {
-          setJfStart({ item, play: true });
-          setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
-        }}
-      />
+      loaded && (layout.load ? <Page key={layout.id} name={`home:${layout.id}`} onPlayingChange={setTvPlaying} {...common} {...homeProps} /> : <Home {...common} {...homeProps} />)
     ),
     apps: <Page name="apps" apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
     search: (
@@ -1144,7 +1163,7 @@ export default function App() {
       <Background images={wallpapers} fallback={builtIn} interval={settings.backgrounds.interval} onChange={setWallpaper} />
       {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease both" }} />}
 
-      {!simpleOn && <Sidebar
+      {!simpleOn && layout.nav !== "none" && <Nav
         page={page}
         kids={kidsOn ? kidsPages : null}
         onExitKids={() => setKidsPin(true)}
@@ -1152,7 +1171,7 @@ export default function App() {
         onSleep={() => setSleepMenu(true)}
         onPreview={preview}
         onChoose={go}
-        clock={formatTime(new Date(minute * 60000), settings.clock24)}
+        clock={formatTime(new Date(minute * 60000), settings.clock24, i18n.locale)}
         nextPrayer={t(schedule.next.en)}
         now={t("in {time}", { time: formatCountdown(schedule.next.time - minute * 60000, t) })}
       />}
@@ -1161,7 +1180,7 @@ export default function App() {
         <div key={shownPage} className="page-in min-h-0 flex-1">
           {pages[shownPage]}
         </div>
-        {shownPage === "home" && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
+        {shownPage === "home" && layout.ticker && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
       </main>
 
       {toast && (
