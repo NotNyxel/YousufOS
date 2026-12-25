@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">"YousufOS"</string>
     <string name="main_activity_title">"YousufOS"</string>
+    <string name="key_service_description">Lets the remote buttons you set up in YousufOS work everywhere, also inside other apps. It only sees remote buttons, never what is on the screen.</string>
 </resources>

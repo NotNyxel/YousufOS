@@ -119,7 +119,9 @@ class MainActivity : TauriActivity() {
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
     if (Keys.learning) {
       // Back leaves; anything else is the button being set up.
-      if (event.keyCode != KeyEvent.KEYCODE_BACK) {
+      if (event.keyCode == KeyEvent.KEYCODE_BACK) Keys.learning = false
+      else if (event.keyCode in Keys.FIXED) return super.dispatchKeyEvent(event)
+      else {
         if (first) {
           Keys.learning = false
           Keys.learned = Keys.id(event)
@@ -127,7 +129,6 @@ class MainActivity : TauriActivity() {
         }
         return true
       }
-      Keys.learning = false
     }
     // The release of the button that was just set up.
     if (Keys.learned != null && event.action == KeyEvent.ACTION_UP && Keys.learned == Keys.id(event)) {
@@ -169,6 +170,27 @@ class MainActivity : TauriActivity() {
 object Keys {
   /** Button id -> function chosen in Settings (see JsApi.setRemoteKeys). */
   @Volatile var custom: Map<String, String> = emptyMap()
+
+  fun set(ctx: android.content.Context, json: String) {
+    ctx.getSharedPreferences("remote", 0).edit().putString("keys", json).apply()
+    parse(json)
+  }
+  /** Before the interface is up (KeyService can start first). */
+  fun load(ctx: android.content.Context) = parse(ctx.getSharedPreferences("remote", 0).getString("keys", "{}") ?: "{}")
+  private fun parse(json: String) {
+    val o = try {
+      org.json.JSONObject(json)
+    } catch (_: Exception) {
+      org.json.JSONObject()
+    }
+    custom = o.keys().asSequence().associateWith { o.optString(it) }
+  }
+
+  /** Buttons that always keep their job. */
+  val FIXED = setOf(
+    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
+    KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+  )
   @Volatile var learning = false
   @Volatile var learned: String? = null
 

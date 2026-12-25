@@ -60,6 +60,7 @@ class TunerActivity : ComponentActivity() {
   private var list = JSONArray()
   private var index = 0
   private var heldForAdhan = false
+  private var textScale = 1f
   private var digits = ""
   private val handler = Handler(Looper.getMainLooper())
   private val hideBanner = Runnable { banner.animate().alpha(0f).setDuration(300).start() }
@@ -161,6 +162,13 @@ class TunerActivity : ComponentActivity() {
     } catch (_: Exception) {
       JSONObject()
     }
+    // Simple mode: bigger words.
+    val big = if (labels.optBoolean("big")) 1.5f else 1f
+    textScale = big
+    bannerNumber.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * big)
+    bannerName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * big)
+    status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * big)
+    panel.layoutParams = panel.layoutParams.apply { width = dp(if (big > 1f) 480f else 360f).toInt() }
     list = try {
       JSONArray(i.getStringExtra(EXTRA_LIST) ?: "[]")
     } catch (_: Exception) {
@@ -209,7 +217,7 @@ class TunerActivity : ComponentActivity() {
       override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
         (super.getView(position, convertView, parent) as TextView).apply {
           setTextColor(Color.WHITE)
-          setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+          setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * textScale)
           setSingleLine()
         }
     }

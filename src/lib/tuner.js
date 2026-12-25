@@ -42,7 +42,7 @@ export function tunerChannels() {
 }
 
 /** Plays channels[index] with the TV's tuner; Up/Down move through the same list. */
-export function playTuner(channels, index, t, every = []) {
+export function playTuner(channels, index, t, every = [], big = false) {
   const list = [];
   let start = 0;
   channels.forEach((c, i) => {
@@ -52,6 +52,7 @@ export function playTuner(channels, index, t, every = []) {
   });
   if (!list.length) return false;
   const labels = {
+    big, // Simple mode: larger names
     tuning: t("Tuning…"),
     no_signal: t("No signal. Check the dish cable, or scan again in the TV's settings."),
     no_cable: t("The dish cable isn't connected to the TV."),

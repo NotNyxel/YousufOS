@@ -86,6 +86,8 @@ export const DEFAULTS = {
   jellyfin: { native: true, auth: null, accounts: [], askProfile: true, homeRow: true, wol: { enabled: true, mac: "" } },
   // Admin panel / phone remote on the home network (port 8686).
   admin: { enabled: false, pin: "", devices: [] },
+  // Simple mode: a few big buttons (lib/simple.js). start: first | last channel.
+  simple: { active: false, tiles: ["tv:news", "app:youtube", "tv:quran"], start: "first", last: {} },
   // Android TV remote: functions chosen for buttons {id: {name, action}}.
   remote: { keys: {} },
   // Phone notifications through ntfy (adhan, morning, recordings).

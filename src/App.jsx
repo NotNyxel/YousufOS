@@ -33,6 +33,7 @@ import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/adm
 import { notifyPhones } from "./lib/notify";
 import { checkUpdate, installUpdate, showUpdateHelp } from "./lib/updates";
 import UpdateHelp from "./components/UpdateHelp";
+import SimpleHome from "./components/SimpleHome";
 import { useSettings } from "./lib/settings-store";
 import { applyFonts } from "./lib/fonts";
 import { startAmbient, stopAmbient, setAmbientVolume } from "./lib/ambient";
@@ -57,6 +58,9 @@ const DEFAULT_IMAGE_DIR = "~/Pictures/YousufOS";
 // Red, green, yellow and blue on the TV remote.
 const COLOR_PAGES = { ColorRed: "livetv", ColorGreen: "quran", ColorYellow: "prayer", ColorBlue: "apps" };
 
+// Pages a Simple mode button can open.
+const SIMPLE_PAGES = ["home", "quran", "prayer"];
+
 export default function App() {
   const { settings, update, replace, accent, apps: catalogApps, loaded, i18n } = useSettings();
   // Live TV through another country when set up (docs/live-tv-proxy.md).
@@ -70,6 +74,8 @@ export default function App() {
   // ---- Kids profile: only the apps, pages and time a parent allowed --------
   const kids = settings.kids || {};
   const kidsOn = !!kids.active;
+  // Simple mode: a few big buttons instead of the whole interface (not in the Kids profile).
+  const simpleOn = !!settings.simple?.active && !kidsOn;
   const kidsAccount = kidsOn && kids.jellyfin ? (settings.jellyfin?.accounts || []).find((a) => a.userId === kids.jellyfin) || null : null;
   const kidsMay = useCallback((a) => kidsAllowsApp(kids, a) || (a.id === "jellyfin" && !!kidsAccount), [kids, kidsAccount]);
   const apps = useMemo(() => (kidsOn ? allApps.filter(kidsMay) : allApps), [kidsOn, allApps, kidsMay]);
@@ -215,7 +221,7 @@ export default function App() {
   });
   const allowedRef = useRef(null);
   useLayoutEffect(() => {
-    allowedRef.current = kidsOn ? kidsPages : null;
+    allowedRef.current = kidsOn ? kidsPages : simpleOn ? SIMPLE_PAGES : null;
   });
   const go = useCallback((p, sec) => {
     clearTimeout(previewTimer.current);
@@ -266,6 +272,10 @@ export default function App() {
       closeApp();
       return;
     }
+    if (simpleOn) {
+      if (page !== "home") return go("home");
+      return restoreMain();
+    }
     const inSidebar = document.activeElement?.closest("[data-sidebar]");
     if (inSidebar) {
       if (page !== "home") return go("home");
@@ -275,7 +285,7 @@ export default function App() {
     const def = document.querySelector("[data-main] [data-nav-default]");
     if (def && document.activeElement !== def) focusEl(def);
     else focusEl(document.querySelector(`[data-sidebar] [data-page="home"]`));
-  }, [adhan, page, go, launching]);
+  }, [adhan, page, go, launching, simpleOn]);
 
   useSpatialNav({ onBack, enabled: !screensaver });
   // In the desktop app controllers are read natively (works inside apps too);
@@ -290,7 +300,7 @@ export default function App() {
 
   // LB / RB (PageUp / PageDown) switch sidebar pages; Menu jumps to the sidebar.
   useEffect(() => {
-    const ORDER = kidsOn ? kidsPages : ["search", "home", "livetv", "apps", "games", "prayer", "quran", "cameras", "news", "settings"];
+    const ORDER = kidsOn ? kidsPages : simpleOn ? ["home"] : ["search", "home", "livetv", "apps", "games", "prayer", "quran", "cameras", "news", "settings"];
     const onKey = (e) => {
       if (e.defaultPrevented || document.querySelector("[data-nav-scope]")) return;
       if (e.key === "PageUp" || e.key === "PageDown") {
@@ -312,7 +322,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, go, kidsOn, kidsPages]);
+  }, [page, go, kidsOn, kidsPages, simpleOn]);
 
   // ---- Idle detection & screensaver -------------------------------------
   useEffect(() => {
@@ -507,7 +517,7 @@ export default function App() {
     pauseRecitation();
   }, [lockReason]);
   // A page the Kids profile doesn't have shows Home instead.
-  const shownPage = kidsOn && !kidsPages.includes(page) ? "home" : page;
+  const shownPage = (kidsOn && !kidsPages.includes(page)) || (simpleOn && !SIMPLE_PAGES.includes(page)) ? "home" : page;
   const setKids = useCallback(
     (on) => {
       update("kids.active", on);
@@ -515,6 +525,16 @@ export default function App() {
       if (on) go("home");
     },
     [update, go, t],
+  );
+  const setSimple = useCallback(
+    (on) => {
+      update("simple.active", on);
+      setToast(on ? t("Simple mode is on") : t("Simple mode is off"));
+      pendingFocus.current = true;
+      setPage("home");
+      requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
+    },
+    [update, t],
   );
   const ringRef = useRef(null);
   const setKidsRef = useRef(setKids);
@@ -539,7 +559,13 @@ export default function App() {
   useEffect(() => {
     const off = listen("remote-action", (a) => {
       if (document.querySelector("[data-nav-scope]")) return;
-      if (a === "kids") {
+      if (a === "simple") {
+        if (!kidsOn) setSimple(!simpleOn);
+      } else if (simpleOn) {
+        // Only what can't confuse: home, the sleep timer.
+        if (a === "sleep") setSleepMenu(true);
+        else go("home");
+      } else if (a === "kids") {
         if (kidsOn) setKidsPin(true);
         else if (settings.kids?.pin) setKids(true);
         else go("settings", "kids");
@@ -551,7 +577,13 @@ export default function App() {
     return () => {
       off.then((f) => f());
     };
-  }, [go, kidsOn, settings.kids?.pin, setKids]);
+  }, [go, kidsOn, settings.kids?.pin, setKids, simpleOn, setSimple]);
+  // A button pressed before the interface was up.
+  useEffect(() => {
+    if (!loaded || !isAndroid() || android().pendingAction?.() !== "simple") return;
+    const id = setTimeout(() => setSimple(true), 300);
+    return () => clearTimeout(id);
+  }, [loaded, setSimple]);
   const sleepAction = settings.sleepAction || "screen";
   const stopEverything = useCallback(() => {
     closeApp();
@@ -930,7 +962,9 @@ export default function App() {
 
   const common = { now: minuteNow, settings, schedule, go };
   const pages = {
-    home: (
+    home: simpleOn ? (
+      <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => setSimple(false)} />
+    ) : (
       <Home
         {...common}
         settings={jfSettings}
@@ -975,7 +1009,7 @@ export default function App() {
     news: <News settings={settings} onOpen={onLaunch} />,
     cameras: <Cameras settings={settings} go={go} />,
     settings: (
-      <Settings settings={settings} update={update} section={section} setSection={setSection} actions={actions} customCount={custom.length} liveProxy={liveProxy} />
+      <Settings settings={settings} update={update} section={section} setSection={setSection} actions={actions} customCount={custom.length} liveProxy={liveProxy} apps={apps} />
     ),
   };
 
@@ -984,7 +1018,7 @@ export default function App() {
       <Background images={wallpapers} fallback={builtIn} interval={settings.backgrounds.interval} onChange={setWallpaper} />
       {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease both" }} />}
 
-      <Sidebar
+      {!simpleOn && <Sidebar
         page={page}
         kids={kidsOn ? kidsPages : null}
         onExitKids={() => setKidsPin(true)}
@@ -995,13 +1029,13 @@ export default function App() {
         clock={formatTime(new Date(minute * 60000), settings.clock24)}
         nextPrayer={t(schedule.next.en)}
         now={t("in {time}", { time: formatCountdown(schedule.next.time - minute * 60000, t) })}
-      />
+      />}
 
       <main data-main className="relative z-10 flex h-full flex-col">
         <div key={shownPage} className="page-in min-h-0 flex-1">
           {pages[shownPage]}
         </div>
-        {shownPage === "home" && settings.news.enabled && !kidsOn && <NewsTicker />}
+        {shownPage === "home" && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
       </main>
 
       {toast && (

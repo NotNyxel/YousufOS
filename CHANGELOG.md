@@ -6,6 +6,13 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.11.0 · 25 December 2026
+
+- **Simple mode**: a home screen with the time, the next prayer and a few big buttons, for someone who just wants to watch. To start with: News (goes straight to the first news channel), YouTube and the Qur'an channels. Up / Down stay inside that list, the number keys work like on a receiver, and names are larger.
+- Settings → **Simple mode**: switch it on, choose what each of up to six buttons does (any kind of channel, your favourites, an app, the Qur'an, prayer times), start with the first or the last channel, and pick a remote button that switches it on and off. To leave it without that button, hold OK on *Full menu*.
+- **Remote buttons can work in every app** (*Work in every app*), also over YouTube or Netflix and for buttons the TV normally keeps.
+- Settings → **TV**: volume, the channel scan and the TV's own pages (Wi-Fi, picture, sound, Bluetooth, apps, language…) in one list.
+
 ## 1.10.1 · 25 December 2026
 
 ### Live TV

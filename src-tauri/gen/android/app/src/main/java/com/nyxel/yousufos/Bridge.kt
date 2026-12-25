@@ -39,6 +39,12 @@ object Bridge {
     }
   }
 
+  /** A set-up remote button; kept if the interface isn't up yet. */
+  @Volatile var pending = ""
+  fun remoteAction(action: String) {
+    if (main?.web == null) pending = action else emit("remote-action", JSONObject.quote(action))
+  }
+
   // ---------------------------------------------------------- the Adhan
   // When the Adhan starts, whatever is playing is paused (the YousufOS player
   // stays open, paused; another app gets the remote's Pause key). When it
@@ -349,19 +355,42 @@ class JsApi(private val act: MainActivity) {
     false
   }
 
-  /** The TV's own settings ("" = main page, "overlay", "installs", "apps"). */
+  private val pages = mapOf(
+    "network" to listOf(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS),
+    "picture" to listOf(Settings.ACTION_DISPLAY_SETTINGS),
+    "sound" to listOf(Settings.ACTION_SOUND_SETTINGS),
+    "bluetooth" to listOf(Settings.ACTION_BLUETOOTH_SETTINGS),
+    "accounts" to listOf(Settings.ACTION_SYNC_SETTINGS),
+    "applist" to listOf(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS),
+    "storage" to listOf(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
+    "date" to listOf(Settings.ACTION_DATE_SETTINGS),
+    "language" to listOf(Settings.ACTION_LOCALE_SETTINGS),
+    "keyboard" to listOf(Settings.ACTION_INPUT_METHOD_SETTINGS),
+    "accessibility" to listOf(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+    "security" to listOf(Settings.ACTION_SECURITY_SETTINGS, Settings.ACTION_PRIVACY_SETTINGS),
+    "dream" to listOf(Settings.ACTION_DREAM_SETTINGS, Settings.ACTION_BATTERY_SAVER_SETTINGS),
+    "about" to listOf(Settings.ACTION_DEVICE_INFO_SETTINGS),
+  )
+
+  /** The settings pages this TV really has, for Settings -> TV: ["network", ...]. */
+  @JavascriptInterface
+  fun settingsPages(): String = JSONArray(pages.filterValues { l ->
+    l.any { a ->
+      // Android TV answers some with an empty stand-in ("frameworkpackagestubs"): not a real page.
+      pm.resolveActivity(Intent(a), 0)?.activityInfo?.packageName?.let { !it.contains("stub", true) } == true
+    }
+  }.keys).toString()
+
+  /** The TV's own settings ("" = main page, "overlay", "installs", "apps", or one of `pages`). */
   @JavascriptInterface
   fun openSettings(which: String): Boolean {
     if (which.isEmpty()) return Bridge.tvSettings(act)
     val pkgUri = Uri.parse("package:${act.packageName}")
-    val intents = when (which) {
+    val page = pages[which]
+    val intents = if (page != null) page.filter { pm.resolveActivity(Intent(it), 0)?.activityInfo?.packageName?.contains("stub", true) == false }.map { Intent(it) } else when (which) {
       "overlay" -> listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri), Intent(Settings.ACTION_SETTINGS))
       "installs" -> if (Build.VERSION.SDK_INT >= 26) listOf(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri), Intent(Settings.ACTION_SECURITY_SETTINGS)) else listOf(Intent(Settings.ACTION_SECURITY_SETTINGS))
       "apps" -> listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
-      "security" -> listOf(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
-      "network" -> listOf(Intent(Settings.ACTION_WIFI_SETTINGS), Intent(Settings.ACTION_SETTINGS))
-      "display" -> listOf(Intent(Settings.ACTION_DISPLAY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
-      "sound" -> listOf(Intent(Settings.ACTION_SOUND_SETTINGS), Intent(Settings.ACTION_SETTINGS))
       else -> listOf(Intent(Settings.ACTION_SETTINGS))
     }
     for (i in intents) {
@@ -464,13 +493,22 @@ class JsApi(private val act: MainActivity) {
 
   /** The person's own button functions (Settings, Phone & Remote): {"k183": "livetv", "s455": "apps"}. */
   @JavascriptInterface
-  fun setRemoteKeys(json: String) {
-    val o = try {
-      JSONObject(json)
-    } catch (_: Exception) {
-      JSONObject()
-    }
-    Keys.custom = o.keys().asSequence().associateWith { o.optString(it) }
+  fun setRemoteKeys(json: String) = Keys.set(act.applicationContext, json)
+
+  /** Do set-up buttons work over other apps too? (KeyService) */
+  @JavascriptInterface
+  fun keyServiceOn(): Boolean = KeyService.running
+
+  /** Switches that on; false: Android wants it done in its Accessibility settings (or adb). */
+  @JavascriptInterface
+  fun keyServiceEnable(): Boolean = KeyService.enable(act)
+
+  /** A button pressed while YousufOS was starting. */
+  @JavascriptInterface
+  fun pendingAction(): String {
+    val a = Bridge.pending
+    Bridge.pending = ""
+    return a
   }
 
   /** Waits for the next button and reports it ("remote-learn") instead of using it. */

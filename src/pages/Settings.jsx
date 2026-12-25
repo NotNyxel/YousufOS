@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Gamepad2, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog } from "lucide-react";
+import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Gamepad2, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -26,11 +26,14 @@ import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
 import RemoteButtons from "./RemoteButtons";
+import { SimpleSection, TvSection } from "./SettingsSimple";
 
 const SECTIONS = [
   { id: "language", label: "Language", Icon: Languages },
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "home", label: "Home Screen", Icon: House },
+  { id: "simple", label: "Simple mode", Icon: Accessibility },
+  { id: "tv", label: "TV", Icon: MonitorCog },
   { id: "apps", label: "Apps", Icon: AppWindow },
   { id: "livetv", label: "Live TV", Icon: Tv },
   { id: "location", label: "Location", Icon: MapPin },
@@ -84,7 +87,7 @@ function ColorWheel({ hex }) {
 
 const every = (t, v) => (v < 60 ? t("Every {n} min", { n: v }) : t("Every {n} hr", { n: v / 60 }));
 
-function Settings({ settings, update, section, setSection, actions, customCount, liveProxy }) {
+function Settings({ settings, update, section, setSection, actions, customCount, liveProxy, apps = [] }) {
   const { t, lang } = useI18n();
   const { replace: replaceSettings } = useSettings();
   const [status, setStatus] = useState("");
@@ -426,6 +429,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         )}
       </>
     ),
+    simple: <SimpleSection settings={settings} update={update} apps={apps} />,
+    tv: <TvSection />,
     livetv: (
       <>
         <SectionTitle>Live TV</SectionTitle>
@@ -528,7 +533,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
 
   return (
     <div className="flex h-full gap-[2.5rem] pb-[3rem] ps-[9rem] pe-[4rem] pt-[4rem]">
-      <div className="w-[20rem] shrink-0" data-nav-trap="y">
+      <div className="flex w-[20rem] shrink-0 flex-col" data-nav-trap="y">
         <div className="mb-[1.2rem] flex items-center justify-between gap-[0.8rem]">
           <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Settings")}</h1>
           {/* Android TV: the TV's own settings (Wi-Fi, picture, sound, inputs), one press away. */}
@@ -538,8 +543,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
             </button>
           )}
         </div>
-        <div className="space-y-[0.2rem]">
-          {SECTIONS.map(({ id, label, Icon }) => (
+        <div className="no-scrollbar -mx-[0.6rem] min-h-0 flex-1 space-y-[0.2rem] overflow-y-auto px-[0.6rem] pb-[0.6rem]">
+          {SECTIONS.filter((s) => s.id !== "tv" || isAndroid()).map(({ id, label, Icon }) => (
             <button
               key={id}
               data-nav
