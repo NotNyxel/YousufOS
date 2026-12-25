@@ -108,6 +108,8 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
 // What hides a chip: "kids" for both the satellite's and the internet's Kids (null: always shown).
 const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
 
+const FIRST_CARDS = 48;
+
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const { t, lang } = useI18n();
   const iptv = settings.iptv;
@@ -275,6 +277,8 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     const off = listen("player-closed", ({ error }) => {
       onPlayingChange?.(false);
       if (error) setNotice(t("This channel couldn't be played. It may be offline or not available in your country."));
+      // Not while someone is in the side menu.
+      if (document.activeElement?.closest("[data-sidebar]")) return;
       requestAnimationFrame(() => focusEl(document.querySelector("[data-main] [data-channel]:focus") || document.querySelector("[data-main] [data-channel]")));
     });
     return () => off.then((f) => f());
@@ -340,6 +344,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     }, 1500);
     return () => clearTimeout(id);
   }, [digits, satChannels, onPlayingChange, t]);
+
+  // Cards are added as you go down: hundreds at once freeze a TV for seconds.
+  const listKey = `${key}|${query}`;
+  const [grown, setGrown] = useState({ list: "", n: FIRST_CARDS });
+  const cardCount = grown.list === listKey ? grown.n : FIRST_CARDS;
+  const growTo = (n) => {
+    if (n > cardCount && cardCount < channels.length) setGrown({ list: listKey, n: Math.min(channels.length, n) });
+  };
 
   const open = (i) => {
     // A satellite channel: the TV's own tuner.
@@ -456,6 +468,15 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
 
       <div
         ref={grid}
+        onFocus={(e) => {
+          if (!e.target.matches?.("[data-channel]")) return;
+          const at = [...grid.current.querySelectorAll("[data-channel]")].indexOf(e.target);
+          if (at > cardCount - 25) growTo(cardCount + 48);
+        }}
+        onScroll={(e) => {
+          const g = e.currentTarget;
+          if (g.scrollTop + g.clientHeight * 2 > g.scrollHeight) growTo(cardCount + 48);
+        }}
         onKeyDown={(e) => {
           // P+ / P-: a screenful of channels up or down (elsewhere they switch pages).
           if (e.key !== "PageUp" && e.key !== "PageDown") return;
@@ -501,7 +522,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           </div>
         )}
         <div className="grid grid-cols-6 gap-[1.1rem]">
-          {channels.map((ch, i) => (
+          {channels.slice(0, cardCount).map((ch, i) => (
             <ChannelCard
               key={ch.url}
               ch={ch}

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Gamepad2, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility } from "lucide-react";
+import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -26,6 +26,7 @@ import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
 import RemoteButtons from "./RemoteButtons";
+import { PcControlsList } from "../components/PcHelp";
 import { SimpleSection, TvSection } from "./SettingsSimple";
 
 const SECTIONS = [
@@ -504,19 +505,10 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         {isTauri() && <UpdatesRows settings={settings} update={update} setStatus={setStatus} />}
         {isTauri() && <BackupRows settings={settings} replace={replaceSettings} setStatus={setStatus} />}
         {!isAndroid() && (<>
-        <SectionTitle>Controller</SectionTitle>
-        <div className="flex items-start gap-[1.2rem] px-[1.5rem] py-[0.6rem] text-[1.05rem] leading-relaxed text-ink-dim">
-          <Gamepad2 className="mt-[0.2rem] h-[1.8rem] w-[1.8rem] shrink-0 text-accent" />
-          <div>
-            <div>{t("D-pad / left stick: move · A: select · B: back · LB / RB: switch pages · LT / RT: volume · Menu: sidebar · View: Home")}</div>
-            <div>{t("Y on an app: open it in Chrome · Y on a channel: favourite")}</div>
-            <div>{t("Inside apps: left stick pointer · A click · right stick scroll · X play/pause · Y fullscreen · LB / RB −10 s / +10 s · Menu: help")}</div>
-            <div>{t("Live TV: ▲ ▼ change channel · A channel info · B channel list")}</div>
-            <div>{t("Xbox button, or View + Menu together: back to YousufOS from any app")}</div>
-          </div>
-        </div>
+        <PcControlsList />
         </>)}
         <SectionTitle>Power</SectionTitle>
+        {!isAndroid() && isTauri() && <ActionRow label="Window or full screen" hint="F11" Icon={AppWindow} onAction={() => system("window")} />}
         {!isAndroid() && <ActionRow label={isWindows() ? "Exit to the Windows desktop" : "Exit to Ubuntu desktop"} hint="Closes the launcher" Icon={LogOut} confirm onAction={() => system("exit")} />}
         <ActionRow label="Reload YousufOS" Icon={RotateCcw} onAction={() => location.reload()} />
         {!isAndroid() && (<>

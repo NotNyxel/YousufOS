@@ -3,7 +3,7 @@ import { useI18n } from "../lib/settings-store";
 import { fileSrc, isAndroid } from "../lib/platform";
 import { androidImage } from "../lib/android-apps";
 
-// OK opens the app; Y (controller) / long OK alternative: open it in Chrome.
+// OK opens the app; Y (right click / Shift+Enter on a PC) (controller) / long OK alternative: open it in Chrome.
 export default function AppTile({ app, onLaunch, size = "md", isDefault = false, dim = false }) {
   const { t } = useI18n();
   const logo = app.icon ? fileSrc(app.icon) : logoOf(app);

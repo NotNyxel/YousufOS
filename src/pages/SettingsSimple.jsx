@@ -32,7 +32,7 @@ export function SimpleSection({ settings, update, apps }) {
         options={[{ value: "first", label: "First channel" }, { value: "last", label: "Last channel" }]} />
       <RemoteButtons settings={settings} update={update} action="simple" />
       <div className="px-[1.5rem] pt-[0.6rem] text-[1rem] leading-relaxed text-ink-faint">
-        {t("To leave Simple mode, press that button again, or hold OK on “Full menu” at the bottom of the screen. “My channels” are your Live TV favourites.")}
+        {!isAndroid() ? t("To leave Simple mode, choose “Full menu” at the bottom of the screen, or press Ctrl+M. “My channels” are your Live TV favourites.") : t("To leave Simple mode, press that button again, or hold OK on “Full menu” at the bottom of the screen. “My channels” are your Live TV favourites.")}
       </div>
     </>
   );

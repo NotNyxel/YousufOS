@@ -6,6 +6,14 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.11.1 · 25 December 2026
+
+- **Fixed: moving down the side menu could stop at Live TV and jump into it.** It happened after Simple mode had been switched on and off.
+- **Live TV opens much faster on TVs**: channels are drawn as you go down instead of hundreds at once.
+- **Windows and Linux**: keyboard shortcuts (F1 shows them all), Ctrl+1…9 for the pages, Ctrl+F to search, Ctrl+M for Simple mode, F11 for a normal window, right click or Shift+Enter for favourites and options, and the mouse's side button for Back.
+- Simple mode on a PC: *Full menu* now opens with a click.
+- Settings → System shows only the controls of the device you're on: the remote on a TV; keyboard, mouse and controller on a PC.
+
 ## 1.11.0 · 25 December 2026
 
 - **Simple mode**: a home screen with the time, the next prayer and a few big buttons, for someone who just wants to watch. To start with: News (goes straight to the first news channel), YouTube and the Qur'an channels. Up / Down stay inside that list, the number keys work like on a receiver, and names are larger.

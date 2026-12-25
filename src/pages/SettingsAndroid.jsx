@@ -49,7 +49,8 @@ export function AndroidRows() {
             {[
               t("OK select · Back back · Home: back to YousufOS"),
               t("Hold OK: favourite / more options"),
-              remote.channel && t("Channel ▲ ▼ switch pages"),
+              remote.channel && t("P▲ P▼: next page, or a screenful of channels in Live TV"),
+              remote.numbers && t("Number keys: straight to a channel"),
               (remote.menu || remote.info) && t("Menu or Info: sidebar"),
               remote.media && t("Play/Pause: small window on a channel"),
             ]

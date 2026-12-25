@@ -33,6 +33,8 @@ import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/adm
 import { notifyPhones } from "./lib/notify";
 import { checkUpdate, installUpdate, showUpdateHelp } from "./lib/updates";
 import UpdateHelp from "./components/UpdateHelp";
+import PcHelp from "./components/PcHelp";
+import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
 import { useSettings } from "./lib/settings-store";
 import { applyFonts } from "./lib/fonts";
@@ -60,6 +62,8 @@ const COLOR_PAGES = { ColorRed: "livetv", ColorGreen: "quran", ColorYellow: "pra
 
 // Pages a Simple mode button can open.
 const SIMPLE_PAGES = ["home", "quran", "prayer"];
+// Ctrl+1, Ctrl+2... on a PC.
+const PC_PAGES = ["home", "livetv", "apps", "games", "prayer", "quran", "cameras", "news", "settings"];
 
 export default function App() {
   const { settings, update, replace, accent, apps: catalogApps, loaded, i18n } = useSettings();
@@ -123,7 +127,8 @@ export default function App() {
   const istighfarIndex = useRef(0);
   const lastInput = useRef(0);
   const fired = useRef(new Set());
-  const pendingFocus = useRef(true);
+  // The page that takes the focus when it opens (null: none, e.g. a preview from the sidebar).
+  const pendingFocus = useRef("home");
 
   // ---- Theme ------------------------------------------------------------
   useEffect(() => {
@@ -231,7 +236,7 @@ export default function App() {
       restoreMain();
       return;
     }
-    pendingFocus.current = true;
+    pendingFocus.current = p;
     setPage(p);
   }, []);
   // Moving through the sidebar previews pages after a short pause, so
@@ -239,13 +244,15 @@ export default function App() {
   const preview = useCallback((p) => {
     clearTimeout(previewTimer.current);
     if (allowedRef.current && !allowedRef.current.includes(p)) return;
+    // Only passing by: the sidebar keeps the focus.
+    pendingFocus.current = null;
     previewTimer.current = setTimeout(() => setPage(p), 260);
   }, []);
 
   useEffect(() => {
-    if (!pendingFocus.current) return;
+    if (pendingFocus.current !== page) return;
     const id = requestAnimationFrame(() => {
-      pendingFocus.current = false;
+      pendingFocus.current = null;
       focusDefault(document.querySelector("[data-main]"));
     });
     return () => cancelAnimationFrame(id);
@@ -530,7 +537,7 @@ export default function App() {
     (on) => {
       update("simple.active", on);
       setToast(on ? t("Simple mode is on") : t("Simple mode is off"));
-      pendingFocus.current = true;
+      pendingFocus.current = null;
       setPage("home");
       requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
     },
@@ -584,6 +591,16 @@ export default function App() {
     const id = setTimeout(() => setSimple(true), 300);
     return () => clearTimeout(id);
   }, [loaded, setSimple]);
+  // Keyboard shortcuts and mouse buttons on Windows and Linux (F1 shows them).
+  const [pcHelp, setPcHelp] = useState(false);
+  usePcControls({
+    enabled: !isAndroid() && !screensaver,
+    pages: kidsOn ? kidsPages : simpleOn ? ["home"] : PC_PAGES,
+    go,
+    onBack,
+    onHelp: () => setPcHelp((v) => !v),
+    onSimple: () => !kidsOn && setSimple(!simpleOn),
+  });
   const sleepAction = settings.sleepAction || "screen";
   const stopEverything = useCallback(() => {
     closeApp();
@@ -1073,6 +1090,7 @@ export default function App() {
       {isAndroid() && <UpdateHelp onToast={setToast} />}
       {reminder && !adhan && <ReminderBanner reminder={reminder} volume={settings.adhan.volume} onDone={() => setReminder(null)} />}
       {doorbell && <DoorbellBanner key={doorbell.at} name={doorbell.name} seconds={doorbell.seconds} onDone={() => setDoorbell(null)} />}
+      {pcHelp && <PcHelp onClose={() => setPcHelp(false)} />}
       {sleepMenu && (
         <SleepMenu
           sleep={sleep}

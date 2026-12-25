@@ -6,7 +6,7 @@ import { MosqueIcon } from "./icons";
 import HeroClock from "./HeroClock";
 import { logoClass, logoOf } from "../lib/apps";
 import { androidImage } from "../lib/android-apps";
-import { fileSrc, listen } from "../lib/platform";
+import { fileSrc, isAndroid, listen } from "../lib/platform";
 import { formatTime } from "../lib/prayer";
 import { DEFAULT_TILES, playCategory, playNumber, tileOf } from "../lib/simple";
 import { useI18n } from "../lib/settings-store";
@@ -119,7 +119,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
       </div>
       <button
         data-nav
-        onClick={() => setNotice(t("Hold OK to open the full menu"))}
+        onClick={() => (isAndroid() ? setNotice(t("Hold OK to open the full menu")) : onExit())}
         onKeyDown={(e) => {
           // Held, so it isn't left by accident.
           if (e.key !== "y" && e.key !== "Y") return;
@@ -128,7 +128,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
         }}
         className="focus-row rounded-full bg-black/35 px-[1.4rem] py-[0.5rem] text-[1.05rem] text-white/70"
       >
-        {t("Full menu (hold OK)")}
+        {isAndroid() ? t("Full menu (hold OK)") : t("Full menu")}
       </button>
       {notice && <div className="fixed bottom-[7rem] left-1/2 z-[70] -translate-x-1/2 rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-center text-[1.8rem] font-semibold text-white">{notice}</div>}
       {digits && <div className="tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.4rem] bg-black/80 px-[2.4rem] py-[1rem] text-[4.5rem] font-bold text-accent">{digits}</div>}

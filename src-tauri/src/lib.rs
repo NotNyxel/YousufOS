@@ -166,12 +166,15 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("config.json"))
 }
 
+/// The person chose a window instead of full screen (F11): kept until F11 again.
+static WINDOWED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub(crate) fn show_launcher(app: &AppHandle) {
     #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
-        let _ = w.set_fullscreen(true);
+        let _ = w.set_fullscreen(!WINDOWED.load(std::sync::atomic::Ordering::Relaxed));
         let _ = w.set_focus();
     }
     // Android: the interface asks the TV to bring YousufOS to the front.
@@ -647,6 +650,22 @@ pub(crate) fn do_system_action(app: AppHandle, action: String) -> Result<(), Str
         ("screen-off", _) | ("screen-on", _) => {
             let mode = if action == "screen-off" { "off" } else { "on" };
             let _ = Command::new("xset").args(["dpms", "force", mode]).spawn();
+            Ok(())
+        }
+        // F11: a normal window, or full screen again.
+        ("window", _) => {
+            #[cfg(desktop)]
+            if let Some(w) = app.get_webview_window("main") {
+                let windowed = !WINDOWED.load(std::sync::atomic::Ordering::Relaxed);
+                WINDOWED.store(windowed, std::sync::atomic::Ordering::Relaxed);
+                let _ = w.set_fullscreen(!windowed);
+                let _ = w.set_decorations(windowed);
+                if windowed {
+                    let _ = w.set_size(tauri::LogicalSize::new(1280.0, 720.0));
+                    let _ = w.center();
+                }
+                let _ = w.set_focus();
+            }
             Ok(())
         }
         ("exit", _) => {
