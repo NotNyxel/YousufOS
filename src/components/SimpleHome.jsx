@@ -31,7 +31,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
   const [notice, setNotice] = useState("");
   const [digits, setDigits] = useState("");
   const playingCat = useRef("");
-  const tiles = (settings.simple?.tiles || DEFAULT_TILES).map((id) => tileOf(id, apps)).filter(Boolean);
+  const tiles = (settings.simple?.tiles || DEFAULT_TILES).map((id) => tileOf(id, apps, settings.iptv?.custom)).filter(Boolean);
 
   useEffect(() => {
     if (!notice) return;

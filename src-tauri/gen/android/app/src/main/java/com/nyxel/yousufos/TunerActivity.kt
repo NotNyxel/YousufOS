@@ -16,7 +16,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import org.json.JSONArray
@@ -26,8 +25,10 @@ import org.json.JSONObject
  * The TV's own tuner (satellite dish, cable, aerial) inside YousufOS: a
  * full-screen TvView showing one of the channels the TV scanned, in the
  * order YousufOS sorted them. Up/Down or CH+/CH- change channel, number keys
- * jump to a channel number, OK opens the channel list, INFO shows the name,
- * SUBT / audio change track, the red dot marks a favourite, Back returns.
+ * jump to a channel number, OK opens the channel menu (ChannelPanel), INFO
+ * shows what's on, Back returns. Red: favourite, green: subtitles, yellow:
+ * sound, blue: hide the channel. Channels that don't play are skipped over
+ * while zapping and reported (tuner-status), so YousufOS can hide them.
  * Emits player-closed when it closes, tuner-channel when the channel changes.
  */
 class TunerActivity : ComponentActivity() {
@@ -39,6 +40,10 @@ class TunerActivity : ComponentActivity() {
 
     /** Every satellite channel (JSON), for numbers outside the list being watched. */
     @Volatile var all = "[]"
+    /** The categories for the channel menu: [{label, ids: [...]}]. */
+    @Volatile var groups = "[]"
+    /** This TV has reported a picture at least once. */
+    @Volatile private var everPlayed = false
 
     // TvInputManager.VIDEO_UNAVAILABLE_REASON_* (numbers: some exist only on newer Android).
     private const val TUNING = 1
@@ -48,11 +53,14 @@ class TunerActivity : ComponentActivity() {
     private const val NOT_CONNECTED = 5
     private const val CAS_FIRST = 7 // 7..18: conditional access (encrypted channel / card)
     private const val CAS_LAST = 18
+    private val COLOURS = setOf(KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_PROG_BLUE)
   }
 
   private lateinit var tv: TvView
   private lateinit var banner: LinearLayout
-  private lateinit var panel: ListView
+  private lateinit var panel: ChannelPanel
+  private lateinit var bannerNow: TextView
+  private var listLabel = ""
   private var previous: JSONObject? = null
   private lateinit var bannerNumber: TextView
   private lateinit var bannerName: TextView
@@ -105,47 +113,56 @@ class TunerActivity : ComponentActivity() {
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
       typeface = Typeface.DEFAULT_BOLD
     }
+    bannerNow = TextView(this).apply {
+      setTextColor(0xD9FFFFFF.toInt())
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+      maxLines = 2
+      visibility = View.GONE
+    }
+    val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    words.addView(bannerName)
+    words.addView(bannerNow)
     banner.addView(bannerNumber)
-    banner.addView(bannerName)
+    banner.addView(words)
     root.addView(banner, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
       setMargins(dp(40f).toInt(), 0, 0, dp(40f).toInt())
     })
-    panel = ListView(this).apply {
-      background = GradientDrawable().apply { cornerRadius = dp(20f); setColor(0xE8101418.toInt()) }
-      setPadding(dp(10f).toInt(), dp(10f).toInt(), dp(10f).toInt(), dp(10f).toInt())
-      divider = null
-      isVerticalScrollBarEnabled = false
-      selector = GradientDrawable().apply { cornerRadius = dp(12f); setColor(0xFFE8C26A.toInt()) }
-      visibility = View.GONE
-      setOnItemClickListener { _, _, i, _ ->
-        closePanel()
-        if (i != index) {
-          previous = current()
-          index = i
-          tune()
-        }
+    panel = ChannelPanel(this, epg = true)
+    panel.onPick = { g, c ->
+      if (c.id != current()?.optLong("id")) {
+        previous = current()
+        list = JSONArray(g.items.map { it.json })
+        listLabel = g.label
+        index = g.items.indexOf(c).coerceAtLeast(0)
+        direction = 0
+        tune()
       }
     }
-    root.addView(panel, FrameLayout.LayoutParams(dp(360f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START).apply {
-      setMargins(dp(28f).toInt(), dp(28f).toInt(), 0, dp(28f).toInt())
-    })
+    root.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     setContentView(root)
 
     tv.setCallback(object : TvView.TvInputCallback() {
-      override fun onVideoAvailable(inputId: String?) = hideStatus()
+      override fun onVideoAvailable(inputId: String?) {
+        hideStatus()
+        plays()
+      }
 
       override fun onVideoUnavailable(inputId: String?, reason: Int) {
         when (reason) {
           TUNING, BUFFERING -> showStatus(label("tuning"))
-          WEAK_SIGNAL -> showStatus(label("no_signal"))
-          AUDIO_ONLY -> showStatus("📻  " + current()?.optString("name").orEmpty())
-          NOT_CONNECTED -> showStatus(label("no_cable"))
-          in CAS_FIRST..CAS_LAST -> showStatus(label("encrypted"))
-          else -> showStatus(label("unavailable"))
+          WEAK_SIGNAL -> { showStatus(label("no_signal")); fails("signal") }
+          AUDIO_ONLY -> { showStatus("📻  " + current()?.optString("name").orEmpty()); plays() }
+          NOT_CONNECTED -> { showStatus(label("no_cable")); calm(); if (checking) finish() }
+          in CAS_FIRST..CAS_LAST -> { showStatus(label("encrypted")); fails("encrypted") }
+          else -> { showStatus(label("unavailable")); fails("unavailable") }
         }
       }
 
-      override fun onContentBlocked(inputId: String?, rating: android.media.tv.TvContentRating?) = showStatus(label("blocked"))
+      override fun onContentBlocked(inputId: String?, rating: android.media.tv.TvContentRating?) {
+        showStatus(label("blocked"))
+        calm()
+        if (checking) handler.postDelayed({ checkNext() }, 250)
+      }
 
       override fun onConnectionFailed(inputId: String?) = showStatus(label("failed"))
 
@@ -168,7 +185,6 @@ class TunerActivity : ComponentActivity() {
     bannerNumber.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * big)
     bannerName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f * big)
     status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * big)
-    panel.layoutParams = panel.layoutParams.apply { width = dp(if (big > 1f) 480f else 360f).toInt() }
     list = try {
       JSONArray(i.getStringExtra(EXTRA_LIST) ?: "[]")
     } catch (_: Exception) {
@@ -178,8 +194,132 @@ class TunerActivity : ComponentActivity() {
       finish(); return
     }
     index = i.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, list.length() - 1)
+    listLabel = labels.optString("list")
+    checking = labels.optBoolean("check")
+    direction = 0
+    buildPanel()
     tune()
   }
+
+  // ------------------------------------------------------------- the channel menu
+  private fun item(c: JSONObject) = ChannelPanel.Item(c.optLong("id").toString(), c.optLong("id"), c.optString("number"), c.optString("name"), c)
+
+  private fun buildPanel() {
+    val simple = labels.optBoolean("big")
+    val every = try { JSONArray(all) } catch (_: Exception) { JSONArray() }
+    val byId = HashMap<Long, ChannelPanel.Item>()
+    for (k in 0 until every.length()) every.getJSONObject(k).let { byId[it.optLong("id")] = item(it) }
+    val gs = ArrayList<ChannelPanel.Group>()
+    val here = (0 until list.length()).map { item(list.getJSONObject(it)) }
+    if (!simple) {
+      val arr = try { JSONArray(groups) } catch (_: Exception) { JSONArray() }
+      for (k in 0 until arr.length()) {
+        val g = arr.getJSONObject(k)
+        val ids = g.getJSONArray("ids")
+        gs.add(ChannelPanel.Group(g.optString("label"), (0 until ids.length()).mapNotNull { byId[ids.getLong(it)] }))
+      }
+    }
+    // The list being watched, if it isn't one of the categories (search, favourites...).
+    if (gs.none { it.label == listLabel }) gs.add(0, ChannelPanel.Group(listLabel, here))
+    val favs = labels.optJSONArray("favs") ?: JSONArray()
+    panel.favourites = (0 until favs.length()).map { favs.getLong(it).toString() }.toMutableSet()
+    panel.build(gs, textScale, if (simple) emptyList() else listOf(
+      0xFFE05252.toInt() to label("fav"), 0xFF4CB86A.toInt() to label("subs"), 0xFFE8C23A.toInt() to label("sound"), 0xFF4A90E2.toInt() to label("hide"),
+    ))
+  }
+
+  // ------------------------------------------------------------- channels that don't play
+  private var direction = 0 // the way we were zapping (0: chosen directly)
+  private var skipped = 0
+  private var checking = false // trying every channel (Settings)
+  private val checkedOk = ArrayList<Long>()
+  private val checkedBad = JSONObject()
+  private var failing = ""
+  private val tooLong = Runnable { fails("unavailable", now = true) }
+  private val giveUp = Runnable { gaveUp() }
+
+  /** No more deciding whether this channel plays. */
+  private fun calm() {
+    handler.removeCallbacks(tooLong)
+    handler.removeCallbacks(giveUp)
+  }
+
+  private fun plays() {
+    calm()
+    everPlayed = true
+    skipped = 0
+    direction = 0
+    val id = current()?.optLong("id") ?: return
+    if (checking) {
+      checkedOk.add(id)
+      handler.postDelayed({ checkNext() }, 250)
+    } else Bridge.emit("tuner-status", JSONObject().put("id", id).put("ok", true).toString())
+  }
+
+  /** Doesn't play (yet): some channels need a moment, so it counts after a few seconds. */
+  private fun fails(why: String, now: Boolean = false) {
+    if (failing.isNotEmpty() && !now) {
+      failing = why; return
+    }
+    if (current()?.optBoolean("radio") == true) return // nothing to see: can't tell
+    failing = why
+    handler.removeCallbacks(giveUp)
+    handler.postDelayed(giveUp, if (now) 0 else 3500)
+  }
+
+  private fun gaveUp() {
+    handler.removeCallbacks(tooLong)
+    val id = current()?.optLong("id") ?: return
+    if (checking) {
+      checkedBad.put(id.toString(), failing)
+      checkNext()
+      return
+    }
+    Bridge.emit("tuner-status", JSONObject().put("id", id).put("ok", false).put("why", failing).toString())
+    // Zapping: carry on to the next one that works (not for ever: the dish may be out).
+    if (direction != 0 && labels.optBoolean("skip", true) && skipped < 12 && !panel.open) {
+      skipped++
+      step(direction)
+    }
+  }
+
+  private fun checkNext() {
+    if (!checking) return
+    if (index + 1 >= list.length()) {
+      finish(); return
+    }
+    index++
+    tune()
+  }
+
+  private fun hideChannel(c: ChannelPanel.Item) {
+    if (hideAsked != c.key) {
+      hideAsked = c.key
+      message(label("hide_again") + "  " + c.name)
+      handler.postDelayed({ hideAsked = "" }, 4000)
+      return
+    }
+    hideAsked = ""
+    Bridge.emit("tuner-hide", JSONObject().put("id", c.id).put("name", c.name).toString())
+    val watching = current()?.optLong("id") == c.id
+    panel.remove(c.key)
+    val rest = JSONArray()
+    var at = 0
+    for (i in 0 until list.length()) list.getJSONObject(i).let {
+      if (it.optLong("id") != c.id) rest.put(it) else at = i
+    }
+    if (rest.length() == 0) {
+      finish(); return
+    }
+    list = rest
+    if (watching) {
+      index = at % list.length()
+      tune()
+    } else index = (0 until list.length()).firstOrNull { list.getJSONObject(it).optLong("id") == playingId } ?: 0
+    message(label("hidden") + "  " + c.name)
+  }
+  private var hideAsked = ""
+  private var playingId = 0L
 
   private var labels = JSONObject()
   private val defaults = mapOf(
@@ -190,6 +330,8 @@ class TunerActivity : ComponentActivity() {
     "unavailable" to "This channel isn't available right now.",
     "blocked" to "Blocked by the TV's parental controls.",
     "failed" to "Couldn't open the TV's tuner.",
+    "fav" to "Favourite", "subs" to "Subtitles", "sound" to "Sound", "hide" to "Hide",
+    "hide_again" to "Press blue again to hide", "hidden" to "Hidden:", "checking" to "Checking channels", "next" to "Next",
   )
   private fun label(key: String): String = labels.optString(key).ifEmpty { defaults[key] ?: key }
 
@@ -197,40 +339,37 @@ class TunerActivity : ComponentActivity() {
 
   private fun tune() {
     val ch = current() ?: return
+    playingId = ch.optLong("id")
+    failing = ""
+    handler.removeCallbacks(giveUp)
+    handler.removeCallbacks(tooLong)
+    // Only on TVs that do say when a channel has started.
+    if (checking) handler.postDelayed(tooLong, 7000) else if (everPlayed) handler.postDelayed(tooLong, 10000)
     showStatus(label("tuning"))
     try {
       tv.tune(ch.getString("input"), TvContract.buildChannelUri(ch.getLong("id")))
     } catch (e: Exception) {
       showStatus(label("failed"))
     }
+    if (checking) {
+      message("${label("checking")}  ${index + 1} / ${list.length()}   ·   ✓ ${checkedOk.size}   ✕ ${checkedBad.length()}")
+      handler.removeCallbacks(hideBanner)
+      return
+    }
     showBanner()
     Bridge.emit("tuner-channel", JSONObject().put("index", index).put("id", ch.optLong("id")).put("name", ch.optString("name")).toString())
   }
 
-  // ------------------------------------------------------------- channel list
   private fun openPanel() {
-    val names = (0 until list.length()).map { i ->
-      val c = list.getJSONObject(i)
-      (if (c.optString("number").isEmpty()) "" else c.optString("number") + "   ") + c.optString("name")
-    }
-    panel.adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
-      override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
-        (super.getView(position, convertView, parent) as TextView).apply {
-          setTextColor(Color.WHITE)
-          setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * textScale)
-          setSingleLine()
-        }
-    }
-    panel.visibility = View.VISIBLE
-    panel.requestFocus()
-    panel.setSelection(index)
-    handler.removeCallbacks(hidePanel)
-    handler.postDelayed(hidePanel, 12000)
+    if (checking) return
+    panel.show(listLabel, playingId.toString())
+    restartPanelTimer()
   }
+  private fun closePanel() = panel.hide()
   private val hidePanel = Runnable { closePanel() }
-  private fun closePanel() {
+  private fun restartPanelTimer() {
     handler.removeCallbacks(hidePanel)
-    panel.visibility = View.GONE
+    handler.postDelayed(hidePanel, 20000)
   }
 
   // ------------------------------------------------------------- subtitles, sound
@@ -252,6 +391,7 @@ class TunerActivity : ComponentActivity() {
   fun message(text: String) {
     bannerNumber.visibility = View.GONE
     bannerName.text = text
+    bannerNow.visibility = View.GONE
     banner.animate().cancel()
     banner.alpha = 1f
     handler.removeCallbacks(hideBanner)
@@ -260,7 +400,8 @@ class TunerActivity : ComponentActivity() {
 
   private fun step(by: Int) {
     if (list.length() == 0) return
-    previous = current()
+    if (skipped == 0) previous = current()
+    direction = by
     index = ((index + by) % list.length() + list.length()) % list.length()
     tune()
   }
@@ -270,6 +411,7 @@ class TunerActivity : ComponentActivity() {
     for (i in 0 until list.length()) {
       if (list.getJSONObject(i).optString("number") == number) {
         previous = current()
+        direction = 0
         index = i; tune(); return
       }
     }
@@ -279,6 +421,8 @@ class TunerActivity : ComponentActivity() {
       if (every.getJSONObject(i).optString("number") == number) {
         previous = current()
         list = every
+        listLabel = labels.optString("allLabel")
+        direction = 0
         index = i; tune(); return
       }
     }
@@ -295,10 +439,22 @@ class TunerActivity : ComponentActivity() {
     bannerNumber.text = ch.optString("number")
     bannerNumber.visibility = if (ch.optString("number").isEmpty()) View.GONE else View.VISIBLE
     bannerName.text = ch.optString("name")
+    showNow(ch.optLong("id"))
+    Epg.load(this, listOf(ch.optLong("id"))) { runOnUiThread { if (!isFinishing && playingId == ch.optLong("id")) showNow(playingId) } }
     banner.animate().cancel()
     banner.alpha = 1f
     handler.removeCallbacks(hideBanner)
-    handler.postDelayed(hideBanner, 4000)
+    handler.postDelayed(hideBanner, 5000)
+  }
+
+  private fun showNow(id: Long) {
+    val e = Epg.get(id)
+    val time = android.text.format.DateFormat.getTimeFormat(this)
+    val lines = ArrayList<String>()
+    if (e != null && e.now.isNotEmpty()) lines.add(e.now + "   " + time.format(java.util.Date(e.start)) + " – " + time.format(java.util.Date(e.end)))
+    if (e != null && e.next.isNotEmpty()) lines.add(label("next") + ": " + e.next + "   " + time.format(java.util.Date(e.nextAt)))
+    bannerNow.text = lines.joinToString("\n")
+    bannerNow.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
   }
 
   private fun showStatus(text: String) {
@@ -310,33 +466,43 @@ class TunerActivity : ComponentActivity() {
     status.visibility = View.GONE
   }
 
+  /** The coloured buttons: on the highlighted channel in the menu, or the one being watched. */
+  private fun colour(code: Int) {
+    val c = (if (panel.open) panel.selected else null) ?: current()?.let { item(it) } ?: return
+    when (code) {
+      KeyEvent.KEYCODE_PROG_RED -> {
+        if (!panel.favourites.remove(c.key)) panel.favourites.add(c.key)
+        if (panel.open) panel.refresh()
+        Bridge.emit("tuner-fav", JSONObject().put("id", c.id).toString())
+      }
+      KeyEvent.KEYCODE_PROG_GREEN -> nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE)
+      KeyEvent.KEYCODE_PROG_YELLOW -> nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO)
+      // Not in Simple mode: a channel gone by accident is hard to explain.
+      KeyEvent.KEYCODE_PROG_BLUE -> if (!labels.optBoolean("big")) hideChannel(c)
+    }
+  }
+
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    Keys.noteDigit(event)
     val code = event.keyCode
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-    if (panel.visibility == View.VISIBLE) {
-      handler.removeCallbacks(hidePanel)
-      handler.postDelayed(hidePanel, 12000)
-      when (code) {
-        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-          if (event.action == KeyEvent.ACTION_UP) closePanel()
-          return true
-        }
-        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-          // A page at a time.
-          if (event.action == KeyEvent.ACTION_DOWN)
-            panel.setSelection((panel.selectedItemPosition + if (code == KeyEvent.KEYCODE_CHANNEL_UP) -10 else 10).coerceIn(0, list.length() - 1))
-          return true
-        }
-        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-          panel.dispatchKeyEvent(event)
-          return true
-        }
-      }
+    // Checking every channel: Back stops it, nothing else interferes.
+    if (checking) {
+      if (code == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) finish()
+      return true
+    }
+    if (code in COLOURS && Keys.custom[Keys.id(event)].let { it == null || it == "default" }) {
+      if (first) colour(code)
+      return true
+    }
+    if (panel.open) {
+      restartPanelTimer()
+      if (panel.key(event)) return true
     }
     // The TV and guide buttons open the list here; Apps, Kids... leave the channel and go there.
     val action = Keys.action(event)
     if (action == "livetv" && code != KeyEvent.KEYCODE_LAST_CHANNEL) {
-      if (first) if (panel.visibility == View.VISIBLE) closePanel() else openPanel()
+      if (first) if (panel.open) closePanel() else openPanel()
       return true
     }
     if (action != null && action != "livetv") {
@@ -358,7 +524,7 @@ class TunerActivity : ComponentActivity() {
       KeyEvent.KEYCODE_CAPTIONS -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE); return true }
       KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_LANGUAGE_SWITCH -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO); return true }
       KeyEvent.KEYCODE_MEDIA_RECORD -> {
-        current()?.let { Bridge.emit("tuner-fav", JSONObject().put("id", it.optLong("id")).toString()) }
+        colour(KeyEvent.KEYCODE_PROG_RED)
         return true
       }
       KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { step(1); return true }
@@ -396,6 +562,7 @@ class TunerActivity : ComponentActivity() {
   /** The Adhan is starting: stop the picture and wait behind YousufOS. */
   fun holdForAdhan() {
     heldForAdhan = true
+    calm()
     tv.reset()
   }
 
@@ -428,6 +595,7 @@ class TunerActivity : ComponentActivity() {
       tv.reset()
     } catch (_: Exception) {
     }
+    if (checking) Bridge.emit("tuner-check", JSONObject().put("ok", JSONArray(checkedOk)).put("bad", checkedBad).put("total", list.length()).toString())
     if (Bridge.tuner === this) {
       Bridge.tuner = null
       Bridge.emit("player-closed", JSONObject().put("error", false).put("index", index).put("tuner", true).toString())

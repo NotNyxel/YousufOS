@@ -53,7 +53,7 @@ const ANDROID_COMMANDS = {
   play_media: ({ entries, headers, audioOnly, sync }) =>
     // okToApp: Jellyfin decides what OK does (skip the intro or pause).
     android().play(JSON.stringify({ kind: "media", entries, headers: headerObject(headers), audioOnly: !!audioOnly, okToApp: sync !== undefined })),
-  play_external: ({ channels, index }) => android().play(JSON.stringify({ kind: "live", entries: channels, index: index || 0, proxy: streamProxy })),
+  play_external: ({ channels, index, extra }) => android().play(JSON.stringify({ kind: "live", entries: channels, index: index || 0, proxy: streamProxy, ...extra })),
   player_command: ({ args }) => android().playerCommand(JSON.stringify(args || [])),
   pip_start: ({ url, title, corner, size, muted, userAgent, headers, live }) => {
     const r = android().pipStart(JSON.stringify({ url, title, corner, size, muted, userAgent: userAgent || "", headers: headerObject(headers), proxy: live ? streamProxy : "" }));
@@ -176,8 +176,13 @@ export async function launchApp(app, opts = {}) {
 export const changeVolume = (step) => (isTauri() ? invoke("change_volume", { step }) : Promise.resolve(null));
 
 // Live TV in mpv (plays nearly every stream).
-export const playExternal = (channels, index) =>
-  invoke("play_external", { channels: channels.map((c) => ({ name: c.name, url: c.url })), index });
+// extra (Android TV): { big: Simple mode, favs: [links], words: the menu's texts }.
+let playedList = [];
+export const playedChannel = (url) => playedList.find((c) => c.url === url);
+export const playExternal = (channels, index, extra) => {
+  playedList = channels;
+  return invoke("play_external", { channels: channels.map((c) => ({ name: c.name, url: c.url })), index, extra });
+};
 export const playerCommand = (...args) => invoke("player_command", { args });
 
 export const closeApp = () => (isTauri() ? invoke("close_app") : Promise.resolve());
@@ -276,7 +281,10 @@ export function trackMedia(el) {
   return el;
 }
 
+// The Adhan and a reminder can overlap: things carry on when the last one closes.
+let holds = 0;
 export async function adhanBegin(muteMedia) {
+  if (holds++ > 0) return;
   pausedHere.clear();
   for (const m of [...document.querySelectorAll("video,audio"), ...mediaHere]) {
     if (!m.paused && !m.dataset?.adhan) {
@@ -296,6 +304,8 @@ export async function adhanBegin(muteMedia) {
 }
 /** resume: carry on with what was playing before the Adhan (the same video, from where it paused). */
 export async function adhanEnd(resume = true) {
+  if (--holds > 0) return;
+  holds = 0;
   if (resume) for (const m of pausedHere) m.play().catch(() => {});
   pausedHere.clear();
   if (isAndroid() && android().adhanDone) android().adhanDone(!!resume);

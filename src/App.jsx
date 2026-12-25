@@ -36,6 +36,11 @@ import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
+import SetupWizard from "./components/SetupWizard";
+import NoteOverlay from "./components/NoteOverlay";
+import { dueNotes, nextNotes } from "./lib/notes";
+import { useTunerEvents } from "./lib/tuner-events";
+import { playAtStart } from "./lib/simple";
 import { useSettings } from "./lib/settings-store";
 import { applyFonts } from "./lib/fonts";
 import { startAmbient, stopAmbient, setAmbientVolume } from "./lib/ambient";
@@ -102,6 +107,9 @@ export default function App() {
   const [section, setSection] = useState("appearance");
   const [screensaver, setScreensaver] = useState(null);
   const [adhan, setAdhan] = useState(null);
+  const [notes, setNotes] = useState([]); // waiting for OK, the first one showing
+  // First-time setup, on a new installation.
+  const setupOpen = loaded && settings.setup?.done === false && !kidsOn;
   const [launching, setLaunching] = useState(null);
   const [appOpen, setAppOpen] = useState(false);
   const [wallpaper, setWallpaper] = useState(null);
@@ -275,6 +283,7 @@ export default function App() {
   // through the "nav-back" event.)
   const onBack = useCallback(() => {
     if (adhan) return setAdhan(null);
+    if (notes.length) return; // a reminder waits for OK
     // Back while an app is still loading cancels it.
     if (launching) {
       setLaunching(null);
@@ -294,7 +303,7 @@ export default function App() {
     const def = document.querySelector("[data-main] [data-nav-default]");
     if (def && document.activeElement !== def) focusEl(def);
     else focusEl(document.querySelector(`[data-sidebar] [data-page="home"]`));
-  }, [adhan, page, go, launching, simpleOn]);
+  }, [adhan, notes.length, page, go, launching, simpleOn]);
 
   useSpatialNav({ onBack, enabled: !screensaver });
   // In the desktop app controllers are read natively (works inside apps too);
@@ -385,11 +394,11 @@ export default function App() {
 
   useEffect(() => {
     const timeout = settings.screensaver.timeout;
-    if (!timeout || screensaver || adhan || appOpen || launching || tvPlaying || gamePlaying) return;
+    if (!timeout || screensaver || adhan || notes.length || setupOpen || appOpen || launching || tvPlaying || gamePlaying) return;
     if (Date.now() - lastInput.current > timeout * 60000 && document.hasFocus()) {
       setScreensaver(settings.screensaver.mode);
     }
-  }, [now, settings.screensaver, screensaver, adhan, appOpen, launching, tvPlaying, gamePlaying]);
+  }, [now, settings.screensaver, screensaver, adhan, notes.length, setupOpen, appOpen, launching, tvPlaying, gamePlaying]);
 
   // ---- Ambient sound ----------------------------------------------------
   const amb = settings.ambient;
@@ -431,20 +440,33 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, schedule, settings.adhan.enabled, adhan]);
 
+  // ---- Reminders at a set time (Settings → Reminders) -----------------------
+  const noteList = settings.notes?.list;
+  useEffect(() => {
+    if (!loaded || !noteList?.length) return;
+    const due = dueNotes(noteList, now).filter((n) => !fired.current.has(n.fire));
+    if (!due.length) return;
+    due.forEach((n) => fired.current.add(n.fire));
+    setScreensaver(null);
+    setNotes((l) => [...l, ...due]);
+  }, [now, noteList, loaded]);
+
   // Android TV: come to the front at prayer time even when another app is open.
   const alarmKey = settings.adhan.enabled ? schedule.today.fajr.getTime() + "-" + schedule.tomorrow.fajr.getTime() : "off";
+  const today = minuteNow.toDateString();
   useEffect(() => {
-    if (!isAndroid()) return;
+    if (!isAndroid() || !loaded) return;
     const at = settings.adhan.enabled
       ? [schedule.today, schedule.tomorrow].flatMap((d) => ADHAN_PRAYERS.map((k) => d[k]?.getTime())).filter((x) => x > Date.now()).sort((a, b) => a - b)
       : [];
     try {
-      android().setAlarms(JSON.stringify(at.slice(0, 12).map((x) => ({ at: x + 1000, kind: "adhan" }))));
+      const all = [...at.map((x) => ({ at: x + 1000, kind: "adhan" })), ...nextNotes(noteList, new Date()).map((x) => ({ at: x + 1000, kind: "note" }))];
+      android().setAlarms(JSON.stringify(all.sort((a, b) => a.at - b.at).slice(0, 24)));
     } catch (e) {
       console.warn("alarms", e);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alarmKey]);
+  }, [alarmKey, noteList, today, loaded]);
 
   // ---- Istighfar reminders & Eid takbir -----------------------------------
   useEffect(() => {
@@ -568,7 +590,14 @@ export default function App() {
   }, [remoteKeys, page, update]);
   useEffect(() => {
     const off = listen("remote-action", (a) => {
-      if (document.querySelector("[data-nav-scope]")) return;
+      if (document.querySelector("[data-nav-scope]")) {
+        // Typing: on some remotes this button and the real 0 look the same.
+        if (a === "simple" && !document.querySelector("[data-tester]")) {
+          pressKey("0");
+          window.__yaEmit?.("remote-text", JSON.stringify("0"));
+        }
+        return;
+      }
       if (a === "simple") {
         if (!kidsOn) setSimple(!simpleOn);
       } else if (simpleOn) {
@@ -605,6 +634,35 @@ export default function App() {
     const id = setTimeout(() => setSimple(true), 300);
     return () => clearTimeout(id);
   }, [loaded, setSimple]);
+  // Favourites, hidden channels and dead ones, reported by the TV's players.
+  useTunerEvents({ settings, update, t, lang: i18n.lang, toast: setToast });
+
+  // ---- When the TV turns on: straight to a channel (Settings → System) --------
+  const startRef = useRef(null);
+  useLayoutEffect(() => {
+    startRef.current = async () => {
+      const what = settings.startup?.open || "home";
+      if (what === "home" || kidsOn || setupOpen || adhan || notes.length || document.hidden || android().playerOpen()) return;
+      setScreensaver(null);
+      try {
+        if (await playAtStart(what, settings, t, i18n.lang)) setTvPlaying(true);
+      } catch {
+        /* no internet yet: the home screen it is */
+      }
+    };
+  });
+  useEffect(() => {
+    if (!loaded || !isAndroid() || !android().upTime) return;
+    // YousufOS starting because the TV did (not because it was opened or updated).
+    const id = +android().upTime() < 4 * 60000 ? setTimeout(() => startRef.current(), 2500) : 0;
+    // Or the TV woke up after being off for a while.
+    const off = listen("tv-on", (seconds) => +seconds > 300 && setTimeout(() => startRef.current(), 2000));
+    return () => {
+      clearTimeout(id);
+      off.then((f) => f());
+    };
+  }, [loaded]);
+
   // Keyboard shortcuts and mouse buttons on Windows and Linux (F1 shows them).
   const [pcHelp, setPcHelp] = useState(false);
   usePcControls({
@@ -728,6 +786,12 @@ export default function App() {
     go("home");
   }, [go]);
 
+  const closeNote = useCallback(() => {
+    setNotes((l) => l.slice(1));
+    lastInput.current = Date.now();
+    requestAnimationFrame(() => restoreMain());
+  }, [setNotes]);
+
   // ---- Apps --------------------------------------------------------------
   useEffect(() => {
     const offs = [
@@ -809,6 +873,7 @@ export default function App() {
       setReminder({ kind: "istighfar", ...p });
     },
     previewTakbir: () => setReminder({ kind: "takbir", eid: "Eid al-Adha", sound: settings.reminders.takbirSound, ...TAKBIR }),
+    previewNote: (n) => setNotes((l) => [...l, { ...n, when: new Date(), fire: `preview-${Date.now()}` }]),
     previewScreensaver: () => setTimeout(() => setScreensaver(settings.screensaver.mode), 300),
     previewMorning: () => setTimeout(() => setMorning(true), 200),
     previewSuhoor: () => {
@@ -820,7 +885,7 @@ export default function App() {
     rescanImages,
     setKids: (on) => setKidsRef.current(on),
     ringDoorbell: () => ringRef.current(null, true),
-  }), [schedule.next, schedule.list, settings.reminders, settings.ramadan, settings.adhan.volume, settings.screensaver.mode, runDetect, rescanImages, t]);
+  }), [schedule.next, schedule.list, settings.reminders, settings.ramadan, settings.adhan.volume, settings.screensaver.mode, runDetect, rescanImages, setNotes, t]);
 
   // ---- Phone remote / admin panel ----------------------------------------
   useAdminServer(settings.admin);
@@ -1153,6 +1218,15 @@ export default function App() {
           }}
         />
       )}
+      {setupOpen && (
+        <SetupWizard settings={settings} update={update} detectLocation={runDetect} onDone={() => {
+          update("setup.done", true);
+          pendingFocus.current = null;
+          setPage("home");
+          requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
+        }} />
+      )}
+      {notes[0] && <NoteOverlay key={notes[0].fire} note={notes[0]} settings={settings} covered={!!adhan} onClose={closeNote} />}
       {adhan && <AdhanOverlay prayer={adhan} settings={settings} onClose={closeAdhan} iftar={adhan.preview === "iftar" || (!!ramadan && settings.ramadan?.iftarDua !== false && adhan.key === "maghrib")} />}
     </div>
   );

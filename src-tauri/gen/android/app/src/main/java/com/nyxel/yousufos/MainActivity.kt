@@ -33,6 +33,14 @@ class MainActivity : TauriActivity() {
       override fun onInputDeviceChanged(id: Int) {}
     }, null)
     fullScreen()
+    // The TV woke from standby: "When the TV turns on" (Settings) needs to know for how long it was off.
+    registerReceiver(power, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
+    // Allowed with adb (WRITE_SECURE_SETTINGS is only ever given for this): set-up buttons work everywhere.
+    if (checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      // Once: whoever switches it off in the TV's settings keeps it off.
+      val p = getSharedPreferences("remote", 0)
+      if (!p.getBoolean("autoKeys", false) && KeyService.enable(this)) p.edit().putBoolean("autoKeys", true).apply()
+    }
     handleIntent(intent, starting = true)
   }
 
@@ -77,7 +85,22 @@ class MainActivity : TauriActivity() {
     Bridge.emit("android-pause", "{}")
   }
 
+  private var offAt = 0L
+  private val power = object : android.content.BroadcastReceiver() {
+    override fun onReceive(c: android.content.Context?, i: Intent?) {
+      if (i?.action == Intent.ACTION_SCREEN_OFF) offAt = android.os.SystemClock.elapsedRealtime()
+      else if (offAt > 0) {
+        Bridge.emit("tv-on", "${(android.os.SystemClock.elapsedRealtime() - offAt) / 1000}")
+        offAt = 0
+      }
+    }
+  }
+
   override fun onDestroy() {
+    try {
+      unregisterReceiver(power)
+    } catch (_: Exception) {
+    }
     if (Bridge.main === this) Bridge.main = null
     super.onDestroy()
   }
@@ -146,6 +169,8 @@ class MainActivity : TauriActivity() {
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+    Keys.noteDigit(event)
+    Keys.seen(event, "app")
     if (event.keyCode == KeyEvent.KEYCODE_BACK) {
       if (event.action == KeyEvent.ACTION_DOWN) holdBack() else stopBack()
       if (event.action == KeyEvent.ACTION_DOWN && !first) return true // held: one Back, not twenty
@@ -245,8 +270,23 @@ object Keys {
    * has no use for it. It switches Simple mode.
    */
   private fun simpleButton(e: KeyEvent) =
-    e.scanCode == 512 && e.keyCode != KeyEvent.KEYCODE_0 && e.device?.name?.contains("MStar", true) == true
+    e.scanCode == 512 && e.device?.name?.contains("MStar", true) == true && android.os.SystemClock.uptimeMillis() - lastDigit > 2500
+
+  // Some of these remotes send the same code for the real 0. Right after another
+  // number ("1", "0") it's a 0; on its own no channel starts with it.
+  @Volatile private var lastDigit = 0L
+  fun noteDigit(e: KeyEvent) {
+    if (e.action != KeyEvent.ACTION_DOWN) return
+    val now = android.os.SystemClock.uptimeMillis()
+    if (e.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 || e.scanCode in 513..521 || (e.scanCode == 512 && now - lastDigit <= 2500)) lastDigit = now
+  }
   @Volatile var learning = false
+  @Volatile var testing = false
+  /** The button tester: what arrived, and how (straight to YousufOS, or through KeyService). */
+  fun seen(e: KeyEvent, via: String) {
+    if (testing && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0)
+      Bridge.emit("remote-seen", org.json.JSONObject().put("name", label(e)).put("code", e.keyCode).put("scan", e.scanCode).put("device", e.device?.name ?: "").put("via", via).toString())
+  }
   @Volatile var learned: String? = null
 
   /** Android's key code, or the remote's own code for buttons Android has no name for. */

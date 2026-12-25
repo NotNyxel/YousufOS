@@ -1,74 +1,77 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { CircleDot, Heart, LoaderCircle, PictureInPicture2, Play, Radio, SatelliteDish, Search, TvMinimal, X } from "lucide-react";
+import { CheckCircle2, Circle, CircleDot, EyeOff, FolderHeart, Heart, LoaderCircle, PictureInPicture2, Play, Radio, SatelliteDish, Search, TvMinimal, X } from "lucide-react";
 import TextEntry from "../components/TextEntry";
+import Sheet from "../components/Sheet";
 import TvPlayer from "../components/TvPlayer";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
-import { organise, satelliteGroups } from "../lib/satellite";
-import { hasTuner, playTuner, tunerChannels } from "../lib/tuner";
+import { satLabel, satelliteChannels, satelliteGroups } from "../lib/satellite";
+import { chKey, customChannels, visible } from "../lib/tv-tidy";
+import { formatTime } from "../lib/prayer";
+import { hasTuner, playTuner, playerWords, tunerChannels } from "../lib/tuner";
 import { focusDefault, focusEl } from "../lib/nav";
 import { android, invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
-import { keyLabel } from "../lib/remote";
+import { keyLabel, useRemote } from "../lib/remote";
 import { useI18n } from "../lib/settings-store";
 
-// Hold OK (TV remote) / Y (controller) on a channel: a short menu of what to do with it.
-function ChannelMenu({ ch, isFav, onPlay, onFav, onPip, onRecord, onClose }) {
-  const { t } = useI18n();
-  const closeRef = useRef(onClose);
-  useLayoutEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    requestAnimationFrame(() => focusDefault());
-    const onKey = (e) => {
-      if (["Escape", "Backspace", "BrowserBack", "GoBack"].includes(e.key)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        closeRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+// Hold OK (TV remote) / Y (controller) on a channel: what to do with it.
+function ChannelMenu({ ch, now, isFav, custom, onPlay, onFav, onPip, onRecord, onHide, onCategory, onClose }) {
+  const { t, locale } = useI18n();
+  const [cats, setCats] = useState(false); // choosing one of your categories
   const canRecord = isTauri() && !isAndroid();
   const item = (key, Icon, label, act, def) => (
-    <button key={key} data-nav data-nav-default={def || undefined} onClick={act} className="focus-row flex items-center gap-[0.9rem] rounded-[1rem] px-[1.2rem] py-[0.8rem] text-start text-[1.15rem] font-semibold">
-      <Icon className="h-[1.4rem] w-[1.4rem] text-accent" />
-      {label}
+    <button key={key} data-nav data-nav-default={def || undefined} onClick={act} className="focus-row flex items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.85rem] text-start text-[1.2rem] font-semibold">
+      <Icon className="accent-on-focus h-[1.5rem] w-[1.5rem] shrink-0 text-accent" />
+      <span className="truncate">{label}</span>
     </button>
   );
-  return createPortal(
-    <div data-nav-scope className="fixed inset-0 z-[88] flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="glass-strong w-[36rem] rounded-[1.8rem] p-[1.6rem] shadow-2xl">
-        <div className="mb-[0.8rem] flex items-center gap-[0.9rem] px-[0.4rem]">
-          {ch.logo && <img src={ch.logo} alt="" className="h-[2.6rem] w-[4rem] object-contain" />}
-          <div className="truncate text-[1.5rem] font-bold">{ch.name}</div>
+  return (
+    <Sheet key={cats ? "cats" : "menu"} onClose={cats ? () => setCats(false) : onClose} width="38rem">
+      <div className="mb-[1rem] flex items-center gap-[1.1rem] border-b border-ink/10 px-[0.4rem] pb-[1.1rem]">
+        <div className={`flex h-[4.2rem] w-[6rem] shrink-0 items-center justify-center rounded-[0.9rem] ${ch.light ? "bg-white/85" : "bg-black/30"}`}>
+          {ch.logo ? <img src={ch.logo} alt="" className="max-h-[3.2rem] max-w-[5rem] object-contain" /> : ch.radio ? <Radio className="h-[2rem] w-[2rem] text-ink-faint" /> : <TvMinimal className="h-[2rem] w-[2rem] text-ink-faint" />}
         </div>
-        <div className="flex flex-col gap-[0.3rem]">
-          {item("play", Play, t("Play"), onPlay, true)}
-          {item("fav", Heart, isFav ? t("Remove from favourites") : t("Add to favourites"), onFav)}
-          {isTauri() && !ch.tuner && item("pip", PictureInPicture2, t("Small window"), onPip)}
-          {canRecord && !ch.tuner && (
-            <div className="mt-[0.4rem] flex items-center gap-[0.5rem] px-[0.4rem]">
-              <CircleDot className="h-[1.4rem] w-[1.4rem] shrink-0 text-red-400" />
-              <span className="me-[0.4rem] text-[1.05rem] text-ink-dim">{t("Record")}</span>
-              {[30, 60, 120, 180].map((m) => (
-                <button key={m} data-nav onClick={() => onRecord(m)} className="focus-row rounded-full bg-current/10 px-[1rem] py-[0.5rem] text-[1rem] font-semibold">
-                  {m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: m / 60 })}
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="min-w-0">
+          <div className="truncate text-[1.55rem] font-bold">{ch.tuner && ch.number ? <span className="text-accent">{ch.number} </span> : null}{ch.name}</div>
+          {now?.now && <div className="truncate text-[1.05rem] text-ink-dim">{now.now}</div>}
+          {now?.next && <div className="truncate text-[0.95rem] text-ink-faint">{t("Next")}: {now.next} · {formatTime(new Date(now.nextAt), false, locale)}</div>}
         </div>
       </div>
-    </div>,
-    document.body,
+      <div className="flex flex-col gap-[0.25rem]">
+        {cats ? (
+          <>
+            {custom.map((c, i) => {
+              const on = (c.channels || []).some((x) => x.key === chKey(ch));
+              return item(c.id, on ? CheckCircle2 : Circle, c.name, () => onCategory(c, !on), i === 0);
+            })}
+          </>
+        ) : (
+          <>
+            {item("play", Play, t("Play"), onPlay, true)}
+            {item("fav", Heart, isFav ? t("Remove from favourites") : t("Add to favourites"), onFav)}
+            {custom.length > 0 && item("cat", FolderHeart, t("Add to one of my categories"), () => setCats(true))}
+            {isTauri() && !ch.tuner && item("pip", PictureInPicture2, t("Small window"), onPip)}
+            {item("hide", EyeOff, t("Hide this channel"), onHide)}
+            {canRecord && !ch.tuner && (
+              <div className="mt-[0.4rem] flex items-center gap-[0.5rem] px-[0.4rem]">
+                <CircleDot className="h-[1.4rem] w-[1.4rem] shrink-0 text-red-400" />
+                <span className="me-[0.4rem] text-[1.05rem] text-ink-dim">{t("Record")}</span>
+                {[30, 60, 120, 180].map((m) => (
+                  <button key={m} data-nav onClick={() => onRecord(m)} className="focus-row rounded-full bg-current/10 px-[1rem] py-[0.5rem] text-[1rem] font-semibold">
+                    {m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: m / 60 })}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
-function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
+function ChannelCard({ ch, now, onOpen, isDefault, isFav, onFav, onPip }) {
   const { t } = useI18n();
   return (
     <button
@@ -98,7 +101,7 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
       </div>
       <div className="px-[0.9rem] py-[0.6rem]">
         <div className="truncate text-[1rem] font-semibold">{ch.name}</div>
-        <div className="truncate text-[0.8rem] text-ink-faint">{ch.tuner ? (ch.number ? `${ch.number} · ${t("Satellite")}` : t("Satellite")) : ch.group ? t(ch.group) : " "}</div>
+        <div className="truncate text-[0.8rem] text-ink-faint">{now?.now ? `${ch.number ? ch.number + " · " : ""}${now.now}` : ch.tuner ? (ch.number ? `${ch.number} · ${t("Satellite")}` : t("Satellite")) : ch.group ? t(ch.group) : " "}</div>
       </div>
       {isFav && <Heart className="absolute end-[0.6rem] top-[0.6rem] h-[1.1rem] w-[1.1rem] fill-red-400 text-red-400" />}
     </button>
@@ -156,13 +159,30 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     const key = (n) => normalize(n).replace(/\b(hd|fhd|uhd|sd|4k|tv)\b/g, "").replace(/\s+/g, "");
     const logoOf = new Map();
     for (const g of groups) for (const c of g.channels) if (c.logo && !logoOf.has(key(c.name))) logoOf.set(key(c.name), c.logo);
-    return organise(sat.channels, { sorted: iptv.satOrder !== "tv", lang }).map((c) => ({ ...c, logo: logoOf.get(key(c.name)) || logoOf.get(key(c.alt)) || "" }));
-  }, [show, sat, groups, iptv.satOrder, lang]);
+    return satelliteChannels(sat.channels, iptv, lang).map((c) => ({ ...c, logo: logoOf.get(key(c.name)) || logoOf.get(key(c.alt)) || "" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, sat, groups, iptv.satOrder, iptv.noTest, iptv.merge, iptv.skipDead, iptv.dead, iptv.hiddenChannels, lang]);
   const satSources = useMemo(() => {
     if (show === "net") return [];
     if (sat.status !== "ok") return [{ id: "sat:all", label: "Satellite", sat: true, satStatus: sat.status, channels: [] }];
     return satelliteGroups(satChannels, { by: groupBy, lang }).map((g) => ({ ...g, sat: true }));
   }, [show, sat.status, satChannels, groupBy, lang]);
+  // Your own categories (Settings → Live TV) draw on the internet lists by type.
+  const custom = useMemo(() => (kids ? [] : iptv.custom || []), [kids, iptv.custom]);
+  const needTypes = custom.length > 0 && show !== "sat";
+  const [byType, setByType] = useState([]);
+  useEffect(() => {
+    if (!needTypes) return;
+    let alive = true;
+    loadCatalog("type", regionsKey.split(",").filter(Boolean), lang).then((g) => alive && setByType(g), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [needTypes, regionsKey, lang]);
+  const mySources = useMemo(
+    () => custom.map((c) => ({ id: `my:${c.id}`, label: c.name, mine: true, channels: customChannels(c, satChannels, needTypes ? byType : [], (id) => satLabel[id]) })),
+    [custom, satChannels, byType, needTypes],
+  );
   // Android TV: always the TV's own video player (plays nearly every stream).
   const player = isAndroid() ? "mpv" : iptv.player || "auto";
   const sources = useMemo(
@@ -172,12 +192,13 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           [SOURCES.find((x) => x.id === "kids"), { id: "kidsquran", label: "Qur'an & Sunnah", channels: OFFICIAL.filter((c) => c.group === "Islamic") }]
         : [
             { id: "fav", label: "Favourites" },
+            ...mySources,
             ...(show === "sat" ? [] : [SOURCES[0]]), // official channels
             ...satSources,
             ...(show === "sat" ? [] : groups.map((g) => ({ id: g.key, label: g.label, channels: g.channels }))),
             ...(iptv.playlists || []),
           ].filter((s) => !(iptv.hidden || []).includes(hideKey(s))),
-    [iptv.playlists, iptv.hidden, kids, groups, satSources, show],
+    [iptv.playlists, iptv.hidden, kids, groups, satSources, mySources, show],
   );
   // 1.3 opens on the new official channels once; after that, the last list used.
   const [sourceId, setSourceId] = useState(kids ? "kids" : iptv.v13 && iptv.source ? iptv.source : "official");
@@ -249,7 +270,9 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const holdMenu = (iptv.holdOk || "fav") === "menu";
 
   const { status } = state;
-  const channels = results || state.channels;
+  // Internet lists: without the test and hidden channels (the dish's are done already).
+  const tidy = useCallback((list) => (kids ? list : visible(list, { hiddenChannels: iptv.hiddenChannels, noTest: iptv.noTest, skipDead: false })), [kids, iptv.hiddenChannels, iptv.noTest]);
+  const channels = useMemo(() => tidy(results || state.channels), [tidy, results, state.channels]);
   const favUrls = new Set((iptv.favorites || []).map((c) => c.url));
   const current = playing !== null ? channels[playing] : null;
 
@@ -265,13 +288,16 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const playInMpv = useCallback(
     async (list, i) => {
       try {
-        await playExternal(list, i);
+        // Only what the internet player can open: the dish's channels are the tuner's.
+        const net = list.filter((c) => !c.tuner);
+        await playExternal(net, Math.max(0, net.indexOf(list[i])), { favs: (iptv.favorites || []).map((c) => c.url), words: playerWords(t, t(source.label)) });
+        if (!kids) update("iptv.lastWatched", () => ({ url: list[i].url, name: list[i].name, ...(list[i].ua ? { ua: list[i].ua } : {}) }));
         onPlayingChange?.(true);
       } catch (e) {
         setNotice(String(e));
       }
     },
-    [onPlayingChange],
+    [onPlayingChange, iptv.favorites, source.label, t, update, kids],
   );
   useEffect(() => {
     const off = listen("player-closed", ({ error }) => {
@@ -308,19 +334,27 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   );
   const pipUrl = useRef(null);
 
-  // The remote's red dot while watching a satellite channel.
+  // The dish's channels in the TV's tuner, with the categories for its menu.
+  const playDish = useCallback(
+    (list, i, label) => {
+      const menu = [
+        { label: t("Favourites"), channels: satChannels.filter((c) => (iptv.favorites || []).some((f) => f.url === c.url)) },
+        ...sources.filter((s) => s.sat || s.mine).map((s) => ({ label: t(s.label), channels: s.channels })),
+      ];
+      if (playTuner(list, i, t, { every: satChannels, groups: menu, label, favs: (iptv.favorites || []).map((c) => c.url), skip: iptv.skipDead !== false })) onPlayingChange?.(true);
+    },
+    [satChannels, sources, iptv.favorites, iptv.skipDead, onPlayingChange, t],
+  );
+
+  // What's on now, for the satellite cards on screen (when the broadcaster sends it).
+  const [programs, setPrograms] = useState({});
   useEffect(() => {
-    const off = listen("tuner-fav", ({ id }) => {
-      const ch = satChannels.find((c) => c.tuner.id === id);
-      if (!ch) return;
-      const had = (iptv.favorites || []).some((c) => c.url === ch.url);
-      toggleFav(ch);
-      android().tunerMessage(had ? t("{name} removed from favourites", { name: ch.name }) : t("{name} added to favourites", { name: ch.name }));
-    });
+    if (!hasTuner()) return;
+    const off = listen("tv-programs", (p) => setPrograms((old) => ({ ...old, ...p })));
     return () => {
       off.then((f) => f());
     };
-  }, [satChannels, iptv.favorites, toggleFav, t]);
+  }, []);
 
   // Number keys: straight to that satellite channel, like on a receiver.
   const [digits, setDigits] = useState("");
@@ -340,10 +374,10 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       setDigits("");
       const i = satChannels.findIndex((c) => c.number === digits);
       if (i < 0) setNotice(t("There's no channel {n}", { n: digits }));
-      else if (playTuner(satChannels, i, t, satChannels)) onPlayingChange?.(true);
+      else playDish(satChannels, i, t("Satellite"));
     }, 1500);
     return () => clearTimeout(id);
-  }, [digits, satChannels, onPlayingChange, t]);
+  }, [digits, satChannels, playDish, t]);
 
   // Cards are added as you go down: hundreds at once freeze a TV for seconds.
   const listKey = `${key}|${query}`;
@@ -353,10 +387,44 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     if (n > cardCount && cardCount < channels.length) setGrown({ list: listKey, n: Math.min(channels.length, n) });
   };
 
+  const shownIds = useMemo(() => channels.slice(0, cardCount).filter((c) => c.tuner && !c.radio).map((c) => c.tuner.id).join(","), [channels, cardCount]);
+  useEffect(() => {
+    if (!shownIds || !android().tvPrograms) return;
+    const ask = () => !document.hidden && android().tvPrograms(`[${shownIds}]`);
+    ask();
+    const id = setInterval(ask, 5 * 60000);
+    return () => clearInterval(id);
+  }, [shownIds]);
+
+  // Blue: hide a channel. Asked twice, so a slip doesn't lose one.
+  const hideAsked = useRef({ key: "", at: 0 });
+  const hide = (ch, sure = false) => {
+    const k = chKey(ch);
+    if (!sure && (hideAsked.current.key !== k || Date.now() - hideAsked.current.at > 5000)) {
+      hideAsked.current = { key: k, at: Date.now() };
+      return setNotice(t("Press again to hide {name}", { name: ch.name }));
+    }
+    hideAsked.current = { key: "", at: 0 };
+    update("iptv.hiddenChannels", (l = []) => [...l.filter((h) => h.key !== k), { key: k, name: ch.name }]);
+    setNotice(t("“{name}” is hidden. Bring it back in Settings → Live TV.", { name: ch.name }));
+    // The next channel takes its place.
+    const at = channels.indexOf(ch);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const cards = document.querySelectorAll("[data-main] [data-channel]");
+      focusEl(cards[Math.min(at, cards.length - 1)] || document.querySelector("[data-main] [data-source-active]"));
+    }));
+  };
+  const favNotice = (ch) => {
+    toggleFav(ch);
+    setNotice(favUrls.has(ch.url) ? t("{name} removed from favourites", { name: ch.name }) : t("{name} added to favourites", { name: ch.name }));
+  };
+  const remote = useRemote();
+  const colours = isAndroid() && remote.color && !kids;
+
   const open = (i) => {
     // A satellite channel: the TV's own tuner.
     if (channels[i]?.tuner) {
-      if (playTuner(channels, i, t, satChannels)) onPlayingChange?.(true);
+      playDish(channels, i, query ? t("Search") : t(source.label));
       return;
     }
     if (isTauri() && player === "mpv") return playInMpv(channels, i);
@@ -451,6 +519,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             >
               {s.id === "fav" && <Heart className="h-[1.1rem] w-[1.1rem]" />}
               {s.id === "official" && <Radio className="h-[1.1rem] w-[1.1rem]" />}
+              {s.mine && <FolderHeart className="h-[1.1rem] w-[1.1rem]" />}
               {s.sat && <SatelliteDish className="h-[1.1rem] w-[1.1rem]" />}
               {t(s.label)}
             </button>
@@ -478,6 +547,16 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           if (g.scrollTop + g.clientHeight * 2 > g.scrollHeight) growTo(cardCount + 48);
         }}
         onKeyDown={(e) => {
+          // The coloured buttons work on the channel (elsewhere they open pages).
+          const on = [...grid.current.querySelectorAll("[data-channel]")].indexOf(document.activeElement);
+          if (on >= 0 && !kids && /^Color/.test(e.key)) {
+            e.preventDefault();
+            if (e.key === "ColorRed") favNotice(channels[on]);
+            else if (e.key === "ColorGreen") setTyping(true);
+            else if (e.key === "ColorYellow") setMenuFor(on);
+            else hide(channels[on]);
+            return;
+          }
           // P+ / P-: a screenful of channels up or down (elsewhere they switch pages).
           if (e.key !== "PageUp" && e.key !== "PageDown") return;
           const cards = [...grid.current.querySelectorAll("[data-channel]")];
@@ -526,12 +605,12 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             <ChannelCard
               key={ch.url}
               ch={ch}
+              now={ch.tuner && programs[ch.tuner.id]}
               isDefault={i === 0}
               isFav={favUrls.has(ch.url)}
               onFav={() => {
                 if (holdMenu) return setMenuFor(i);
-                toggleFav(ch);
-                setNotice(favUrls.has(ch.url) ? t("{name} removed from favourites", { name: ch.name }) : t("{name} added to favourites", { name: ch.name }));
+                favNotice(ch);
               }}
               onOpen={() => open(i)}
               onPip={() => togglePip(ch)}
@@ -545,6 +624,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           </div>
         )}
       </div>
+
+      {colours && status === "ok" && channels.length > 0 && (
+        <div className="flex items-center gap-[2rem] px-[0.6rem] pt-[0.7rem] text-[1.05rem] font-semibold text-ink-dim">
+          {[["#e05252", t("Favourite")], ["#4cb86a", t("Search")], ["#e8c23a", t("Options")], ["#4a90e2", t("Hide")]].map(([c, label]) => (
+            <span key={c} className="flex items-center gap-[0.6rem]"><i className="h-[0.7rem] w-[1.5rem] rounded-full" style={{ background: c }} />{label}</span>
+          ))}
+        </div>
+      )}
 
       {digits && <div className="glass-strong tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.2rem] px-[2rem] py-[1rem] text-[3rem] font-bold text-accent">{digits}</div>}
 
@@ -566,6 +653,21 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       {menuFor !== null && channels[menuFor] && (
         <ChannelMenu
           ch={channels[menuFor]}
+          now={channels[menuFor].tuner && programs[channels[menuFor].tuner.id]}
+          custom={custom}
+          onHide={() => {
+            const ch = channels[menuFor];
+            setMenuFor(null);
+            hide(ch, true);
+          }}
+          onCategory={(c, on) => {
+            const ch = channels[menuFor];
+            const key = chKey(ch);
+            const keep = { name: ch.name, url: ch.url, logo: ch.logo || "", ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.tuner ? { tuner: ch.tuner } : {}) };
+            update("iptv.custom", (l = []) => l.map((x) => (x.id !== c.id ? x : { ...x, channels: [...(x.channels || []).filter((y) => y.key !== key), ...(on ? [{ key, ch: keep }] : [])] })));
+            setMenuFor(null);
+            setNotice(on ? t("{name} is in “{cat}” now", { name: ch.name, cat: c.name }) : t("{name} was taken out of “{cat}”", { name: ch.name, cat: c.name }));
+          }}
           isFav={favUrls.has(channels[menuFor].url)}
           onClose={() => setMenuFor(null)}
           onPlay={() => {

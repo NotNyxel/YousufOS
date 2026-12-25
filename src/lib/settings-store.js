@@ -60,6 +60,12 @@ export const DEFAULTS = {
     takbirEvery: 30,
     takbirSound: true,
   },
+  // Messages at set times, over whatever is on: [{id, text, time: "08:00", days: [0-6], sound, on}].
+  notes: { list: [] },
+  // Android TV, when the TV turns on: "home" | "last" | a kind of channel (lib/simple.js).
+  startup: { open: "home" },
+  // First-time setup (a new installation starts with done: false).
+  setup: { done: true },
   screensaver: { timeout: 5, mode: "clock" }, // minutes (0 = never); clock | prayer | photos
   // local: wallpapers of the country / city set under Location (internet photos).
   backgrounds: { collection: "all", customDir: "", interval: 60, local: false },
@@ -75,7 +81,10 @@ export const DEFAULTS = {
   // playlists: [{ label, url }] extra .m3u lists. proxy: Live TV through a computer
   // in another country (Tailscale), when: off | auto (in `countries`) | always.
   // show (TVs with a satellite tuner): both | sat | net. satOrder: smart | tv. hidden: categories taken out.
-  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], proxy: { when: "off", url: "", countries: ["AE"] } },
+  // noTest: no test channels; merge: one of each channel; skipDead: hide channels that
+  // don't play (dead: {key: {n, why, name}}); hiddenChannels: [{key, name}] hidden by hand;
+  // custom: your own categories [{id, name, types, countries, channels: [{key, ch}]}].
+  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], noTest: true, merge: true, skipDead: true, dead: {}, hiddenChannels: [], custom: [], lastWatched: null, proxy: { when: "off", url: "", countries: ["AE"] } },
   // Apps: open inside YousufOS (auto) or always in Chrome; chromeApps = ids that always use Chrome.
   appView: { mode: "auto", chromeApps: [] },
   appUrls: {}, // e.g. { jellyfin: "http://192.168.1.20:8096" }

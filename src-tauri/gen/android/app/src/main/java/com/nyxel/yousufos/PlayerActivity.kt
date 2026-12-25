@@ -155,6 +155,14 @@ class PlayerActivity : ComponentActivity() {
       addView(label, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(60, 50, 60, 0) })
       addView(toast, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, 50, 0, 0) })
     }
+    if (live) {
+      panel = ChannelPanel(this, epg = false)
+      panel?.onPick = { _, c ->
+        channel = c.id.toInt()
+        playChannel()
+      }
+      root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
     setContentView(root)
 
     player.addListener(object : Player.Listener {
@@ -262,6 +270,43 @@ class PlayerActivity : ComponentActivity() {
     Bridge.emit("player-channel", JSONObject().put("index", channel).put("name", c.optString("name")).toString())
   }
 
+  // ------------------------------------------------------------- the channel menu (OK) and coloured buttons
+  private var panel: ChannelPanel? = null
+  private val favs = HashSet<String>()
+  private fun word(k: String, d: String) = (req.optJSONObject("words")?.optString(k) ?: "").ifEmpty { d }
+
+  private fun openPanel() {
+    val p = panel ?: return
+    if (favs.isEmpty()) req.optJSONArray("favs")?.let { a -> for (i in 0 until a.length()) favs.add(a.getString(i)) }
+    val items = (0 until channels.length()).map { i ->
+      val c = channels.getJSONObject(i)
+      ChannelPanel.Item(c.optString("url"), i.toLong(), "${i + 1}", c.optString("name"), c)
+    }
+    p.favourites = favs
+    val simple = req.optBoolean("big")
+    p.build(listOf(ChannelPanel.Group(word("list", word("channels", "Channels")), items)), if (simple) 1.5f else 1f, if (simple) emptyList() else listOf(
+      0xFFE05252.toInt() to word("fav", "Favourite"), 0xFF4CB86A.toInt() to word("subs", "Subtitles"), 0xFFE8C23A.toInt() to word("sound", "Sound"),
+    ))
+    p.show("", channels.optJSONObject(channel)?.optString("url") ?: "")
+  }
+
+  private fun colour(code: Int): Boolean {
+    when (code) {
+      KeyEvent.KEYCODE_PROG_RED -> {
+        val url = (if (panel?.open == true) panel?.selected?.key else null) ?: channels.optJSONObject(channel)?.optString("url") ?: return true
+        if (live) {
+          if (!favs.remove(url)) favs.add(url)
+          panel?.takeIf { it.open }?.refresh()
+          Bridge.emit("player-fav", JSONObject().put("url", url).toString())
+        }
+      }
+      KeyEvent.KEYCODE_PROG_GREEN -> nextTrack(C.TRACK_TYPE_TEXT)
+      KeyEvent.KEYCODE_PROG_YELLOW -> nextTrack(C.TRACK_TYPE_AUDIO)
+      else -> return false
+    }
+    return true
+  }
+
   private fun zap(step: Int) {
     if (channels.length() < 2) return
     channel = (channel + step + channels.length()) % channels.length()
@@ -356,6 +401,7 @@ class PlayerActivity : ComponentActivity() {
 
   // ------------------------------------------------------------- remote
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    Keys.noteDigit(event)
     val code = event.keyCode
     val down = event.action == KeyEvent.ACTION_DOWN
     val controls = view.isControllerFullyVisible
@@ -368,6 +414,11 @@ class PlayerActivity : ComponentActivity() {
       }
       return true
     }
+    if (code == KeyEvent.KEYCODE_PROG_RED || code == KeyEvent.KEYCODE_PROG_GREEN || code == KeyEvent.KEYCODE_PROG_YELLOW) {
+      if (down && event.repeatCount == 0) colour(code)
+      return true
+    }
+    if (panel?.open == true && panel?.key(event) == true) return true
     if (live && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
       if (down && event.repeatCount == 0) digit(code - KeyEvent.KEYCODE_0)
       return true
@@ -435,6 +486,11 @@ class PlayerActivity : ComponentActivity() {
           return true
         }
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
+          // Live TV: the channel menu (on release, so the same press can't choose).
+          if (live && channels.length() > 1) {
+            if (!down) openPanel()
+            return true
+          }
           if (down && event.repeatCount == 0) {
             // Jellyfin decides (skip the intro, or pause).
             if (okToApp) Bridge.emit("media-key", JSONObject().put("key", "ok").put("pid", pid).toString())

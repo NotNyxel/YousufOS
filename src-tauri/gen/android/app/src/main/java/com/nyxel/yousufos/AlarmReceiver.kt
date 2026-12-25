@@ -9,7 +9,7 @@ import android.content.Intent
 class AlarmReceiver : BroadcastReceiver() {
   companion object {
     const val EXTRA_KIND = "yousufos.alarm"
-    const val SLOTS = 12
+    const val SLOTS = 24
 
     fun pending(ctx: Context, slot: Int, kind: String?, flags: Int): PendingIntent? {
       val i = Intent(ctx, AlarmReceiver::class.java).setAction("yousufos.ALARM.$slot")
@@ -22,7 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
     val kind = intent.getStringExtra(EXTRA_KIND) ?: "adhan"
     Pip.stop()
     // Pause what's playing (it carries on after the Adhan); other alarms close the player.
-    if (kind == "adhan") Bridge.holdForAdhan(ctx) else {
+    if (kind == "adhan" || kind == "note") Bridge.holdForAdhan(ctx) else {
       Bridge.player?.finishQuietly()
       Bridge.tuner?.finish()
     }

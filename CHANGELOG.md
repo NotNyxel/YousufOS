@@ -6,6 +6,29 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.0.0 · 25 December 2026
+
+### Live TV
+- **A new channel menu**: press OK while watching. It shows the channels with what's on now, how far along it is and your favourites; ◀ ▶ switch category. The internet channels have it too.
+- **The coloured buttons work on channels.** While watching: red favourite, green subtitles, yellow sound, blue hide (satellite). On the Live TV page: red favourite, green search, yellow options, blue hide.
+- **What's on now and next** for satellite channels, on the cards, in the menu and when you change channel, whenever the broadcaster sends it.
+- **Test channels are gone**: anything called TEST, Test 1, تجريبي and the like.
+- **Channels that don't play are skipped** with Up and Down, and hidden after a few tries. *Check every channel now* goes through all of them. Bad weather or a loose cable doesn't count.
+- **The same satellite channel twice shows once**, keeping the copy that works, HD first.
+- **Hidden channels**: a list in Settings → Live TV brings any of them back.
+- **My categories**: make your own from kinds, countries and single channels, and use them as Simple mode buttons too.
+
+### For the family
+- **Reminders at a set time** (Settings → Reminders), such as medicine: a big message with a sound over whatever is on. The channel pauses until someone presses OK, then carries on.
+- **Straight to TV**: open the last channel or a category when the TV turns on (Settings → System).
+- **First-time setup**: language, city, permissions, the satellite scan and Simple mode, step by step. Run it again from Settings → System.
+
+### Remote
+- **Button tester** (Settings → System): shows what every button on the remote sends.
+- The keyboard button on ClassPro and similar remotes is recognised in more of the ways a TV can report it.
+- *Work in every app* turns itself on when the TV has given YousufOS that permission.
+- The on-screen keyboard has Arabic letters.
+
 ## 1.11.2 · 25 December 2026
 
 - **Fixed: an arrow could be set up as another button by accident**, which left the menus unusable. The arrows, OK, Back, Home, numbers, volume and power now always keep their job, and any that were changed go back to normal with this update.

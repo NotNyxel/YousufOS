@@ -6,6 +6,7 @@
 // gave it. Channels that aren't in the list are sorted by their name.
 import LIST from "../data/satellite.json";
 import { guessType, displayName } from "./catalog";
+import { isTest, mergeSame, visible } from "./tv-tidy";
 
 // Categories, in the order the chips show them. Labels shared with the
 // internet lists ("News", "Kids") are hidden and shown together.
@@ -35,6 +36,7 @@ export const SAT_CATEGORIES = [
   ["world", "World"],
   ["other", "Other"],
 ];
+export const satLabel = Object.fromEntries(SAT_CATEGORIES);
 const OF_LABEL = new Map(SAT_CATEGORIES.map(([id, label]) => [label, id]));
 
 const exact = new Map();
@@ -50,13 +52,15 @@ const find = (c) => exact.get(`${c.sid}.${c.ts}.${c.on}`) || (c.on > 0 ? null : 
 /**
  * Sorts scanned channels. sorted: YousufOS's order and numbers (1, 2, 3...);
  * otherwise the TV's own. lang "ar" shows the list's Arabic names.
+ * tidy: without test channels; merge: one of each channel (dead: which copies don't play).
  */
-export function organise(channels, { sorted = true, lang = "en" } = {}) {
-  const out = channels.map((c) => {
+export function organise(channels, { sorted = true, lang = "en", tidy = false, merge = false, dead } = {}) {
+  let out = channels.map((c) => {
     const e = find(c);
     const arabic = e && /[\u0600-\u06ff]/.test(e.name);
     return {
       ...c,
+      raw: c.name,
       name: arabic && lang === "ar" ? e.name : c.name,
       // Search finds the channel by either name.
       alt: arabic ? (lang === "ar" ? c.name : e.name) : "",
@@ -65,10 +69,21 @@ export function organise(channels, { sorted = true, lang = "en" } = {}) {
       rank: e ? e.i : /^test\b/i.test(c.name) ? 1e6 : 1e5,
     };
   });
-  if (!sorted) return out;
+  if (tidy) out = out.filter((c) => !isTest(c.raw));
+  if (!sorted) return merge ? mergeSame(out, dead) : out;
   // Array.sort keeps the TV's order between equals (channels not in the list).
   out.sort((a, b) => !!a.radio - !!b.radio || a.rank - b.rank);
+  if (merge) out = mergeSame(out, dead);
   return out.map((c, i) => ({ ...c, number: String(i + 1) }));
+}
+
+/**
+ * The dish's channels as Settings -> Live TV wants them. Numbers are given
+ * before hidden channels go, so they don't change when one is hidden.
+ */
+export function satelliteChannels(scanned, iptv = {}, lang = "en") {
+  const all = organise(scanned, { sorted: iptv.satOrder !== "tv", lang, tidy: iptv.noTest !== false, merge: iptv.merge !== false, dead: iptv.dead });
+  return visible(all, iptv);
 }
 
 /** The chips: everything, radio, then the categories (or the countries). */

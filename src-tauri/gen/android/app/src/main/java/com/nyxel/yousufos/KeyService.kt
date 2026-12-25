@@ -33,6 +33,9 @@ class KeyService : AccessibilityService() {
 
   override fun onKeyEvent(event: KeyEvent): Boolean {
     val id = Keys.id(event)
+    Keys.noteDigit(event)
+    Keys.seen(event, "service")
+    if (Keys.testing) return false // only looking
     if (event.action == KeyEvent.ACTION_UP) {
       if (swallowUp != id) return false
       swallowUp = null

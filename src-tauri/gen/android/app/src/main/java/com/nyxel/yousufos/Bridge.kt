@@ -487,6 +487,28 @@ class JsApi(private val act: MainActivity) {
     else if (Build.VERSION.SDK_INT >= 23) act.requestPermissions(arrayOf(tvListings), 7301)
   }
 
+  /** What's on now and next: ids [1, 2...]; the answer is the "tv-programs" event {id: {now, start, end, next, nextAt}}. */
+  @JavascriptInterface
+  fun tvPrograms(json: String) {
+    val a = JSONArray(json)
+    val ids = (0 until a.length()).map { a.getLong(it) }
+    Epg.load(act, ids) {
+      val out = JSONObject()
+      for (id in ids) Epg.get(id)?.let { out.put(id.toString(), JSONObject().put("now", it.now).put("start", it.start).put("end", it.end).put("next", it.next).put("nextAt", it.nextAt)) }
+      Bridge.emit("tv-programs", out.toString())
+    }
+  }
+
+  /** Milliseconds since the TV started (a restart, or just YousufOS opening again?). */
+  @JavascriptInterface
+  fun upTime(): Double = android.os.SystemClock.elapsedRealtime().toDouble()
+
+  /** Settings: every button is reported ("remote-seen") as it's pressed, with its codes. */
+  @JavascriptInterface
+  fun testKeys(on: Boolean) {
+    Keys.testing = on
+  }
+
   /** A short message over the satellite channel ("added to favourites"). */
   @JavascriptInterface
   fun tunerMessage(text: String) = ui { Bridge.tuner?.message(text) }
@@ -538,8 +560,9 @@ class JsApi(private val act: MainActivity) {
 
   /** Plays the TV's own channels full screen: list [{id, input, number, name}], starting at index. */
   @JavascriptInterface
-  fun tunerPlay(listJson: String, index: Int, labelsJson: String, allJson: String) = ui {
+  fun tunerPlay(listJson: String, index: Int, labelsJson: String, allJson: String, groupsJson: String) = ui {
     TunerActivity.all = allJson
+    TunerActivity.groups = groupsJson
     Bridge.player?.finishQuietly()
     act.startActivity(Intent(act, TunerActivity::class.java)
       .putExtra(TunerActivity.EXTRA_LIST, listJson)

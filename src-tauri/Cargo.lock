@@ -5525,7 +5525,7 @@ dependencies = [
 
 [[package]]
 name = "yousufos"
-version = "1.11.2"
+version = "2.0.0"
 dependencies = [
  "enigo",
  "gdk",

@@ -2,8 +2,9 @@
 // Remotes send different codes for the same picture, so instead of guessing,
 // "Set up a button" waits for a press and lets the person pick its function.
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, RotateCcw, ShieldCheck } from "lucide-react";
+import { Keyboard, Radar, RotateCcw, ShieldCheck } from "lucide-react";
 import { ActionRow, OptionRow, SectionTitle } from "../components/controls";
+import Sheet from "../components/Sheet";
 import { android, isAndroid, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 
@@ -26,6 +27,34 @@ const ACTIONS = [
   { value: "remove", label: "Forget this button" },
 ];
 
+/** Shows what arrives for every button pressed. */
+function ButtonTester({ onClose }) {
+  const { t } = useI18n();
+  const [seen, setSeen] = useState([]);
+  useEffect(() => {
+    android().testKeys(true);
+    const off = listen("remote-seen", (k) => setSeen((l) => [{ ...k, at: Date.now() + Math.random() }, ...l].slice(0, 7)));
+    return () => {
+      android().testKeys(false);
+      off.then((f) => f());
+    };
+  }, []);
+  return (
+    <Sheet title={t("Button tester")} hint={t("Press any button on the remote: it shows here. Back closes this.")} onClose={onClose}>
+      <div className="min-h-[24rem]" data-tester>
+        {seen.length === 0 && <div className="px-[0.6rem] pt-[1rem] text-[1.3rem] text-ink-dim">{t("Nothing yet. If a button never shows here, the TV keeps it for itself.")}</div>}
+        {seen.map((k, i) => (
+          <div key={k.at} className={`flex items-baseline gap-[1.2rem] rounded-[1rem] px-[1rem] py-[0.6rem] ${i === 0 ? "bg-accent/20" : "opacity-70"}`}>
+            <span className="min-w-0 flex-1 truncate text-[1.5rem] font-bold">{k.name}</span>
+            <span dir="ltr" className="tabular text-[1.1rem] text-ink-dim">code {k.code} · scan {k.scan} · {k.via}</span>
+          </div>
+        ))}
+      </div>
+      <button data-nav data-nav-default onClick={onClose} className="focus-row mt-[0.8rem] rounded-full bg-ink/10 px-[1.6rem] py-[0.7rem] text-[1.15rem] font-semibold">{t("Close")}</button>
+    </Sheet>
+  );
+}
+
 export default function RemoteButtons({ settings, update, action = "default" }) {
   const { t } = useI18n();
   const keys = settings.remote?.keys || {};
@@ -33,6 +62,7 @@ export default function RemoteButtons({ settings, update, action = "default" }) 
   const timer = useRef();
   const [everywhere, setEverywhere] = useState(() => isAndroid() && !!android().keyServiceOn?.());
   const [stuck, setStuck] = useState(false);
+  const [testing, setTesting] = useState(false);
   const able = isAndroid() && typeof android().learnKey === "function";
   useEffect(() => {
     if (!able) return;
@@ -89,6 +119,8 @@ export default function RemoteButtons({ settings, update, action = "default" }) 
           hint={k.action === "remove" ? t("Forgotten when you leave Settings") : undefined}
           onChange={(v) => update("remote.keys", (m = {}) => ({ ...m, [id]: { ...m[id], action: v } }))} />
       ))}
+      {typeof android().testKeys === "function" && <ActionRow label="Button tester" Icon={Radar} hint={t("See what each button on the remote sends")} onAction={() => setTesting(true)} />}
+      {testing && <ButtonTester onClose={() => setTesting(false)} />}
       <ActionRow label="Reset all buttons" Icon={RotateCcw} confirm hint={t("Every button back to normal. From anywhere in YousufOS: hold Back for 8 seconds")} onAction={() => update("remote.keys", () => ({}))} />
     </>
   );

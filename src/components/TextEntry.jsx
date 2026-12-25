@@ -12,16 +12,19 @@ const ROWS = ["1234567890", "qwertyuiop", "asdfghjkl:", "zxcvbnm./-"];
 const TEXT_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-"];
 const SYMBOL_ROWS = ["!@#$%^&*()", "-_+=?/\\|~`", "[]{}<>;:\"'", "€£¥¢§°•…¿¡"];
 
-export default function TextEntry({ title, hint, value, port, onSave, onClose, layout, secret = false, saveLabel }) {
+const ARABIC_ROWS = ["1234567890", "ضصثقفغعهخح", "جدشسيبلاتن", "مكطئءؤرىةو", "زظذأإآ،؟.-"];
+
+export default function TextEntry({ title, hint, value, port, onSave, onClose, layout, arabic = false, secret = false, saveLabel }) {
   const { t } = useI18n();
   // The current address starts selected (like a text box): the first key replaces it.
   const [st, setSt] = useState({ text: value || "", selected: !!value });
   const { text, selected } = st;
   const [shift, setShift] = useState(false);
   const [symbols, setSymbols] = useState(false);
+  const [letters, setLetters] = useState(arabic); // Arabic letters
   const [reveal, setReveal] = useState(false);
   const full = layout === "text";
-  const rows = full ? (symbols ? SYMBOL_ROWS : TEXT_ROWS) : ROWS;
+  const rows = full ? (symbols ? SYMBOL_ROWS : letters ? ARABIC_ROWS : TEXT_ROWS) : ROWS;
   const shown = secret && !reveal ? "•".repeat(text.length) : text;
   const setText = (fn) => setSt((s) => ({ text: typeof fn === "function" ? fn(s.selected ? "" : s.text) : fn, selected: false }));
   const ref = useRef({});
@@ -83,7 +86,7 @@ export default function TextEntry({ title, hint, value, port, onSave, onClose, l
         <div className="text-[1.6rem] font-bold">{title}</div>
         {hint && <div className="mt-[0.3rem] text-[1.05rem] text-ink-dim">{hint}</div>}
         <div className="tabular mt-[1.2rem] flex h-[3.8rem] items-center rounded-[1rem] bg-black/35 px-[1.3rem] text-[1.5rem]">
-          <span className={`truncate ${selected ? "rounded-[0.3rem] bg-accent/35" : ""}`}>{shown}</span>
+          <span dir="auto" className={`truncate ${selected ? "rounded-[0.3rem] bg-accent/35" : ""}`}>{shown}</span>
           <span className="ms-[0.1rem] h-[1.8rem] w-[0.15rem] animate-pulse bg-accent" />
         </div>
         <div className="mt-[1.2rem] space-y-[0.6rem]">
@@ -102,7 +105,8 @@ export default function TextEntry({ title, hint, value, port, onSave, onClose, l
             <div className="grid grid-cols-10 gap-[0.6rem]">
               {key("⇧", () => setShift((v) => !v), `col-span-1 ${shift ? "bg-accent text-on-accent" : ""}`)}
               {key(symbols ? "abc" : "#+=", () => setSymbols((v) => !v), "col-span-1 text-[1.05rem]")}
-              {key(t("Space"), () => setText((v) => v + " "), "col-span-3 text-[1.05rem]")}
+              {key(t("Space"), () => setText((v) => v + " "), "col-span-2 text-[1.05rem]")}
+              {key(letters ? "ABC" : "ع", () => { setLetters((v) => !v); setSymbols(false); }, "col-span-1 text-[1.15rem]")}
               {secret
                 ? key(reveal ? t("Hide") : t("Show"), () => setReveal((v) => !v), "col-span-1 text-[1rem]")
                 : key("@", () => setText((v) => v + "@"), "col-span-1")}

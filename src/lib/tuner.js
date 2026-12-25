@@ -41,18 +41,39 @@ export function tunerChannels() {
   return { status: channels.length ? "ok" : "empty", channels };
 }
 
-/** Plays channels[index] with the TV's tuner; Up/Down move through the same list. */
-export function playTuner(channels, index, t, every = [], big = false) {
+/** The internet player's channel menu, in the interface's language. */
+export const playerWords = (t, label) => ({ list: label || t("Channels"), fav: t("Favourite"), subs: t("Subtitles"), sound: t("Sound") });
+
+/**
+ * Plays channels[index] with the TV's tuner; Up/Down move through the same list.
+ * every: all channels (typing a number, the menu); groups: [{label, channels}] for
+ * the menu's categories; label: this list's name; favs: favourite links;
+ * big: Simple mode; skip: go past channels that don't play; check: try them all.
+ */
+export function playTuner(channels, index, t, { every = [], groups = [], label = "", favs = [], big = false, skip = true, check = false } = {}) {
   const list = [];
   let start = 0;
   channels.forEach((c, i) => {
     if (!c.tuner) return;
     if (i === index) start = list.length;
-    list.push({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name });
+    list.push({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name, radio: !!c.radio });
   });
   if (!list.length) return false;
   const labels = {
     big, // Simple mode: larger names
+    skip,
+    check,
+    list: label || t("Channels"),
+    allLabel: t("Satellite"),
+    favs: favs.filter((u) => /^tv:\d+$/.test(u)).map((u) => +u.slice(3)),
+    fav: t("Favourite"),
+    subs: t("Subtitles"),
+    sound: t("Sound"),
+    hide: t("Hide"),
+    hide_again: t("Press blue again to hide"),
+    hidden: t("Hidden:"),
+    checking: t("Checking the channels"),
+    next: t("Next"),
     tuning: t("Tuning…"),
     no_signal: t("No signal. Check the dish cable, or scan again in the TV's settings."),
     no_cable: t("The dish cable isn't connected to the TV."),
@@ -62,7 +83,8 @@ export function playTuner(channels, index, t, every = [], big = false) {
     failed: t("Couldn't open the TV's tuner."),
   };
   // Every channel, for typing a number that isn't in this list.
-  const all = every.map((c) => ({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name }));
-  android().tunerPlay(JSON.stringify(list), start, JSON.stringify(labels), JSON.stringify(all));
+  const all = every.map((c) => ({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name, radio: !!c.radio }));
+  const menu = groups.map((g) => ({ label: g.label, ids: g.channels.filter((c) => c.tuner).map((c) => c.tuner.id) })).filter((g) => g.ids.length);
+  android().tunerPlay(JSON.stringify(list), start, JSON.stringify(labels), JSON.stringify(all), JSON.stringify(menu));
   return true;
 }

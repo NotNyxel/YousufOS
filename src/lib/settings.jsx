@@ -24,7 +24,8 @@ export function SettingsProvider({ children }) {
 
   useEffect(() => {
     loadConfig().then((cfg) => {
-      if (cfg) setSettings(merge(DEFAULTS, cfg));
+      // Nothing saved yet: a new installation, which starts with the setup.
+      setSettings(cfg ? merge(DEFAULTS, cfg) : { ...DEFAULTS, setup: { done: false } });
       setLoaded(true);
     });
   }, []);

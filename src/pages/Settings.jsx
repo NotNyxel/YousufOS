@@ -27,6 +27,8 @@ import { hasTuner } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
 import RemoteButtons from "./RemoteButtons";
 import { PcControlsList } from "../components/PcHelp";
+import { ChannelRows, MyCategories, StartupRow } from "./SettingsChannels";
+import { NoteRows } from "./SettingsNotes";
 import { SimpleSection, TvSection } from "./SettingsSimple";
 
 const SECTIONS = [
@@ -228,8 +230,9 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     ),
     reminders: (
       <>
+        <NoteRows settings={settings} update={update} preview={actions.previewNote} />
         <SectionTitle>Istighfar · أستغفر الله</SectionTitle>
-        <ToggleRow isDefault label="Istighfar reminders" hint="A gentle reminder now and then to say Astaghfirullah" value={settings.reminders.istighfar} onChange={(v) => update("reminders.istighfar", v)} />
+        <ToggleRow label="Istighfar reminders" hint="A gentle reminder now and then to say Astaghfirullah" value={settings.reminders.istighfar} onChange={(v) => update("reminders.istighfar", v)} />
         <OptionRow label="How often" value={settings.reminders.istighfarEvery} onChange={(v) => update("reminders.istighfarEvery", v)}
           options={[5, 10, 15, 20, 30, 45, 60, 90, 120, 180].map((v) => ({ value: v, label: every(t, v) }))} />
         <ToggleRow label="Quiet at night" hint="None from an hour after Isha until Fajr" value={settings.reminders.quietAtNight} onChange={(v) => update("reminders.quietAtNight", v)} />
@@ -241,7 +244,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           options={[5, 10, 15, 20, 30, 45, 60, 120].map((v) => ({ value: v, label: every(t, v) }))} />
         <ToggleRow label="Play takbir audio" hint="Sheikh Ali Mullah, Masjid al-Haram" value={settings.reminders.takbirSound} onChange={(v) => update("reminders.takbirSound", v)} />
         <ActionRow label="Preview takbir" Icon={Play} onAction={actions.previewTakbir} />
-        <div className="px-[1.5rem] pt-[1rem] text-[1rem] text-ink-faint">{t("Reminders never interrupt an open app or the Adhan.")}</div>
+        <div className="px-[1.5rem] pt-[1rem] text-[1rem] text-ink-faint">{t("Istighfar and takbir reminders never interrupt an open app or the Adhan.")}</div>
       </>
     ),
     sound: (
@@ -455,6 +458,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <OptionRow label="Sort the channel lists by" hint={{ type: "Kind of channel: News, Religious, Kids, Movies, Music…", country: "Country", language: "Language" }[settings.iptv.groupBy || "type"]}
           value={settings.iptv.groupBy || "type"} onChange={(v) => update("iptv.groupBy", v)}
           options={[{ value: "type", label: "Type" }, { value: "country", label: "Country" }, { value: "language", label: "Language" }]} />
+        <ChannelRows settings={settings} update={update} setStatus={setStatus} />
+        <MyCategories settings={settings} update={update} />
         <SectionTitle>Categories in Live TV</SectionTitle>
         <div className="px-[1.5rem] pb-[0.4rem] text-[1rem] leading-relaxed text-ink-faint">{t("Turn off what you don't want to see. In Live TV, {key} on a category hides it too.", { key: keyLabel("y", t) })}</div>
         {(() => {
@@ -492,7 +497,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     kids: <KidsSection settings={settings} update={update} setStatus={setStatus} actions={actions} />,
     system: (
       <>
-        {isAndroid() ? (<><AndroidRows /><RemoteButtons settings={settings} update={update} /></>) : (<>
+        {isAndroid() ? (<><StartupRow settings={settings} update={update} /><AndroidRows /><RemoteButtons settings={settings} update={update} /></>) : (<>
         <SectionTitle>Startup</SectionTitle>
         <ToggleRow label="Launch YousufOS at login" value={settings.autostart}
           onChange={(v) => {
@@ -507,6 +512,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         {!isAndroid() && (<>
         <PcControlsList />
         </>)}
+        <SectionTitle>Setup</SectionTitle>
+        <ActionRow label="Run the setup again" hint="Language, city, permissions, channels and Simple mode, step by step" Icon={RotateCcw} onAction={() => update("setup.done", false)} />
         <SectionTitle>Power</SectionTitle>
         {!isAndroid() && isTauri() && <ActionRow label="Window or full screen" hint="F11" Icon={AppWindow} onAction={() => system("window")} />}
         {!isAndroid() && <ActionRow label={isWindows() ? "Exit to the Windows desktop" : "Exit to Ubuntu desktop"} hint="Closes the launcher" Icon={LogOut} confirm onAction={() => system("exit")} />}

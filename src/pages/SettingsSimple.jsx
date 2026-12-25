@@ -12,7 +12,7 @@ export function SimpleSection({ settings, update, apps }) {
   const { t } = useI18n();
   const s = settings.simple || {};
   const tiles = s.tiles || DEFAULT_TILES;
-  const choices = tileChoices(apps, t);
+  const choices = tileChoices(apps, t, settings.iptv?.custom);
   const setTile = (i, v) =>
     update("simple.tiles", (l = DEFAULT_TILES) => {
       const n = Array.from({ length: MAX_TILES }, (_, k) => l[k] || "");
