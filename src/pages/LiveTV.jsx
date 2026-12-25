@@ -1,13 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleDot, Heart, LoaderCircle, PictureInPicture2, Play, Radio, Search, TvMinimal, X } from "lucide-react";
+import { CircleDot, Heart, LoaderCircle, PictureInPicture2, Play, Radio, SatelliteDish, Search, TvMinimal, X } from "lucide-react";
 import TextEntry from "../components/TextEntry";
 import TvPlayer from "../components/TvPlayer";
-import { allChannels, matchChannels } from "../lib/channels";
+import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
-import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
+import { DEFAULT_REGIONS, TYPE_ORDER, guessType, loadCatalog } from "../lib/catalog";
+import { hasTuner, playTuner, tunerChannels } from "../lib/tuner";
 import { focusDefault, focusEl } from "../lib/nav";
-import { invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
+import { android, invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
 import { keyLabel } from "../lib/remote";
 import { useI18n } from "../lib/settings-store";
 
@@ -47,8 +48,8 @@ function ChannelMenu({ ch, isFav, onPlay, onFav, onPip, onRecord, onClose }) {
         <div className="flex flex-col gap-[0.3rem]">
           {item("play", Play, t("Play"), onPlay, true)}
           {item("fav", Heart, isFav ? t("Remove from favourites") : t("Add to favourites"), onFav)}
-          {isTauri() && item("pip", PictureInPicture2, t("Small window"), onPip)}
-          {canRecord && (
+          {isTauri() && !ch.tuner && item("pip", PictureInPicture2, t("Small window"), onPip)}
+          {canRecord && !ch.tuner && (
             <div className="mt-[0.4rem] flex items-center gap-[0.5rem] px-[0.4rem]">
               <CircleDot className="h-[1.4rem] w-[1.4rem] shrink-0 text-red-400" />
               <span className="me-[0.4rem] text-[1.05rem] text-ink-dim">{t("Record")}</span>
@@ -78,7 +79,7 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
         if (e.key === "y" || e.key === "Y") {
           e.preventDefault();
           onFav();
-        } else if ((e.key === "x" || e.key === "X") && onPip) {
+        } else if ((e.key === "x" || e.key === "X") && onPip && !ch.tuner) {
           e.preventDefault();
           onPip();
         }
@@ -88,13 +89,15 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
       <div className={`flex h-[7.5rem] items-center justify-center px-[1rem] ${ch.light ? "bg-white/85" : "bg-black/25"}`}>
         {ch.logo ? (
           <img src={ch.logo} alt="" loading="lazy" className="max-h-[5.5rem] max-w-[85%] object-contain" onError={(e) => (e.currentTarget.style.display = "none")} />
+        ) : ch.radio ? (
+          <Radio className="h-[2.4rem] w-[2.4rem] text-ink-faint" />
         ) : (
           <TvMinimal className="h-[2.4rem] w-[2.4rem] text-ink-faint" />
         )}
       </div>
       <div className="px-[0.9rem] py-[0.6rem]">
         <div className="truncate text-[1rem] font-semibold">{ch.name}</div>
-        <div className="truncate text-[0.8rem] text-ink-faint">{ch.group ? t(ch.group) : " "}</div>
+        <div className="truncate text-[0.8rem] text-ink-faint">{ch.tuner ? (ch.number ? `${ch.number} · ${t("Satellite")}` : t("Satellite")) : ch.group ? t(ch.group) : " "}</div>
       </div>
       {isFav && <Heart className="absolute end-[0.6rem] top-[0.6rem] h-[1.1rem] w-[1.1rem] fill-red-400 text-red-400" />}
     </button>
@@ -121,6 +124,54 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   }, [kids, groupBy, regionsKey, lang, catalogKey]);
   const groups = catalog.key === catalogKey ? catalog.groups : [];
   const catalogStatus = catalog.key === catalogKey ? catalog.status : "loading";
+
+  // The dish: channels the TV's own satellite tuner scanned (Android TV).
+  const [sat, setSat] = useState(() => (kids ? { status: "none", channels: [] } : tunerChannels()));
+  useEffect(() => {
+    if (kids || !hasTuner()) return;
+    const reload = () => setSat(tunerChannels());
+    // Again after the Allow box, and when coming back from the TV's channel scan.
+    const off = listen("tv-permission", reload);
+    const onVisible = () => document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", reload);
+    return () => {
+      off.then((f) => f());
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", reload);
+    };
+  }, [kids]);
+  // Kinds of satellite channel: from the catalogue's names when it's loaded by type, else guessed from the name.
+  const satSources = useMemo(() => {
+    if (kids || sat.status === "none") return [];
+    if (sat.status !== "ok") return [{ id: "sat:all", label: "Satellite", sat: true, satStatus: sat.status, channels: [] }];
+    // "MBC 1 HD" and "MBC1" are the same channel.
+    const key = (n) => normalize(n).replace(/\b(hd|fhd|uhd|sd|4k|tv)\b/g, "").replace(/\s+/g, "");
+    const typeOf = new Map();
+    const logoOf = new Map();
+    for (const g of groups)
+      for (const c of g.channels) {
+        const n = key(c.name);
+        if (groupBy === "type" && !typeOf.has(n)) typeOf.set(n, g.label);
+        if (c.logo && !logoOf.has(n)) logoOf.set(n, c.logo);
+      }
+    // The same channel's logo from the internet lists ("MBC 1" → MBC 1's logo).
+    const withLogo = sat.channels.map((c) => (logoOf.has(key(c.name)) ? { ...c, logo: logoOf.get(key(c.name)) } : c));
+    const tv = withLogo.filter((c) => !c.radio);
+    const radio = withLogo.filter((c) => c.radio);
+    const out = [{ id: "sat:all", label: "Satellite", sat: true, channels: tv }];
+    if (radio.length) out.push({ id: "sat:radio", label: "Radio", sat: true, channels: radio });
+    const kinds = new Map();
+    for (const c of tv) {
+      const k = typeOf.get(key(c.name)) || guessType(c.name);
+      if (k === "General") continue;
+      if (!kinds.has(k)) kinds.set(k, []);
+      kinds.get(k).push(c);
+    }
+    const rank = (k) => (TYPE_ORDER.indexOf(k) < 0 ? 900 : TYPE_ORDER.indexOf(k));
+    for (const k of [...kinds.keys()].sort((a, b) => rank(a) - rank(b))) out.push({ id: `sat:${k.toLowerCase()}`, label: k, sat: true, channels: kinds.get(k) });
+    return out;
+  }, [kids, sat, groups, groupBy]);
   // Android TV: always the TV's own video player (plays nearly every stream).
   const player = isAndroid() ? "mpv" : iptv.player || "auto";
   const sources = useMemo(
@@ -131,10 +182,11 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         : [
             { id: "fav", label: "Favourites" },
             SOURCES[0], // official channels
+            ...satSources,
             ...groups.map((g) => ({ id: g.key, label: g.label, channels: g.channels })),
             ...(iptv.playlists || []),
           ],
-    [iptv.playlists, kids, groups, groupBy],
+    [iptv.playlists, kids, groups, satSources],
   );
   // 1.3 opens on the new official channels once; after that, the last list used.
   const [sourceId, setSourceId] = useState(kids ? "kids" : iptv.v13 && iptv.source ? iptv.source : "official");
@@ -199,9 +251,9 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const results = useMemo(() => {
     if (!query) return null;
     const seen = new Set();
-    const list = [...state.channels, ...pool].filter((c) => c.url && !c.web && !seen.has(c.url) && seen.add(c.url));
+    const list = [...state.channels, ...sat.channels, ...pool].filter((c) => c.url && !c.web && !seen.has(c.url) && seen.add(c.url));
     return matchChannels(list, query, 120);
-  }, [query, pool, state.channels]);
+  }, [query, pool, state.channels, sat.channels]);
   const [menuFor, setMenuFor] = useState(null); // index of the channel with the quick menu open
   const holdMenu = (iptv.holdOk || "fav") === "menu";
 
@@ -264,6 +316,11 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const pipUrl = useRef(null);
 
   const open = (i) => {
+    // A satellite channel: the TV's own tuner.
+    if (channels[i]?.tuner) {
+      if (playTuner(channels, i, t)) onPlayingChange?.(true);
+      return;
+    }
     if (isTauri() && player === "mpv") return playInMpv(channels, i);
     setPlaying(i);
   };
@@ -301,7 +358,9 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         <div>
           <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Live TV")}</h1>
           <p className="mt-[0.3rem] text-[1.1rem] text-ink-dim">
-            {source.id === "official"
+            {source.sat
+              ? t("From your satellite dish, through the TV's own tuner. ▲ ▼ change channel while watching.")
+              : source.id === "official"
               ? t("Live streams straight from the broadcasters. ▲ ▼ change channel while watching.")
               : t("Free channels from around the world. Some may be offline at times.")}
           </p>
@@ -345,6 +404,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             >
               {s.id === "fav" && <Heart className="h-[1.1rem] w-[1.1rem]" />}
               {s.id === "official" && <Radio className="h-[1.1rem] w-[1.1rem]" />}
+              {s.sat && <SatelliteDish className="h-[1.1rem] w-[1.1rem]" />}
               {t(s.label)}
             </button>
           );
@@ -366,7 +426,26 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           </div>
         )}
         {status === "error" && <div className="text-[1.2rem] text-ink-dim">{t("Couldn't load channels. Check the internet connection.")}</div>}
-        {status === "ok" && channels.length === 0 && (
+        {status === "ok" && channels.length === 0 && !query && source.satStatus && (
+          <div className="max-w-[56rem] text-[1.2rem] leading-relaxed text-ink-dim">
+            {source.satStatus === "permission" ? (
+              <>
+                <p>{t("Allow YousufOS to read the TV's channel list to show the satellite channels here.")}</p>
+                <button data-nav data-nav-default onClick={() => android().tvPermission()} className="focus-row mt-[1rem] rounded-full bg-accent px-[1.6rem] py-[0.7rem] text-[1.1rem] font-semibold text-on-accent">
+                  {t("Allow")}
+                </button>
+              </>
+            ) : (
+              <>
+                <p>{t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}</p>
+                <button data-nav data-nav-default onClick={() => android().tvSetup()} className="focus-row mt-[1rem] rounded-full bg-accent px-[1.6rem] py-[0.7rem] text-[1.1rem] font-semibold text-on-accent">
+                  {t("Scan for channels")}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {status === "ok" && channels.length === 0 && (query || !source.satStatus) && (
           <div className="text-[1.2rem] text-ink-dim">
             {query
               ? t("No channels match “{q}”.", { q: query })

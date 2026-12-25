@@ -6,6 +6,16 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 1.10.0 · 25 December 2026
+
+### Satellite channels (Android TVs with a built-in satellite tuner)
+- **Live TV → Satellite**: the channels the TV's own tuner found on the dish, played full screen inside YousufOS. No more switching the TV's input to a receiver.
+- Sorted into chips: all channels (in the TV's numbering), **Radio** (Qur'an and other radio stations) and kinds (News, Religious, Kids, Movies…), using the same names as the internet lists. Many channels get their logo from them too.
+- While watching: ▲ ▼ or CH+ / CH− change channel, the number keys jump to a channel number, OK shows the channel name, Back returns to YousufOS.
+- Favourites, search and the hold-OK menu work for satellite channels. The Adhan pauses the channel, and it comes back afterwards.
+- The first time, YousufOS asks to read the TV's channel list (press **Allow**). If the TV hasn't scanned yet, **Scan for channels** opens the TV's own scan.
+- Encrypted channels say so (they need an active card).
+
 ## 1.9.2 · 15 December 2026
 
 For the laptop, Windows and Android TV.

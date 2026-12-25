@@ -1149,5 +1149,19 @@
   "Albanian": "الألبانية",
   "Dutch": "الهولندية",
   "Japanese": "اليابانية",
-  "Korean": "الكورية"
+  "Korean": "الكورية",
+  "Satellite": "القمر الصناعي",
+  "Radio": "راديو",
+  "Allow": "سماح",
+  "Scan for channels": "البحث عن القنوات",
+  "Allow YousufOS to read the TV's channel list to show the satellite channels here.": "اسمح لـ YousufOS بقراءة قائمة قنوات التلفاز لعرض قنوات القمر الصناعي هنا.",
+  "No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).": "لا توجد قنوات فضائية بعد. وصّل كابل الدش بمدخل SAT في التلفاز، ثم ابحث عن القنوات (اختر القمر الصناعي، ثم نايل سات أو عرب سات).",
+  "From your satellite dish, through the TV's own tuner. ▲ ▼ change channel while watching.": "من طبق الاستقبال عبر موالف التلفاز نفسه. ▲ ▼ لتغيير القناة أثناء المشاهدة.",
+  "Tuning…": "جارٍ الضبط…",
+  "No signal. Check the dish cable, or scan again in the TV's settings.": "لا توجد إشارة. تحقق من كابل الدش أو أعد البحث في إعدادات التلفاز.",
+  "The dish cable isn't connected to the TV.": "كابل الدش غير موصول بالتلفاز.",
+  "This channel is encrypted (it needs an active card).": "هذه القناة مشفّرة (تحتاج إلى بطاقة مفعّلة).",
+  "This channel isn't available right now.": "هذه القناة غير متاحة الآن.",
+  "Blocked by the TV's parental controls.": "محجوبة بواسطة الرقابة الأبوية في التلفاز.",
+  "Couldn't open the TV's tuner.": "تعذّر فتح موالف التلفاز."
 }

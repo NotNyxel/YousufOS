@@ -90,7 +90,7 @@ export function displayName(kind, code, lang = "en") {
 // Kinds of channel, in the order the chips show them.
 export const TYPE_ORDER = ["News", "Religious", "Kids", "Movies", "Series", "Music", "Entertainment", "Documentary", "Sports", "Cooking", "Lifestyle", "Education", "Culture", "Family", "Comedy", "Classic", "Animation", "Travel", "Science", "Business", "Weather", "Outdoor", "Auto", "Legislative", "Relax", "Shop", "General", "Other"];
 // Free-TV's channels have no kind: guessed from the name.
-function guessType(name) {
+export function guessType(name) {
   const n = name.toLowerCase();
   if (/quran|qur'an|sunnah|islam|iqraa|azhari|majd|huda|resalah|noor|karma|aghapy|ctv coptic|miracle/.test(n)) return "Religious";
   if (/news|akhbar|ekhbari|jazeera|arabiya|hadath|asharq|cnbc|bloomberg|france 24|dw|trt|bbc|cnn|sky/.test(n)) return "News";

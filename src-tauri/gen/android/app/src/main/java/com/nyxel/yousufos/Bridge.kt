@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
+import android.media.tv.TvContract.Channels as TvCh
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -28,6 +29,8 @@ import java.io.File
 object Bridge {
   @Volatile var main: MainActivity? = null
   @Volatile var player: PlayerActivity? = null
+  /** The TV's own tuner (satellite) playing inside YousufOS. */
+  @Volatile var tuner: TunerActivity? = null
 
   fun emit(name: String, payloadJson: String) {
     val a = main ?: return
@@ -57,9 +60,13 @@ object Bridge {
     // Safety: if the Adhan screen never reports back, the player goes back to normal after 20 minutes.
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (adhanHold && heldAt == now) adhanHold = false }, 20 * 60_000L)
     val p = player
+    val tu = tuner
     if (p != null) {
       interruptedApp = null
       p.holdForAdhan()
+    } else if (tu != null) {
+      interruptedApp = null
+      tu.holdForAdhan()
     } else if (!mainResumed) {
       // Another app is on screen: pause it.
       interruptedApp = lastApp
@@ -75,6 +82,19 @@ object Bridge {
     val p = player
     val app = interruptedApp
     interruptedApp = null
+    val tu = tuner
+    if (tu != null) {
+      if (!resume) {
+        tu.finish(); return
+      }
+      try {
+        ctx.startActivity(Intent(ctx, TunerActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+          .putExtra(TunerActivity.EXTRA_RESUME, true))
+      } catch (_: Exception) {
+      }
+      return
+    }
     if (p != null) {
       if (!resume) {
         p.finishQuietly(); return
@@ -351,7 +371,96 @@ class JsApi(private val act: MainActivity) {
   }
 
   @JavascriptInterface
-  fun playerOpen(): Boolean = Bridge.player != null
+  fun playerOpen(): Boolean = Bridge.player != null || Bridge.tuner != null
+
+  // ------------------------------------------------------------- the TV's own tuner (satellite dish)
+  private val tvListings = "android.permission.READ_TV_LISTINGS"
+
+  private fun tvAllowed() = Build.VERSION.SDK_INT < 23 || act.checkSelfPermission(tvListings) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+  /**
+   * The channels the TV scanned with its own tuner:
+   * [{id, input, kind: satellite|cable|antenna|tuner, number, name, radio, type}],
+   * or {"error": "permission" | "none" | message}.
+   */
+  @JavascriptInterface
+  fun tvChannels(): String {
+    if (!act.packageManager.hasSystemFeature("android.software.live_tv")) return JSONObject().put("error", "none").toString()
+    if (!tvAllowed()) return JSONObject().put("error", "permission").toString()
+    return try {
+      val tim = act.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager
+      val tuners = tim.tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }.map { it.id }.toSet()
+      val arr = JSONArray()
+      act.contentResolver.query(
+        TvCh.CONTENT_URI,
+        arrayOf(TvCh._ID, TvCh.COLUMN_INPUT_ID, TvCh.COLUMN_DISPLAY_NUMBER, TvCh.COLUMN_DISPLAY_NAME, TvCh.COLUMN_SERVICE_TYPE, TvCh.COLUMN_TYPE),
+        null, null, null,
+      )?.use { c ->
+        while (c.moveToNext()) {
+          val input = c.getString(1) ?: continue
+          // Only the tuner's channels (not channels apps like YouTube add to the TV's guide).
+          if (tuners.isNotEmpty() && input !in tuners && !input.startsWith("com.mediatek.tvinput/.tuner")) continue
+          val type = c.getString(5) ?: ""
+          val kind = when {
+            input.contains("Satellite", true) || type.contains("_S") -> "satellite"
+            input.contains("Cable", true) || type.contains("_C") -> "cable"
+            input.contains("Analog", true) || type.contains("_T") || type.contains("ATSC") || type == TvCh.TYPE_PAL || type == TvCh.TYPE_SECAM -> "antenna"
+            else -> "tuner"
+          }
+          arr.put(JSONObject()
+            .put("id", c.getLong(0))
+            .put("input", input)
+            .put("kind", kind)
+            .put("number", c.getString(2) ?: "")
+            .put("name", (c.getString(3) ?: "").trim())
+            .put("radio", c.getString(4) == TvCh.SERVICE_TYPE_AUDIO)
+            .put("data", c.getString(4) == TvCh.SERVICE_TYPE_OTHER)
+            .put("type", type))
+        }
+      }
+      arr.toString()
+    } catch (e: SecurityException) {
+      JSONObject().put("error", "permission").toString()
+    } catch (e: Exception) {
+      JSONObject().put("error", e.message ?: "error").toString()
+    }
+  }
+
+  /** Asks to read the TV's channel list (Android's own Allow/Deny box). Answer: the "tv-permission" event. */
+  @JavascriptInterface
+  fun tvPermission() = ui {
+    if (tvAllowed()) Bridge.emit("tv-permission", JSONObject().put("granted", true).toString())
+    else if (Build.VERSION.SDK_INT >= 23) act.requestPermissions(arrayOf(tvListings), 7301)
+  }
+
+  /** Opens the TV's channel scan for the satellite tuner (or its TV app). */
+  @JavascriptInterface
+  fun tvSetup(): Boolean {
+    val tim = act.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager
+    val inputs = tim.tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
+    val candidates = (inputs.sortedBy { if (it.id.contains("Satellite", true)) 0 else 1 }.mapNotNull { it.createSetupIntent() } +
+      listOfNotNull(
+        act.packageManager.getLeanbackLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
+        act.packageManager.getLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
+      ))
+    for (i in candidates) {
+      try {
+        act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true
+      } catch (_: Exception) {
+      }
+    }
+    return false
+  }
+
+  /** Plays the TV's own channels full screen: list [{id, input, number, name}], starting at index. */
+  @JavascriptInterface
+  fun tunerPlay(listJson: String, index: Int, labelsJson: String) = ui {
+    Bridge.player?.finishQuietly()
+    act.startActivity(Intent(act, TunerActivity::class.java)
+      .putExtra(TunerActivity.EXTRA_LIST, listJson)
+      .putExtra(TunerActivity.EXTRA_INDEX, index)
+      .putExtra(TunerActivity.EXTRA_LABELS, labelsJson))
+  }
 
   @JavascriptInterface
   fun pipStart(json: String): String {
@@ -378,7 +487,7 @@ class JsApi(private val act: MainActivity) {
     }
     val code = Keys.fromRemote(name) ?: return
     ui {
-      val target: Activity = Bridge.player ?: act
+      val target: Activity = Bridge.player ?: Bridge.tuner ?: act
       target.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
       target.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }

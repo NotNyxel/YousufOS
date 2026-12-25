@@ -60,6 +60,16 @@ class MainActivity : TauriActivity() {
     Bridge.emit("android-resume", "{}")
   }
 
+  @Deprecated("Android's old callback, still the simplest here")
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    @Suppress("DEPRECATION")
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode == 7301) {
+      val ok = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+      Bridge.emit("tv-permission", org.json.JSONObject().put("granted", ok).toString())
+    }
+  }
+
   override fun onPause() {
     super.onPause()
     Bridge.mainResumed = false
