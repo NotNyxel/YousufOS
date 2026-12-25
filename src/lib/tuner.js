@@ -33,13 +33,16 @@ export function tunerChannels() {
       tuner: { id: c.id, input: c.input },
       radio: !!c.radio,
       kind: c.kind,
+      sid: c.sid,
+      ts: c.ts,
+      on: c.on,
       logo: "",
     }));
   return { status: channels.length ? "ok" : "empty", channels };
 }
 
 /** Plays channels[index] with the TV's tuner; Up/Down move through the same list. */
-export function playTuner(channels, index, t) {
+export function playTuner(channels, index, t, every = []) {
   const list = [];
   let start = 0;
   channels.forEach((c, i) => {
@@ -57,6 +60,8 @@ export function playTuner(channels, index, t) {
     blocked: t("Blocked by the TV's parental controls."),
     failed: t("Couldn't open the TV's tuner."),
   };
-  android().tunerPlay(JSON.stringify(list), start, JSON.stringify(labels));
+  // Every channel, for typing a number that isn't in this list.
+  const all = every.map((c) => ({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name }));
+  android().tunerPlay(JSON.stringify(list), start, JSON.stringify(labels), JSON.stringify(all));
   return true;
 }

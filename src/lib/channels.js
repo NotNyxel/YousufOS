@@ -67,6 +67,10 @@ const subsequence = (q, s) => {
 
 /** How well a channel matches the search (0: not at all). */
 export function score(c, q) {
+  // Satellite channels have two names (Arabic and the broadcaster's): the better match counts.
+  return c.alt ? Math.max(scoreName(c, q), scoreName({ ...c, name: c.alt }, q)) : scoreName(c, q);
+}
+function scoreName(c, q) {
   const name = normalize(c.name);
   const all = name + " " + normalize(c.group);
   const compact = name.replace(/ /g, "");

@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import org.json.JSONArray
@@ -25,7 +26,8 @@ import org.json.JSONObject
  * The TV's own tuner (satellite dish, cable, aerial) inside YousufOS: a
  * full-screen TvView showing one of the channels the TV scanned, in the
  * order YousufOS sorted them. Up/Down or CH+/CH- change channel, number keys
- * jump to a channel number, OK shows what's on, Back returns to YousufOS.
+ * jump to a channel number, OK opens the channel list, INFO shows the name,
+ * SUBT / audio change track, the red dot marks a favourite, Back returns.
  * Emits player-closed when it closes, tuner-channel when the channel changes.
  */
 class TunerActivity : ComponentActivity() {
@@ -34,6 +36,9 @@ class TunerActivity : ComponentActivity() {
     const val EXTRA_INDEX = "yousufos.index"
     const val EXTRA_RESUME = "yousufos.resume"
     const val EXTRA_LABELS = "yousufos.labels" // the messages, in the interface's language
+
+    /** Every satellite channel (JSON), for numbers outside the list being watched. */
+    @Volatile var all = "[]"
 
     // TvInputManager.VIDEO_UNAVAILABLE_REASON_* (numbers: some exist only on newer Android).
     private const val TUNING = 1
@@ -47,6 +52,8 @@ class TunerActivity : ComponentActivity() {
 
   private lateinit var tv: TvView
   private lateinit var banner: LinearLayout
+  private lateinit var panel: ListView
+  private var previous: JSONObject? = null
   private lateinit var bannerNumber: TextView
   private lateinit var bannerName: TextView
   private lateinit var status: TextView
@@ -101,6 +108,25 @@ class TunerActivity : ComponentActivity() {
     banner.addView(bannerName)
     root.addView(banner, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
       setMargins(dp(40f).toInt(), 0, 0, dp(40f).toInt())
+    })
+    panel = ListView(this).apply {
+      background = GradientDrawable().apply { cornerRadius = dp(20f); setColor(0xE8101418.toInt()) }
+      setPadding(dp(10f).toInt(), dp(10f).toInt(), dp(10f).toInt(), dp(10f).toInt())
+      divider = null
+      isVerticalScrollBarEnabled = false
+      selector = GradientDrawable().apply { cornerRadius = dp(12f); setColor(0xFFE8C26A.toInt()) }
+      visibility = View.GONE
+      setOnItemClickListener { _, _, i, _ ->
+        closePanel()
+        if (i != index) {
+          previous = current()
+          index = i
+          tune()
+        }
+      }
+    }
+    root.addView(panel, FrameLayout.LayoutParams(dp(360f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START).apply {
+      setMargins(dp(28f).toInt(), dp(28f).toInt(), 0, dp(28f).toInt())
     })
     setContentView(root)
 
@@ -173,8 +199,60 @@ class TunerActivity : ComponentActivity() {
     Bridge.emit("tuner-channel", JSONObject().put("index", index).put("id", ch.optLong("id")).put("name", ch.optString("name")).toString())
   }
 
+  // ------------------------------------------------------------- channel list
+  private fun openPanel() {
+    val names = (0 until list.length()).map { i ->
+      val c = list.getJSONObject(i)
+      (if (c.optString("number").isEmpty()) "" else c.optString("number") + "   ") + c.optString("name")
+    }
+    panel.adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
+      override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+        (super.getView(position, convertView, parent) as TextView).apply {
+          setTextColor(Color.WHITE)
+          setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+          setSingleLine()
+        }
+    }
+    panel.visibility = View.VISIBLE
+    panel.requestFocus()
+    panel.setSelection(index)
+    handler.removeCallbacks(hidePanel)
+    handler.postDelayed(hidePanel, 12000)
+  }
+  private val hidePanel = Runnable { closePanel() }
+  private fun closePanel() {
+    handler.removeCallbacks(hidePanel)
+    panel.visibility = View.GONE
+  }
+
+  // ------------------------------------------------------------- subtitles, sound
+  private fun nextTrack(type: Int) {
+    val text = type == android.media.tv.TvTrackInfo.TYPE_SUBTITLE
+    val tracks = tv.getTracks(type).orEmpty()
+    if (tracks.isEmpty() || (!text && tracks.size < 2)) {
+      message(if (text) "CC  —" else "♪  —"); return
+    }
+    val on = tracks.indexOfFirst { it.id == tv.getSelectedTrack(type) }
+    val next = if (text && on == tracks.size - 1) -1 else (on + 1) % tracks.size
+    if (text) tv.setCaptionEnabled(next >= 0)
+    tv.selectTrack(type, if (next >= 0) tracks[next].id else null)
+    val lang = if (next >= 0) tracks[next].language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }?.ifEmpty { null } ?: "${next + 1}" else "OFF"
+    message((if (text) "CC  " else "♪  ") + lang)
+  }
+
+  /** A few words in the channel banner. */
+  fun message(text: String) {
+    bannerNumber.visibility = View.GONE
+    bannerName.text = text
+    banner.animate().cancel()
+    banner.alpha = 1f
+    handler.removeCallbacks(hideBanner)
+    handler.postDelayed(hideBanner, 2500)
+  }
+
   private fun step(by: Int) {
     if (list.length() == 0) return
+    previous = current()
     index = ((index + by) % list.length() + list.length()) % list.length()
     tune()
   }
@@ -183,6 +261,16 @@ class TunerActivity : ComponentActivity() {
     if (number.isEmpty()) return
     for (i in 0 until list.length()) {
       if (list.getJSONObject(i).optString("number") == number) {
+        previous = current()
+        index = i; tune(); return
+      }
+    }
+    // A number outside this list (watching "Sports", typing 5): carry on in the full list.
+    val every = try { JSONArray(all) } catch (_: Exception) { JSONArray() }
+    for (i in 0 until every.length()) {
+      if (every.getJSONObject(i).optString("number") == number) {
+        previous = current()
+        list = every
         index = i; tune(); return
       }
     }
@@ -214,11 +302,64 @@ class TunerActivity : ComponentActivity() {
     status.visibility = View.GONE
   }
 
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val code = event.keyCode
+    val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+    if (panel.visibility == View.VISIBLE) {
+      handler.removeCallbacks(hidePanel)
+      handler.postDelayed(hidePanel, 12000)
+      when (code) {
+        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+          if (event.action == KeyEvent.ACTION_UP) closePanel()
+          return true
+        }
+        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+          // A page at a time.
+          if (event.action == KeyEvent.ACTION_DOWN)
+            panel.setSelection((panel.selectedItemPosition + if (code == KeyEvent.KEYCODE_CHANNEL_UP) -10 else 10).coerceIn(0, list.length() - 1))
+          return true
+        }
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+          panel.dispatchKeyEvent(event)
+          return true
+        }
+      }
+    }
+    // The TV and guide buttons open the list here; Apps, Kids... leave the channel and go there.
+    val action = Keys.action(event)
+    if (action == "livetv" && code != KeyEvent.KEYCODE_LAST_CHANNEL) {
+      if (first) if (panel.visibility == View.VISIBLE) closePanel() else openPanel()
+      return true
+    }
+    if (action != null && action != "livetv") {
+      if (first) {
+        finish()
+        Bridge.emit("remote-action", JSONObject.quote(action))
+      }
+      return true
+    }
+    return super.dispatchKeyEvent(event)
+  }
+
   override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
     when (keyCode) {
+      KeyEvent.KEYCODE_LAST_CHANNEL -> {
+        previous?.optString("number")?.let { jumpTo(it) }
+        return true
+      }
+      KeyEvent.KEYCODE_CAPTIONS -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE); return true }
+      KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_LANGUAGE_SWITCH -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO); return true }
+      KeyEvent.KEYCODE_MEDIA_RECORD -> {
+        current()?.let { Bridge.emit("tuner-fav", JSONObject().put("id", it.optLong("id")).toString()) }
+        return true
+      }
       KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { step(1); return true }
       KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { step(-1); return true }
-      KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_INFO -> { showBanner(); return true }
+      KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+        // Opened on release, or the same press would pick a channel in the list.
+        event.startTracking(); return true
+      }
+      KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_MENU -> { showBanner(); return true }
       KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { finish(); return true }
     }
     if (keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
@@ -233,6 +374,14 @@ class TunerActivity : ComponentActivity() {
       return true
     }
     return super.onKeyDown(keyCode, event)
+  }
+
+  override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+    if (event.isTracking && keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+      openPanel()
+      return true
+    }
+    return super.onKeyUp(keyCode, event)
   }
 
   // ------------------------------------------------------------- the Adhan

@@ -416,7 +416,8 @@ class JsApi(private val act: MainActivity) {
       val arr = JSONArray()
       act.contentResolver.query(
         TvCh.CONTENT_URI,
-        arrayOf(TvCh._ID, TvCh.COLUMN_INPUT_ID, TvCh.COLUMN_DISPLAY_NUMBER, TvCh.COLUMN_DISPLAY_NAME, TvCh.COLUMN_SERVICE_TYPE, TvCh.COLUMN_TYPE),
+        arrayOf(TvCh._ID, TvCh.COLUMN_INPUT_ID, TvCh.COLUMN_DISPLAY_NUMBER, TvCh.COLUMN_DISPLAY_NAME, TvCh.COLUMN_SERVICE_TYPE, TvCh.COLUMN_TYPE,
+          TvCh.COLUMN_SERVICE_ID, TvCh.COLUMN_TRANSPORT_STREAM_ID, TvCh.COLUMN_ORIGINAL_NETWORK_ID),
         null, null, null,
       )?.use { c ->
         while (c.moveToNext()) {
@@ -438,7 +439,8 @@ class JsApi(private val act: MainActivity) {
             .put("name", (c.getString(3) ?: "").trim())
             .put("radio", c.getString(4) == TvCh.SERVICE_TYPE_AUDIO)
             .put("data", c.getString(4) == TvCh.SERVICE_TYPE_OTHER)
-            .put("type", type))
+            .put("type", type)
+            .put("sid", c.getInt(6)).put("ts", c.getInt(7)).put("on", c.getInt(8)))
         }
       }
       arr.toString()
@@ -454,6 +456,27 @@ class JsApi(private val act: MainActivity) {
   fun tvPermission() = ui {
     if (tvAllowed()) Bridge.emit("tv-permission", JSONObject().put("granted", true).toString())
     else if (Build.VERSION.SDK_INT >= 23) act.requestPermissions(arrayOf(tvListings), 7301)
+  }
+
+  /** A short message over the satellite channel ("added to favourites"). */
+  @JavascriptInterface
+  fun tunerMessage(text: String) = ui { Bridge.tuner?.message(text) }
+
+  /** The person's own button functions (Settings, Phone & Remote): {"k183": "livetv", "s455": "apps"}. */
+  @JavascriptInterface
+  fun setRemoteKeys(json: String) {
+    val o = try {
+      JSONObject(json)
+    } catch (_: Exception) {
+      JSONObject()
+    }
+    Keys.custom = o.keys().asSequence().associateWith { o.optString(it) }
+  }
+
+  /** Waits for the next button and reports it ("remote-learn") instead of using it. */
+  @JavascriptInterface
+  fun learnKey(on: Boolean) {
+    Keys.learning = on
   }
 
   /** Opens the TV's channel scan for the satellite tuner (or its TV app). */
@@ -477,7 +500,8 @@ class JsApi(private val act: MainActivity) {
 
   /** Plays the TV's own channels full screen: list [{id, input, number, name}], starting at index. */
   @JavascriptInterface
-  fun tunerPlay(listJson: String, index: Int, labelsJson: String) = ui {
+  fun tunerPlay(listJson: String, index: Int, labelsJson: String, allJson: String) = ui {
+    TunerActivity.all = allJson
     Bridge.player?.finishQuietly()
     act.startActivity(Intent(act, TunerActivity::class.java)
       .putExtra(TunerActivity.EXTRA_LIST, listJson)

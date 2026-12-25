@@ -527,6 +527,31 @@ export default function App() {
   const [sleep, setSleep] = useState(null);
   const [sleepMenu, setSleepMenu] = useState(false);
   const [sleepDark, setSleepDark] = useState(false);
+  // The TV remote's own buttons (Live TV, Apps, profile...) and the ones set up in Settings.
+  const remoteKeys = settings.remote?.keys;
+  useEffect(() => {
+    if (!isAndroid() || !android().setRemoteKeys) return;
+    android().setRemoteKeys(JSON.stringify(Object.fromEntries(Object.entries(remoteKeys || {}).filter(([, k]) => k.action !== "remove").map(([id, k]) => [id, k.action]))));
+    // Buttons marked "Forget" go once Settings is closed.
+    if (page !== "settings" && Object.values(remoteKeys || {}).some((k) => k.action === "remove"))
+      update("remote.keys", (m = {}) => Object.fromEntries(Object.entries(m).filter(([, k]) => k.action !== "remove")));
+  }, [remoteKeys, page, update]);
+  useEffect(() => {
+    const off = listen("remote-action", (a) => {
+      if (document.querySelector("[data-nav-scope]")) return;
+      if (a === "kids") {
+        if (kidsOn) setKidsPin(true);
+        else if (settings.kids?.pin) setKids(true);
+        else go("settings", "kids");
+      } else if (a === "sleep") setSleepMenu(true);
+      else if (a === "tvsettings") {
+        if (!kidsOn) android().openSettings("");
+      } else go(a);
+    });
+    return () => {
+      off.then((f) => f());
+    };
+  }, [go, kidsOn, settings.kids?.pin, setKids]);
   const sleepAction = settings.sleepAction || "screen";
   const stopEverything = useCallback(() => {
     closeApp();

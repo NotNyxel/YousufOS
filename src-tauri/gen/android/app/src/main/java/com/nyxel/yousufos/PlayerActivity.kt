@@ -268,6 +268,40 @@ class PlayerActivity : ComponentActivity() {
     playChannel()
   }
 
+  // Number keys: the channel's place in the list.
+  private var digits = ""
+  private val jump = Runnable {
+    val n = digits.toIntOrNull() ?: 0
+    digits = ""
+    if (n in 1..channels.length()) {
+      channel = n - 1
+      playChannel()
+    }
+  }
+  private fun digit(d: Int) {
+    digits = (digits + d).takeLast(4)
+    showLabel(digits)
+    handler.removeCallbacks(jump)
+    handler.postDelayed(jump, 1600)
+  }
+
+  /** SUBT / audio button: the next subtitle or sound track (subtitles also have "off"). */
+  private fun nextTrack(type: Int) {
+    val text = type == C.TRACK_TYPE_TEXT
+    val groups = player.currentTracks.groups.filter { it.type == type && it.isSupported }
+    if (groups.isEmpty() || (!text && groups.size < 2)) {
+      showToast(if (text) "CC  —" else "♪  —", 1500); return
+    }
+    val on = groups.indexOfFirst { it.isSelected }
+    val next = if (text && on == groups.size - 1) -1 else (on + 1) % groups.size
+    val p = player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, next < 0)
+    if (next >= 0) p.setOverrideForType(androidx.media3.common.TrackSelectionOverride(groups[next].mediaTrackGroup, 0))
+    player.trackSelectionParameters = p.build()
+    val f = if (next >= 0) groups[next].getTrackFormat(0) else null
+    val name = f?.let { it.label ?: it.language?.let { l -> java.util.Locale.forLanguageTag(l).displayLanguage } ?: "${next + 1}" } ?: "OFF"
+    showToast((if (text) "CC  " else "♪  ") + name, 2000)
+  }
+
   // ------------------------------------------------------------- overlays
   private fun showLabel(s: String) {
     label.text = s
@@ -325,7 +359,28 @@ class PlayerActivity : ComponentActivity() {
     val code = event.keyCode
     val down = event.action == KeyEvent.ACTION_DOWN
     val controls = view.isControllerFullyVisible
+    // Live TV, Apps, Kids...: leave the video and go there.
+    val action = Keys.action(event)
+    if (action != null) {
+      if (down && event.repeatCount == 0) {
+        close()
+        Bridge.emit("remote-action", JSONObject.quote(action))
+      }
+      return true
+    }
+    if (live && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+      if (down && event.repeatCount == 0) digit(code - KeyEvent.KEYCODE_0)
+      return true
+    }
     when (code) {
+      KeyEvent.KEYCODE_CAPTIONS -> {
+        if (down && event.repeatCount == 0) nextTrack(C.TRACK_TYPE_TEXT)
+        return true
+      }
+      KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_LANGUAGE_SWITCH -> {
+        if (down && event.repeatCount == 0) nextTrack(C.TRACK_TYPE_AUDIO)
+        return true
+      }
       KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
         if (down) {
           if (controls) view.hideController() else close()

@@ -5,7 +5,8 @@ import TextEntry from "../components/TextEntry";
 import TvPlayer from "../components/TvPlayer";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
-import { DEFAULT_REGIONS, TYPE_ORDER, guessType, loadCatalog } from "../lib/catalog";
+import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
+import { organise, satelliteGroups } from "../lib/satellite";
 import { hasTuner, playTuner, tunerChannels } from "../lib/tuner";
 import { focusDefault, focusEl } from "../lib/nav";
 import { android, invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
@@ -104,6 +105,9 @@ function ChannelCard({ ch, onOpen, isDefault, isFav, onFav, onPip }) {
   );
 }
 
+// What hides a chip: "kids" for both the satellite's and the internet's Kids (null: always shown).
+const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
+
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const { t, lang } = useI18n();
   const iptv = settings.iptv;
@@ -141,37 +145,22 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       window.removeEventListener("focus", reload);
     };
   }, [kids]);
-  // Kinds of satellite channel: from the catalogue's names when it's loaded by type, else guessed from the name.
-  const satSources = useMemo(() => {
-    if (kids || sat.status === "none") return [];
-    if (sat.status !== "ok") return [{ id: "sat:all", label: "Satellite", sat: true, satStatus: sat.status, channels: [] }];
+  // Satellite, internet or both (Settings → Live TV), for TVs with their own tuner.
+  const show = !kids && sat.status !== "none" ? iptv.show || "both" : "net";
+  // The dish's channels in YousufOS's order (or the TV's), with logos from the internet lists.
+  const satChannels = useMemo(() => {
+    if (show === "net" || sat.status !== "ok") return [];
     // "MBC 1 HD" and "MBC1" are the same channel.
     const key = (n) => normalize(n).replace(/\b(hd|fhd|uhd|sd|4k|tv)\b/g, "").replace(/\s+/g, "");
-    const typeOf = new Map();
     const logoOf = new Map();
-    for (const g of groups)
-      for (const c of g.channels) {
-        const n = key(c.name);
-        if (groupBy === "type" && !typeOf.has(n)) typeOf.set(n, g.label);
-        if (c.logo && !logoOf.has(n)) logoOf.set(n, c.logo);
-      }
-    // The same channel's logo from the internet lists ("MBC 1" → MBC 1's logo).
-    const withLogo = sat.channels.map((c) => (logoOf.has(key(c.name)) ? { ...c, logo: logoOf.get(key(c.name)) } : c));
-    const tv = withLogo.filter((c) => !c.radio);
-    const radio = withLogo.filter((c) => c.radio);
-    const out = [{ id: "sat:all", label: "Satellite", sat: true, channels: tv }];
-    if (radio.length) out.push({ id: "sat:radio", label: "Radio", sat: true, channels: radio });
-    const kinds = new Map();
-    for (const c of tv) {
-      const k = typeOf.get(key(c.name)) || guessType(c.name);
-      if (k === "General") continue;
-      if (!kinds.has(k)) kinds.set(k, []);
-      kinds.get(k).push(c);
-    }
-    const rank = (k) => (TYPE_ORDER.indexOf(k) < 0 ? 900 : TYPE_ORDER.indexOf(k));
-    for (const k of [...kinds.keys()].sort((a, b) => rank(a) - rank(b))) out.push({ id: `sat:${k.toLowerCase()}`, label: k, sat: true, channels: kinds.get(k) });
-    return out;
-  }, [kids, sat, groups, groupBy]);
+    for (const g of groups) for (const c of g.channels) if (c.logo && !logoOf.has(key(c.name))) logoOf.set(key(c.name), c.logo);
+    return organise(sat.channels, { sorted: iptv.satOrder !== "tv", lang }).map((c) => ({ ...c, logo: logoOf.get(key(c.name)) || logoOf.get(key(c.alt)) || "" }));
+  }, [show, sat, groups, iptv.satOrder, lang]);
+  const satSources = useMemo(() => {
+    if (show === "net") return [];
+    if (sat.status !== "ok") return [{ id: "sat:all", label: "Satellite", sat: true, satStatus: sat.status, channels: [] }];
+    return satelliteGroups(satChannels, { by: groupBy, lang }).map((g) => ({ ...g, sat: true }));
+  }, [show, sat.status, satChannels, groupBy, lang]);
   // Android TV: always the TV's own video player (plays nearly every stream).
   const player = isAndroid() ? "mpv" : iptv.player || "auto";
   const sources = useMemo(
@@ -181,12 +170,12 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           [SOURCES.find((x) => x.id === "kids"), { id: "kidsquran", label: "Qur'an & Sunnah", channels: OFFICIAL.filter((c) => c.group === "Islamic") }]
         : [
             { id: "fav", label: "Favourites" },
-            SOURCES[0], // official channels
+            ...(show === "sat" ? [] : [SOURCES[0]]), // official channels
             ...satSources,
-            ...groups.map((g) => ({ id: g.key, label: g.label, channels: g.channels })),
+            ...(show === "sat" ? [] : groups.map((g) => ({ id: g.key, label: g.label, channels: g.channels }))),
             ...(iptv.playlists || []),
-          ],
-    [iptv.playlists, kids, groups, satSources],
+          ].filter((s) => !(iptv.hidden || []).includes(hideKey(s))),
+    [iptv.playlists, iptv.hidden, kids, groups, satSources, show],
   );
   // 1.3 opens on the new official channels once; after that, the last list used.
   const [sourceId, setSourceId] = useState(kids ? "kids" : iptv.v13 && iptv.source ? iptv.source : "official");
@@ -251,9 +240,9 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const results = useMemo(() => {
     if (!query) return null;
     const seen = new Set();
-    const list = [...state.channels, ...sat.channels, ...pool].filter((c) => c.url && !c.web && !seen.has(c.url) && seen.add(c.url));
+    const list = [...state.channels, ...satChannels, ...(show === "sat" ? [] : pool)].filter((c) => c.url && !c.web && !seen.has(c.url) && seen.add(c.url));
     return matchChannels(list, query, 120);
-  }, [query, pool, state.channels, sat.channels]);
+  }, [query, pool, state.channels, satChannels, show]);
   const [menuFor, setMenuFor] = useState(null); // index of the channel with the quick menu open
   const holdMenu = (iptv.holdOk || "fav") === "menu";
 
@@ -315,10 +304,47 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   );
   const pipUrl = useRef(null);
 
+  // The remote's red dot while watching a satellite channel.
+  useEffect(() => {
+    const off = listen("tuner-fav", ({ id }) => {
+      const ch = satChannels.find((c) => c.tuner.id === id);
+      if (!ch) return;
+      const had = (iptv.favorites || []).some((c) => c.url === ch.url);
+      toggleFav(ch);
+      android().tunerMessage(had ? t("{name} removed from favourites", { name: ch.name }) : t("{name} added to favourites", { name: ch.name }));
+    });
+    return () => {
+      off.then((f) => f());
+    };
+  }, [satChannels, iptv.favorites, toggleFav, t]);
+
+  // Number keys: straight to that satellite channel, like on a receiver.
+  const [digits, setDigits] = useState("");
+  useEffect(() => {
+    if (!satChannels.length) return;
+    const onKey = (e) => {
+      if (!/^\d$/.test(e.key) || e.ctrlKey || e.metaKey || document.querySelector("[data-nav-scope]")) return;
+      e.preventDefault();
+      setDigits((d) => (d + e.key).slice(-4));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [satChannels]);
+  useEffect(() => {
+    if (!digits) return;
+    const id = setTimeout(() => {
+      setDigits("");
+      const i = satChannels.findIndex((c) => c.number === digits);
+      if (i < 0) setNotice(t("There's no channel {n}", { n: digits }));
+      else if (playTuner(satChannels, i, t, satChannels)) onPlayingChange?.(true);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [digits, satChannels, onPlayingChange, t]);
+
   const open = (i) => {
     // A satellite channel: the TV's own tuner.
     if (channels[i]?.tuner) {
-      if (playTuner(channels, i, t)) onPlayingChange?.(true);
+      if (playTuner(channels, i, t, satChannels)) onPlayingChange?.(true);
       return;
     }
     if (isTauri() && player === "mpv") return playInMpv(channels, i);
@@ -400,6 +426,15 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
                 setQuery("");
                 chooseSource(id);
               }}
+              onKeyDown={(e) => {
+                // Hold OK (Y): take this category out of the row.
+                if ((e.key !== "y" && e.key !== "Y") || !hideKey(s)) return;
+                e.preventDefault();
+                clearTimeout(sourceTimer.current);
+                update("iptv.hidden", (l = []) => [...new Set([...l, hideKey(s)])]);
+                setNotice(t("“{name}” is hidden. Bring it back in Settings → Live TV.", { name: t(s.label) }));
+                requestAnimationFrame(() => focusDefault());
+              }}
               className={`focus-row flex items-center gap-[0.5rem] rounded-full px-[1.3rem] py-[0.6rem] text-[1.05rem] font-semibold ${active ? "bg-accent text-on-accent" : "glass text-ink-dim"}`}
             >
               {s.id === "fav" && <Heart className="h-[1.1rem] w-[1.1rem]" />}
@@ -409,7 +444,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
             </button>
           );
         })}
-        {!kids && catalogStatus !== "ok" && (
+        {!kids && show !== "sat" && catalogStatus !== "ok" && (
           <div className="flex items-center gap-[0.5rem] px-[0.8rem] py-[0.6rem] text-[1rem] text-ink-faint">
             {catalogStatus === "loading" ? <LoaderCircle className="h-[1.1rem] w-[1.1rem] animate-spin" /> : null}
             {catalogStatus === "loading" ? t("Loading channel lists…") : t("Couldn't load the channel lists. Check the internet connection.")}
@@ -417,9 +452,20 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         )}
       </div>
 
-      {notice && <div className="mt-[1rem] rounded-[0.9rem] bg-accent/15 px-[1.1rem] py-[0.7rem] text-[1.05rem] text-accent">{notice}</div>}
+      {notice && <div className="mt-[1rem] rounded-[0.9rem] bg-black/70 px-[1.1rem] py-[0.7rem] text-[1.05rem] text-accent">{notice}</div>}
 
-      <div ref={grid} className="mt-[1.6rem] min-h-0 flex-1 overflow-y-auto px-[0.6rem] pb-[1rem] pt-[0.4rem]">
+      <div
+        ref={grid}
+        onKeyDown={(e) => {
+          // P+ / P-: a screenful of channels up or down (elsewhere they switch pages).
+          if (e.key !== "PageUp" && e.key !== "PageDown") return;
+          const cards = [...grid.current.querySelectorAll("[data-channel]")];
+          const at = cards.indexOf(document.activeElement);
+          if (at < 0) return;
+          e.preventDefault();
+          focusEl(cards[Math.max(0, Math.min(cards.length - 1, at + (e.key === "PageDown" ? 18 : -18)))]);
+        }}
+        className="mt-[1.6rem] min-h-0 flex-1 overflow-y-auto px-[0.6rem] pb-[1rem] pt-[0.4rem]">
         {status === "loading" && (
           <div className="flex items-center gap-[0.8rem] text-[1.2rem] text-ink-dim">
             <LoaderCircle className="h-[1.6rem] w-[1.6rem] animate-spin" /> {t("Loading channels…")}
@@ -478,6 +524,8 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           </div>
         )}
       </div>
+
+      {digits && <div className="glass-strong tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.2rem] px-[2rem] py-[1rem] text-[3rem] font-bold text-accent">{digits}</div>}
 
       {typing && (
         <TextEntry

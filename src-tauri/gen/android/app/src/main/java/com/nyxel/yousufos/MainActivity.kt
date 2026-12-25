@@ -116,6 +116,29 @@ class MainActivity : TauriActivity() {
   private var okLong = false
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+    if (Keys.learning) {
+      // Back leaves; anything else is the button being set up.
+      if (event.keyCode != KeyEvent.KEYCODE_BACK) {
+        if (first) {
+          Keys.learning = false
+          Keys.learned = Keys.id(event)
+          Bridge.emit("remote-learn", org.json.JSONObject().put("id", Keys.id(event)).put("name", Keys.label(event)).toString())
+        }
+        return true
+      }
+      Keys.learning = false
+    }
+    // The release of the button that was just set up.
+    if (Keys.learned != null && event.action == KeyEvent.ACTION_UP && Keys.learned == Keys.id(event)) {
+      Keys.learned = null
+      return true
+    }
+    val action = Keys.action(event)
+    if (action != null) {
+      if (first) Bridge.emit("remote-action", org.json.JSONObject.quote(action))
+      return true
+    }
     if (Keys.isOk(event.keyCode)) {
       when (event.action) {
         KeyEvent.ACTION_DOWN -> {
@@ -134,11 +157,6 @@ class MainActivity : TauriActivity() {
       }
       return true
     }
-    // The remote's gear button (the TV's own home screen used to answer it).
-    if (event.keyCode == KeyEvent.KEYCODE_SETTINGS) {
-      if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) Bridge.tvSettings(this)
-      return true
-    }
     val key = Keys.forLauncher(event.keyCode)
     if (key != null) {
       if (event.action == KeyEvent.ACTION_DOWN) Bridge.emit("gamepad-key", org.json.JSONObject.quote(key))
@@ -149,21 +167,46 @@ class MainActivity : TauriActivity() {
 }
 
 object Keys {
+  /** Button id -> function chosen in Settings (see JsApi.setRemoteKeys). */
+  @Volatile var custom: Map<String, String> = emptyMap()
+  @Volatile var learning = false
+  @Volatile var learned: String? = null
+
+  /** Android's key code, or the remote's own code for buttons Android has no name for. */
+  fun id(e: KeyEvent) = if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN) "k${e.keyCode}" else "s${e.scanCode}"
+  fun label(e: KeyEvent) = if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN) KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_").replace('_', ' ') else "Button ${e.scanCode}"
+
+  /** A button that opens something in YousufOS, wherever it's pressed (null: an ordinary button). */
+  fun action(e: KeyEvent): String? {
+    custom[id(e)]?.let { return if (it == "default") builtin(e.keyCode) else it }
+    return builtin(e.keyCode)
+  }
+
+  private fun builtin(code: Int): String? = when (code) {
+    KeyEvent.KEYCODE_TV, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV_SATELLITE, KeyEvent.KEYCODE_TV_SATELLITE_SERVICE,
+    KeyEvent.KEYCODE_TV_TERRESTRIAL_DIGITAL, KeyEvent.KEYCODE_LAST_CHANNEL -> "livetv"
+    KeyEvent.KEYCODE_ALL_APPS -> "apps"
+    KeyEvent.KEYCODE_PROFILE_SWITCH -> "kids"
+    KeyEvent.KEYCODE_SETTINGS -> "tvsettings"
+    KeyEvent.KEYCODE_SEARCH -> "search"
+    else -> null
+  }
+
   fun isOk(code: Int) = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_NUMPAD_ENTER
 
   /** Remote button -> key name for the interface (null: let the web view have it). */
   fun forLauncher(code: Int): String? = when (code) {
     KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B -> "GoBack"
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_BUTTON_X -> "x"
-    KeyEvent.KEYCODE_BUTTON_Y -> "y"
+    // The red dot (record) has nothing to record to on a TV: it marks a favourite.
+    KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_MEDIA_RECORD -> "y"
     KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "PageUp"
     KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_MEDIA_NEXT -> "PageDown"
-    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_BUTTON_START -> "ContextMenu"
+    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_START -> "ContextMenu"
     KeyEvent.KEYCODE_PROG_RED -> "ColorRed"
     KeyEvent.KEYCODE_PROG_GREEN -> "ColorGreen"
     KeyEvent.KEYCODE_PROG_YELLOW -> "ColorYellow"
     KeyEvent.KEYCODE_PROG_BLUE -> "ColorBlue"
-    KeyEvent.KEYCODE_TV, KeyEvent.KEYCODE_LAST_CHANNEL -> "ColorRed"
     else -> null
   }
 

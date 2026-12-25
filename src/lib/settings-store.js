@@ -74,7 +74,8 @@ export const DEFAULTS = {
   // player: auto (built-in, then mpv if a channel won't play) | builtin | mpv
   // playlists: [{ label, url }] extra .m3u lists. proxy: Live TV through a computer
   // in another country (Tailscale), when: off | auto (in `countries`) | always.
-  iptv: { source: "official", favorites: [], playlists: [], player: "auto", proxy: { when: "off", url: "", countries: ["AE"] } },
+  // show (TVs with a satellite tuner): both | sat | net. satOrder: smart | tv. hidden: categories taken out.
+  iptv: { source: "official", favorites: [], playlists: [], player: "auto", show: "both", satOrder: "smart", hidden: [], proxy: { when: "off", url: "", countries: ["AE"] } },
   // Apps: open inside YousufOS (auto) or always in Chrome; chromeApps = ids that always use Chrome.
   appView: { mode: "auto", chromeApps: [] },
   appUrls: {}, // e.g. { jellyfin: "http://192.168.1.20:8096" }
@@ -85,6 +86,8 @@ export const DEFAULTS = {
   jellyfin: { native: true, auth: null, accounts: [], askProfile: true, homeRow: true, wol: { enabled: true, mac: "" } },
   // Admin panel / phone remote on the home network (port 8686).
   admin: { enabled: false, pin: "", devices: [] },
+  // Android TV remote: functions chosen for buttons {id: {name, action}}.
+  remote: { keys: {} },
   // Phone notifications through ntfy (adhan, morning, recordings).
   notify: { enabled: false, server: "https://ntfy.sh", topic: "", adhan: true, recordings: true },
   // Morning screen: days 0 = Sunday.

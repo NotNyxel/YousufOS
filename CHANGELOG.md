@@ -8,6 +8,18 @@ The source code in this repository starts with 1.7.0. Earlier versions are avail
 
 ## 1.10.1 · 25 December 2026
 
+### Live TV
+- **Satellite channels are sorted by hand, like a good receiver list**: Qur'an first, then kids, Egypt, Arabic series, films, sports, news and each country. About 880 Nilesat TV and radio channels are recognised by their satellite numbers, so the order holds whatever the TV called them, and in Arabic they show their Arabic names. The TV's own order is still there (Settings → Live TV → *Satellite channel order*).
+- **Arabic Movies, Arabic Series, Foreign Movies and Foreign Series** are separate categories, for the dish and the internet lists.
+- **Hide the categories you don't want**: Settings → Live TV → *Categories in Live TV*, or hold OK on a category.
+- **Satellite, internet or both** (Settings → Live TV → *Channels in Live TV*), on TVs with a satellite tuner.
+- While watching a satellite channel, OK (or the TV button) opens the channel list. The number keys work in the Live TV page too.
+
+### Remote
+- More buttons work: TV and guide (Live TV), apps grid (Apps), profile (Kids profile), gear (TV settings), SUBT (subtitles), audio, the number keys in Live TV, and the red dot (favourite). P+ / P- move a screenful at a time through the channels.
+- **Set up a button** (Settings → System → *Remote buttons*): press any button on the remote and choose what it opens.
+
+### Android TV and updates
 - **Updates download properly on any internet speed.** The download was cut off after 25 seconds ("error decoding response body"), so only very fast connections ever got the whole file. It now has no time limit, carries on from where it stopped if the connection drops, and Settings shows the percentage. An automatic update that finishes downloading during a video or the Adhan waits until it's over before installing.
 
 - **Android TV: the TV's own settings are one press away.** A **TV settings** button sits at the top of YousufOS's Settings (Wi-Fi, picture, sound, inputs, apps), and the remote's gear button opens them too. It also works with the TV's own home screen switched off.

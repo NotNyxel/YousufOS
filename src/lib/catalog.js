@@ -88,10 +88,29 @@ export function displayName(kind, code, lang = "en") {
 }
 
 // Kinds of channel, in the order the chips show them.
-export const TYPE_ORDER = ["News", "Religious", "Kids", "Movies", "Series", "Music", "Entertainment", "Documentary", "Sports", "Cooking", "Lifestyle", "Education", "Culture", "Family", "Comedy", "Classic", "Animation", "Travel", "Science", "Business", "Weather", "Outdoor", "Auto", "Legislative", "Relax", "Shop", "General", "Other"];
+export const TYPE_ORDER = ["News", "Religious", "Kids", "Arabic Series", "Arabic Movies", "Foreign Movies", "Foreign Series", "Music", "Entertainment", "Documentary", "Sports", "Cooking", "Lifestyle", "Education", "Culture", "Family", "Comedy", "Classic", "Animation", "Travel", "Science", "Business", "Weather", "Outdoor", "Auto", "Legislative", "Relax", "Shop", "General", "Other"];
 // Free-TV's channels have no kind: guessed from the name.
 export function guessType(name) {
+  const k = guessKind(name);
+  return k === "Movies" || k === "Series" ? splitFilms(k, name, true) : k;
+}
+// Channels of Arab broadcasters that show foreign films and series.
+const FOREIGN = /mbc ?2\b|mbc ?(max|action|bollywood|persia|\+)|bollywood|\bzee|\bfox\b|\bstar\b|hollywood|dubai one|one tv|rotana\+|top movies|netflix|b4u|turk|korea|ifilm/i;
+/** "Movies" -> "Arabic Movies" or "Foreign Movies"; the same for "Series". */
+function splitFilms(kind, name, arab) {
+  return `${arab && !FOREIGN.test(name) ? "Arabic" : "Foreign"} ${kind}`;
+}
+const NOT_ARAB = new Set(["ir", "tr", "il", "cy"]);
+const isArab = (code) => ["gulf", "levant", "nafrica"].includes(countryRegion(code)) && !NOT_ARAB.has(code);
+
+function guessKind(name) {
   const n = name.toLowerCase();
+  if (/قرآن|القران|سنة|إسلام|اسلام/.test(n)) return "Religious";
+  if (/أخبار|اخبار|نيوز/.test(n)) return "News";
+  if (/أطفال|اطفال|كرتون/.test(n)) return "Kids";
+  if (/رياض|سبورت/.test(n)) return "Sports";
+  if (/أفلام|افلام|سينما/.test(n)) return "Movies";
+  if (/دراما|مسلسلات|حكايات/.test(n)) return "Series";
   if (/quran|qur'an|sunnah|islam|iqraa|azhari|majd|huda|resalah|noor|karma|aghapy|ctv coptic|miracle/.test(n)) return "Religious";
   if (/news|akhbar|ekhbari|jazeera|arabiya|hadath|asharq|cnbc|bloomberg|france 24|dw|trt|bbc|cnn|sky/.test(n)) return "News";
   if (/kid|cartoon|spacetoon|baraem|jeem|majid|toyor|cbeebies|nick|disney junior|3 ?s/.test(n)) return "Kids";
@@ -186,14 +205,15 @@ export async function loadCatalog(by, regions = DEFAULT_REGIONS, lang = "en") {
     if (c.src === "iptv-org") return [c.group && c.group !== "Undefined" ? c.group : by === "type" ? "General" : "Other"];
     const known = c.id && groupsById.get(c.id);
     if (known) return [...known];
-    if (by === "type") return [guessType(c.name)];
+    if (by === "type") return [guessKind(c.name)];
     // Language of a Free-TV channel nobody listed: Arabic for the Arab world, else "Other".
-    return [["gulf", "levant", "nafrica"].includes(countryRegion(c.country)) && c.country !== "ir" && c.country !== "tr" && c.country !== "il" ? "Arabic" : "Other"];
+    return [isArab(c.country) ? "Arabic" : "Other"];
   };
   // Free-TV first: its streams are checked by hand, so they win when both list a channel.
   for (const c of [...free, ...org]) {
     if (!c.url || !inRegion(c)) continue;
-    for (const g of groupFor(c)) {
+    for (let g of groupFor(c)) {
+      if (by === "type" && (g === "Movies" || g === "Series")) g = splitFilms(g, c.name, isArab(c.country));
       // The same link listed twice in one group (both lists, or two categories) is kept once.
       if (!g || seenUrl.has(`${g}|${c.url}`)) continue;
       seenUrl.add(`${g}|${c.url}`);

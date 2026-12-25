@@ -21,7 +21,11 @@ import { THEMES } from "../lib/themes";
 import { DEFAULT_APPS } from "../lib/apps";
 import { focusEl } from "../lib/nav";
 import { BUILTIN_VOICES, deviceVoices, speakDua } from "../lib/dua-voice";
-import { DEFAULT_REGIONS, REGIONS, displayName } from "../lib/catalog";
+import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalog";
+import { SAT_CATEGORIES } from "../lib/satellite";
+import { hasTuner } from "../lib/tuner";
+import { keyLabel } from "../lib/remote";
+import RemoteButtons from "./RemoteButtons";
 
 const SECTIONS = [
   { id: "language", label: "Language", Icon: Languages },
@@ -432,9 +436,32 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           hint={(settings.iptv.holdOk || "fav") === "menu" ? (isAndroid() ? "A quick menu: play, favourite or small window" : "A quick menu: play, favourite, small window or record") : "Adds it to Favourites (or removes it)"}
           value={settings.iptv.holdOk || "fav"} onChange={(v) => update("iptv.holdOk", v)}
           options={[{ value: "fav", label: "Favourite" }, { value: "menu", label: "Quick menu" }]} />
+        {hasTuner() && (
+          <>
+            <OptionRow label="Channels in Live TV" value={settings.iptv.show || "both"} onChange={(v) => update("iptv.show", v)}
+              hint={{ both: "The satellite dish and the internet (IP-TV) lists", sat: "Only the channels from the satellite dish", net: "Only the internet (IP-TV) lists" }[settings.iptv.show || "both"]}
+              options={[{ value: "both", label: "Both" }, { value: "sat", label: "Satellite" }, { value: "net", label: "Internet" }]} />
+            <OptionRow label="Satellite channel order" value={settings.iptv.satOrder || "smart"} onChange={(v) => update("iptv.satOrder", v)}
+              hint={(settings.iptv.satOrder || "smart") === "smart" ? "Qur'an, kids, Egypt, series, films, sports, news, then by country" : "The numbers the TV gave them when it scanned"}
+              options={[{ value: "smart", label: "Sorted" }, { value: "tv", label: "The TV's own" }]} />
+          </>
+        )}
         <OptionRow label="Sort the channel lists by" hint={{ type: "Kind of channel: News, Religious, Kids, Movies, Music…", country: "Country", language: "Language" }[settings.iptv.groupBy || "type"]}
           value={settings.iptv.groupBy || "type"} onChange={(v) => update("iptv.groupBy", v)}
           options={[{ value: "type", label: "Type" }, { value: "country", label: "Country" }, { value: "language", label: "Language" }]} />
+        <SectionTitle>Categories in Live TV</SectionTitle>
+        <div className="px-[1.5rem] pb-[0.4rem] text-[1rem] leading-relaxed text-ink-faint">{t("Turn off what you don't want to see. In Live TV, {key} on a category hides it too.", { key: keyLabel("y", t) })}</div>
+        {(() => {
+          const hidden = settings.iptv.hidden || [];
+          const byKey = new Map();
+          if (hasTuner()) for (const label of [...SAT_CATEGORIES.map((c) => c[1]), "Radio"]) byKey.set(label.toLowerCase(), label);
+          for (const label of TYPE_ORDER) byKey.set(label.toLowerCase(), label);
+          // Countries and languages hidden from Live TV itself.
+          for (const k of hidden) if (!byKey.has(k)) byKey.set(k, /^[a-z]{2}$/.test(k) ? displayName("region", k, lang) : k[0].toUpperCase() + k.slice(1));
+          return [...byKey].map(([k, label]) => (
+            <ToggleRow key={k} label={label} value={!hidden.includes(k)} onChange={(v) => update("iptv.hidden", (l = []) => (v ? l.filter((x) => x !== k) : [...new Set([...l, k])]))} />
+          ));
+        })()}
         <SectionTitle>Regions in your channel lists</SectionTitle>
         {REGIONS.map((r) => {
           const on = (settings.iptv.regions || DEFAULT_REGIONS).includes(r.id);
@@ -459,7 +486,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     kids: <KidsSection settings={settings} update={update} setStatus={setStatus} actions={actions} />,
     system: (
       <>
-        {isAndroid() ? <AndroidRows /> : (<>
+        {isAndroid() ? (<><AndroidRows /><RemoteButtons settings={settings} update={update} /></>) : (<>
         <SectionTitle>Startup</SectionTitle>
         <ToggleRow label="Launch YousufOS at login" value={settings.autostart}
           onChange={(v) => {
