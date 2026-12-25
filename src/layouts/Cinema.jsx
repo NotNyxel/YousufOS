@@ -82,6 +82,7 @@ function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, 
 
   return (
     <>
+    <div className="light-wash" />
     <div className="shade" />
     <div className="no-scrollbar h-full overflow-y-auto ps-[5rem] pe-[4rem]" onScroll={shade}>
       <div className="flex h-[35rem] items-end gap-[3rem] pt-[1rem]" data-nav-top>

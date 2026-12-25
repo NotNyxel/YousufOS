@@ -13,13 +13,14 @@ export function AppFace({ app, big = false }) {
 }
 
 /** An app: OK opens it, Y / hold OK opens it in Chrome on a PC. className: the layout's own shape. */
-export function AppButton({ app, onLaunch, isDefault, className = "", children }) {
+export function AppButton({ app, onLaunch, isDefault, onFocus, className = "", children }) {
   return (
     <button
       data-nav
       data-nav-default={isDefault || undefined}
       data-app-id={app.id}
       aria-label={app.name}
+      onFocus={onFocus}
       onClick={() => onLaunch(app)}
       onKeyDown={(e) => {
         if ((e.key === "y" || e.key === "Y") && !isAndroid()) {

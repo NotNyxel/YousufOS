@@ -184,7 +184,8 @@ function reveal(el) {
     let left = 0;
     if (canY) {
       const pad = Math.min(pr.height * 0.12, 120);
-      if (el.closest("[data-nav-top]")) top = -p.scrollTop;
+      if (p.dataset.navSnap !== undefined) top = row.top - pr.top; // the row in use is always the first one
+      else if (el.closest("[data-nav-top]")) top = -p.scrollTop;
       else if (row.top < pr.top + pad) top = row.top - pr.top - pad;
       else if (row.bottom > pr.bottom - pad) top = Math.min(row.bottom - pr.bottom + pad, row.top - pr.top - pad);
     }

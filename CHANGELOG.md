@@ -6,6 +6,12 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.3.0 · 26 December 2026
+
+- **Discover**, a second new layout (Settings → Appearance → *Layout*): rows with your apps, what's on now, Jellyfin, prayer times and the news. The top of the screen always tells you about what you're pointing at: the programme on that channel with its times and what's next, the app, the prayer, the story.
+- Channels without a logo show their name on the card.
+- Cinema: easier to read with the light themes.
+
 ## 2.2.0 · 26 December 2026
 
 - **Layouts**: YousufOS can now look different. Settings → Appearance → *Layout*. Everything stays where it is until you choose another one, and only the layout in use is loaded.

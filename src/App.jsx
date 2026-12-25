@@ -1164,6 +1164,7 @@ export default function App() {
       {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease both" }} />}
 
       {!simpleOn && layout.nav !== "none" && <Nav
+        look={layout.look}
         page={page}
         kids={kidsOn ? kidsPages : null}
         onExitKids={() => setKidsPin(true)}
