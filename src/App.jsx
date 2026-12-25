@@ -97,7 +97,9 @@ export default function App() {
   );
   const { t } = i18n;
   // How it looks: the home screen and the way around (not in Simple mode).
-  const layout = layoutOf(settings.layout);
+  // (The Kids profile needs a menu: that's where a parent leaves it.)
+  const chosen = layoutOf(settings.layout);
+  const layout = kidsOn && chosen.nav === "none" ? layoutOf("classic") : chosen;
   // Checks run every 5 s; pages only re-render when the minute changes.
   const now = useNow(5000);
   const [page, setPage] = useState("home");
@@ -1103,6 +1105,7 @@ export default function App() {
 
   const common = { now: minuteNow, settings, schedule, go };
   const homeProps = {
+    onSleep: () => setSleepMenu(true),
     settings: jfSettings,
     apps,
     wallpaper,

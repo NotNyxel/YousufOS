@@ -289,3 +289,11 @@ nav[data-sidebar]:focus-within .side-label {
     linear-gradient(to bottom, color-mix(in srgb, var(--canvas) 88%, transparent) 0%, color-mix(in srgb, var(--canvas) 55%, transparent) 16%, transparent 32%),
     linear-gradient(to var(--to), color-mix(in srgb, var(--canvas) 84%, transparent) 0%, color-mix(in srgb, var(--canvas) 60%, transparent) 34%, color-mix(in srgb, var(--canvas) 45%, transparent) 100%);
 }
+
+/* Calm */
+.calm-word { transform-origin: left center; }
+[dir="rtl"] .calm-word { transform-origin: right center; }
+.calm-word:focus { transform: scale(1.12); }
+.calm-veil { position: fixed; inset: 0; z-index: -1; background: linear-gradient(to top, color-mix(in srgb, var(--canvas) 74%, transparent), color-mix(in srgb, var(--canvas) 18%, transparent) 70%); }
+[data-scheme="light"] .calm-veil { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
+[data-bar="none"] [data-main] [class*="ps-[8.5rem]"] { padding-inline-start: 5rem; }

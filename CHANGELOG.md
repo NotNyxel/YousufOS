@@ -6,6 +6,14 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.4.0 · 26 December 2026
+
+Three more layouts (Settings → Appearance → *Layout*):
+
+- **Guide**: television first. Your channels, then all of them, in a list with what's on now, how far along it is and what comes next, like a receiver, with the time, the next prayer and six apps at the side. P+ and P− move a screenful.
+- **Mosaic**: everything at once on big tiles that keep themselves up to date: the channel you were watching, the time and weather, the next prayer, the ayah of the day, the news and six apps.
+- **Calm**: the picture, a very large clock and a short list of words. No menu; Back returns to it from anywhere.
+
 ## 2.3.0 · 26 December 2026
 
 - **Discover**, a second new layout (Settings → Appearance → *Layout*): rows with your apps, what's on now, Jellyfin, prayer times and the news. The top of the screen always tells you about what you're pointing at: the programme on that channel with its times and what's next, the app, the prayer, the story.
