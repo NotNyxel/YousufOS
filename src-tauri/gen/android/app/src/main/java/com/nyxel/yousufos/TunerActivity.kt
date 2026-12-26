@@ -332,6 +332,7 @@ class TunerActivity : ComponentActivity() {
       .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).withEndAction {
         if (browsing) return@withEndAction
         browse?.visibility = View.INVISIBLE // nothing under the picture to draw
+        fit.small(false)
         netQuality(true)
         rightVolume()
       }.start()
@@ -345,6 +346,7 @@ class TunerActivity : ComponentActivity() {
   private fun shrink() {
     val b = browse ?: return
     browsing = true
+    fit.small(true)
     direction = 0
     closePanel()
     status.visibility = View.GONE
@@ -522,6 +524,7 @@ class TunerActivity : ComponentActivity() {
         }
         override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) {
           if (v.width == 0 || v.height == 0 || stage.width == 0) return
+          if (net) view.post { fit.size(v.width, v.height, v.pixelWidthHeightRatio) }
           val k = minOf(stage.width.toFloat() / v.width, stage.height.toFloat() / v.height)
           val w = (v.width * k * v.pixelWidthHeightRatio).toInt().coerceAtMost(stage.width)
           val h = (v.height * k).toInt()
@@ -533,6 +536,7 @@ class TunerActivity : ComponentActivity() {
       exo = p
     }
     exoView?.visibility = View.VISIBLE
+    exoView?.let { fit.small(browsing); fit.channel(Browse.key(ch), it, it) }
     tv.visibility = View.INVISIBLE
     netQuality(!browsing)
     exo?.apply {
@@ -739,6 +743,10 @@ class TunerActivity : ComponentActivity() {
   private var hideAsked = ""
   private var playingId = 0L
 
+  /** Black bars at the sides: held OK goes through the ways to fill them. */
+  private val fit by lazy { Fit(this, { message(it) }, { label(it) }) }
+  private var okHeld = false
+
   private var labels = JSONObject()
   private val defaults = mapOf(
     "tuning" to "Tuning…",
@@ -752,6 +760,7 @@ class TunerActivity : ComponentActivity() {
     "failed" to "Couldn't open the TV's tuner.",
     "search" to "Search", "none" to "No channels found.", "fav" to "Favourite", "subs" to "Subtitles", "sound" to "Sound", "hide" to "Hide",
     "hide_again" to "Press blue again to hide", "hidden" to "Hidden:", "checking" to "Checking channels", "next" to "Next",
+    "fit_fill" to "Fills the screen", "fit_stretch" to "Wider, nothing cut off", "fit_zoom" to "Zoomed in", "fit_plain" to "As it's sent", "fit_hint" to "Hold OK: picture size",
   )
   private fun label(key: String): String = labels.optString(key).ifEmpty { defaults[key] ?: key }
 
@@ -771,6 +780,7 @@ class TunerActivity : ComponentActivity() {
     try {
       if (ch.has("input")) {
         stopNet()
+        if (!checking) { fit.small(browsing); fit.channel(Browse.key(ch), tv, null) }
         if (!checking) Trail.step("asking the tuner for channel ${ch.getLong("id")} on ${ch.getString("input")}${if (browsing) " (small)" else ""}")
         rightVolume()
         tv.tune(ch.getString("input"), TvContract.buildChannelUri(ch.getLong("id")))
@@ -898,12 +908,16 @@ class TunerActivity : ComponentActivity() {
     handler.postDelayed(hideBanner, 5000)
   }
 
+  private var toldFor = -1L
   private fun showNow(id: Long) {
     val e = Epg.get(id)
     val time = android.text.format.DateFormat.getTimeFormat(this)
     val lines = ArrayList<String>()
     if (e != null && e.now.isNotEmpty()) lines.add(e.now + "   " + time.format(java.util.Date(e.start)) + " – " + time.format(java.util.Date(e.end)))
     if (e != null && e.next.isNotEmpty()) lines.add(label("next") + ": " + e.next + "   " + time.format(java.util.Date(e.nextAt)))
+    // Said the first few times only.
+    val told = getSharedPreferences("fit", 0)
+    if (!labels.optBoolean("big") && !browsing && told.getInt("told", 0) < 8) { lines.add(label("fit_hint")); if (toldFor != id) { toldFor = id; told.edit().putInt("told", told.getInt("told", 0) + 1).apply() } }
     bannerNow.text = lines.joinToString("\n")
     bannerNow.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
   }
@@ -955,6 +969,13 @@ class TunerActivity : ComponentActivity() {
       return true
     }
     stillHere()
+    // OK held while watching (not in Simple mode, where it would only puzzle someone).
+    if (!browsing && !panel.open && !labels.optBoolean("big") && (Keys.isOk(code) || code == KeyEvent.KEYCODE_ENTER)) {
+      if (first) okHeld = false
+      else if (event.action == KeyEvent.ACTION_DOWN) { if (!okHeld && event.eventTime - event.downTime >= 600) { okHeld = true; fit.next() }; return true }
+      else if (okHeld) { okHeld = false; return true }
+    }
+    if (code == KeyEvent.KEYCODE_TV_ZOOM_MODE) { if (first && !browsing) fit.next(); return true }
     if (Keys.held(event, { if (!browsing) nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE) }) { finish(); Bridge.emit("remote-action", "\"simple\"") }) return true
     if (code in COLOURS && Keys.custom[Keys.id(event)].let { it == null || it == "default" }) {
       if (first) if (browsing) browse?.colour(code) else colour(code)
@@ -1078,6 +1099,7 @@ class TunerActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    fit.stop()
     handler.removeCallbacksAndMessages(null)
     letGoOfTuner()
     dropNet()

@@ -43,9 +43,11 @@ export function tunerChannels() {
 }
 
 /** The internet player's channel menu, in the interface's language. */
-export const playerWords = (t, label) => ({ list: label || t("Channels"), fav: t("Favourite"), subs: t("Subtitles"), sound: t("Sound"), search: t("Search"), none: t("No channels found."), lang: document.documentElement.lang });
+export const playerWords = (t, label) => ({ list: label || t("Channels"), fav: t("Favourite"), subs: t("Subtitles"), sound: t("Sound"), search: t("Search"), none: t("No channels found."), ...fitWords(t), lang: document.documentElement.lang });
 
 const dish = (c) => ({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name, radio: !!c.radio });
+/** The ways to fill black bars at the sides (Fit.kt). */
+const fitWords = (t) => ({ fit_fill: t("Fills the screen"), fit_stretch: t("Wider, nothing cut off"), fit_zoom: t("Zoomed in"), fit_plain: t("As it's sent"), fit_hint: t("Hold OK: picture size") });
 const words = (t) => ({
   allLabel: t("Satellite"),
   lang: document.documentElement.lang,
@@ -60,6 +62,7 @@ const words = (t) => ({
   checking: t("Checking the channels"),
   next: t("Next"),
   tuning: t("Tuning…"),
+  ...fitWords(t),
   no_signal: t("No signal. Check the dish cable, or scan again in the TV's settings."),
   no_cable: t("The dish cable isn't connected to the TV."),
   encrypted: t("This channel is encrypted (it needs an active card)."),

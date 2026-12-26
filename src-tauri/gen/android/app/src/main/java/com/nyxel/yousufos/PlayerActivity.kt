@@ -167,6 +167,7 @@ class PlayerActivity : ComponentActivity() {
     setContentView(root)
 
     player.addListener(object : Player.Listener {
+      override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) { if (live) fit.size(v.width, v.height, v.pixelWidthHeightRatio) }
       override fun onPlayerError(error: PlaybackException) {
         failed = true
         if (live) {
@@ -268,12 +269,15 @@ class PlayerActivity : ComponentActivity() {
     player.prepare()
     player.playWhenReady = true
     showLabel("${channel + 1}  ${c.optString("name")}")
+    (view.videoSurfaceView as? android.view.SurfaceView)?.let { fit.small(false); fit.channel(c.optString("url"), it, it) }
     Bridge.emit("player-channel", JSONObject().put("index", channel).put("name", c.optString("name")).toString())
   }
 
   // ------------------------------------------------------------- the channel menu (OK) and coloured buttons
   private var panel: ChannelPanel? = null
   private val favs = HashSet<String>()
+  private val fit by lazy { Fit(this, { showToast(it, 2600) }, { k -> word(k, mapOf("fit_fill" to "Fills the screen", "fit_stretch" to "Wider, nothing cut off", "fit_zoom" to "Zoomed in", "fit_plain" to "As it's sent")[k] ?: k) }) }
+  private var okHeld = false
   private fun word(k: String, d: String) = (req.optJSONObject("words")?.optString(k) ?: "").ifEmpty { d }
 
   private fun openPanel() {
@@ -494,6 +498,9 @@ class PlayerActivity : ComponentActivity() {
         }
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
           // Live TV: the channel menu (on release, so the same press can't choose).
+          if (live && down && event.repeatCount == 0) okHeld = false
+          if (live && down && !okHeld && event.repeatCount > 0 && event.eventTime - event.downTime >= 600 && !req.optBoolean("big")) { okHeld = true; fit.next() }
+          if (live && okHeld) return true
           if (live && channels.length() > 1) {
             if (!down) openPanel()
             return true
@@ -572,6 +579,7 @@ class PlayerActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    fit.stop()
     handler.removeCallbacksAndMessages(null)
     report()
     if (Bridge.player === this) Bridge.player = null

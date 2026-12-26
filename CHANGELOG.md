@@ -6,6 +6,21 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.8.0 · 27 December 2026
+
+**A page for updates**
+- Settings has its own Updates entry, and it opens a full page: the new version in large numbers, a progress bar with megabytes and the time left, and each step as it's done.
+- What's coming is listed next to it. While the update downloads, the list goes through it one thing after another.
+- It shows everything since the version this TV has, not only the last one. When there's nothing new, it shows what came with the last few.
+- When an update installs by itself, this page says so before YousufOS closes and opens again, and a short message says which version it is now.
+
+**Black bars at the sides**
+- Hold OK while watching a channel: Fills the screen, Wider (nothing cut off), Zoomed in, or As it's sent. The TV remembers it for each channel.
+- Internet channels are looked at, and widened by themselves when they have bars, also when the bars are part of the picture.
+
+**Fixed**
+- The update's progress in Settings was lost when leaving the section.
+
 ## 3.7.0 · 26 December 2026
 
 **Falcon Mode draws everything**
