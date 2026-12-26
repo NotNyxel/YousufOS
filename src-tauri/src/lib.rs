@@ -19,8 +19,8 @@ mod monitor;
 mod cdp;
 #[cfg_attr(mobile, path = "mobile/embed.rs")]
 mod embed;
-#[cfg_attr(mobile, path = "mobile/gamepad.rs")]
 mod game;
+#[cfg_attr(mobile, path = "mobile/gamepad.rs")]
 mod gamepad;
 mod media;
 mod player;

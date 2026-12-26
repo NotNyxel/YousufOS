@@ -6,6 +6,10 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.11.1 · 26 December 2026
+
+- **The phone games on Android TV.** 2.11.0 came out without its Android package; this one has it. A release now only goes out when the TV's package is in it.
+
 ## 2.11.0 · 26 December 2026
 
 **Play together with your phones.** Open *Games* on the TV and scan the code: the phone is the controller. Nothing to install and no pairing, so visitors can join too; up to eight players on the home Wi-Fi.

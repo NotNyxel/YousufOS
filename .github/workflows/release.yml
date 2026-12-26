@@ -190,8 +190,8 @@ jobs:
 
   publish:
     needs: [check, deb, android, windows]
-    # The release goes out with whatever built (the laptop .deb is a must).
-    if: ${{ !cancelled() && needs.deb.result == 'success' }}
+    # The release goes out with whatever built (the .deb and the TV's .apk are a must).
+    if: ${{ !cancelled() && needs.deb.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
