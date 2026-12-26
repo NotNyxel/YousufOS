@@ -492,6 +492,7 @@ class TunerActivity : ComponentActivity() {
       if (code == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) finish()
       return true
     }
+    if (Keys.held(event, { nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE) }) { finish(); Bridge.emit("remote-action", "\"simple\"") }) return true
     if (code in COLOURS && Keys.custom[Keys.id(event)].let { it == null || it == "default" }) {
       if (first) colour(code)
       return true

@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.8.2 · 26 December 2026
+
+- **One button, two jobs**: a remote button can be set to *Subtitles, hold for Simple mode* (Settings → System → Remote buttons). A quick press changes the subtitles while something plays; holding it for a second switches Simple mode, so nobody does that by accident. A subtitle button that was already set to Simple mode changes to this by itself.
+- *Work in every app* says so when the TV keeps switching it off.
+
 ## 2.8.1 · 26 December 2026
 
 - **The remote's set-up buttons stay on.** Android can switch YousufOS's button service off, for example when the TV force-stops the app. YousufOS now turns it back on by itself when it's allowed to (the adb permission). *Work in every app* (Settings → System → Remote buttons) can now also turn it off, and then it stays off.

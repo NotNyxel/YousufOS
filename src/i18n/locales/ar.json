@@ -1515,5 +1515,8 @@
   "A button anyone can press when something goes wrong: your phone gets the details": "زر يضغطه أي شخص عند حدوث مشكلة، فتصل التفاصيل إلى هاتفك",
   "Kept in memory and thrown away unless someone sends a report. Never other apps, and nothing while a PIN or password is typed": "تبقى في الذاكرة وتُحذف ما لم يُرسل بلاغ. لا تشمل التطبيقات الأخرى ولا وقت كتابة الرموز وكلمات المرور",
   "Report a bug now": "أبلغ عن مشكلة الآن",
-  "On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off": "مفعّل: تعمل أزرارك أيضًا داخل YouTube وNetflix والتطبيقات الأخرى. اضغط لإيقافه"
+  "On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off": "مفعّل: تعمل أزرارك أيضًا داخل YouTube وNetflix والتطبيقات الأخرى. اضغط لإيقافه",
+  "Subtitles, hold for Simple mode": "الترجمة، ومع الضغط المطوّل الوضع البسيط",
+  "Subtitles work while something plays. Hold for Simple mode": "تعمل الترجمة أثناء تشغيل شيء. اضغط مطوّلًا للوضع البسيط",
+  "This TV keeps switching it off. Your buttons still work inside YousufOS": "هذا التلفاز يوقفها في كل مرة. ما زالت أزرارك تعمل داخل YousufOS"
 }

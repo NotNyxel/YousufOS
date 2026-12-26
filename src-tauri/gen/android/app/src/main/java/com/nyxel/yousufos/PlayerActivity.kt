@@ -407,6 +407,7 @@ class PlayerActivity : ComponentActivity() {
     val down = event.action == KeyEvent.ACTION_DOWN
     val controls = view.isControllerFullyVisible
     // Live TV, Apps, Kids...: leave the video and go there.
+    if (Keys.held(event, { nextTrack(C.TRACK_TYPE_TEXT) }) { close(); Bridge.emit("remote-action", "\"simple\"") }) return true
     val action = Keys.action(event)
     if (action != null) {
       if (down && event.repeatCount == 0) {

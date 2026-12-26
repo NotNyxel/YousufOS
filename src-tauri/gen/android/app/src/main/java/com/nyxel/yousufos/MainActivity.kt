@@ -207,6 +207,7 @@ class MainActivity : TauriActivity() {
       Keys.learned = null
       return true
     }
+    if (Keys.held(event, { Bridge.emit("subs-hint", "{}") }) { Bridge.emit("remote-action", "\"simple\"") }) return true
     val action = Keys.action(event)
     if (action != null) {
       if (first) Bridge.emit("remote-action", org.json.JSONObject.quote(action))
@@ -267,9 +268,27 @@ object Keys {
   private val FIXED_IDS = FIXED.map { "k$it" }.toSet()
   fun fixed(e: KeyEvent) = id(e) in FIXED_IDS
 
+  /** A button with two jobs: a quick press for subtitles, held for Simple mode. */
+  private const val HOLD = "subs-simple"
+  private val main = android.os.Handler(android.os.Looper.getMainLooper())
+  private var waiting: Runnable? = null
+  /** True when the press belongs to such a button. The longest quick press on an IR remote is about 0.3 s. */
+  fun held(e: KeyEvent, quick: () -> Unit, long: () -> Unit): Boolean {
+    if (custom[id(e)] != HOLD) return false
+    if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+      waiting?.let { main.removeCallbacks(it) }
+      waiting = Runnable { waiting = null; long() }.also { main.postDelayed(it, 800) }
+    } else if (e.action == KeyEvent.ACTION_UP) {
+      // Nothing waiting: it was held, and that's done.
+      waiting?.let { main.removeCallbacks(it); waiting = null; if (!e.isCanceled) quick() }
+    }
+    return true
+  }
+
   /** What a button does over any app (KeyService): only set-up ones, and Simple mode's. */
   fun everywhere(e: KeyEvent): String? {
     val c = custom[id(e)]
+    if (c == HOLD) return null // the screens handle it (held)
     if (c != null && c != "default") return c
     return if (simpleButton(e)) "simple" else null
   }

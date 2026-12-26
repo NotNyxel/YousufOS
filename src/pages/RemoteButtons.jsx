@@ -11,6 +11,7 @@ import { useI18n } from "../lib/settings-store";
 const ACTIONS = [
   { value: "default", label: "Its usual function" },
   { value: "simple", label: "Simple mode on / off" },
+  { value: "subs-simple", label: "Subtitles, hold for Simple mode" },
   { value: "call", label: "Report a bug" },
   { value: "livetv", label: "Live TV" },
   { value: "layout", label: "Next layout" },
@@ -64,6 +65,7 @@ export default function RemoteButtons({ settings, update, action = "default" }) 
   const timer = useRef();
   const [everywhere, setEverywhere] = useState(() => isAndroid() && !!android().keyServiceOn?.());
   const [stuck, setStuck] = useState(false);
+  const [refused, setRefused] = useState(false); // allowed, but the TV switches it off again
   const [testing, setTesting] = useState(false);
   const able = isAndroid() && typeof android().learnKey === "function";
   useEffect(() => {
@@ -106,14 +108,19 @@ export default function RemoteButtons({ settings, update, action = "default" }) 
       <ActionRow
         label="Work in every app"
         Icon={ShieldCheck}
-        hint={everywhere ? t("On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off") : stuck ? t("Turn on “YousufOS remote buttons” in the list that opened, then come back") : t("Off: press to turn it on. Needed for the Google Assistant button")}
+        hint={everywhere ? t("On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off") : refused ? t("This TV keeps switching it off. Your buttons still work inside YousufOS") : stuck ? t("Turn on “YousufOS remote buttons” in the list that opened, then come back") : t("Off: press to turn it on. Needed for the Google Assistant button")}
         onAction={() => {
           if (everywhere) {
             android().keyServiceDisable?.();
             setTimeout(() => setEverywhere(!!android().keyServiceOn()), 800);
             return;
           }
-          if (android().keyServiceEnable()) setTimeout(() => setEverywhere(!!android().keyServiceOn()), 1500);
+          if (android().keyServiceEnable())
+            setTimeout(() => {
+              const on = !!android().keyServiceOn();
+              setEverywhere(on);
+              setRefused(!on);
+            }, 3000);
           else {
             setStuck(true);
             android().openSettings("accessibility");

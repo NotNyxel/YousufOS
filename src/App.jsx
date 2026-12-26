@@ -683,6 +683,20 @@ export default function App() {
   const [sleepDark, setSleepDark] = useState(false);
   // The TV remote's own buttons (Live TV, Apps, profile...) and the ones set up in Settings.
   const remoteKeys = settings.remote?.keys;
+  // The subtitle button, set up as Simple mode before 2.8.2: held for that from now on, so it does subtitles too.
+  const heldDone = !!settings.remote?.held;
+  useEffect(() => {
+    if (!loaded || heldDone || !isAndroid()) return;
+    update("remote", (r = {}) => ({
+      ...r,
+      held: true,
+      keys: Object.fromEntries(Object.entries(r.keys || {}).map(([id, k]) => [id, k.action === "simple" && (id === "k175" || /caption|subt/i.test(k.name || "")) ? { ...k, action: "subs-simple" } : k])),
+    }));
+  }, [loaded, heldDone, update]);
+  useEffect(() => {
+    const off = listen("subs-hint", () => setToast(t("Subtitles work while something plays. Hold for Simple mode")));
+    return () => off.then((f) => f());
+  }, [t]);
   useEffect(() => {
     if (!isAndroid() || !android().setRemoteKeys) return;
     android().setRemoteKeys(JSON.stringify(Object.fromEntries(Object.entries(remoteKeys || {}).filter(([, k]) => k.action !== "remove").map(([id, k]) => [id, k.action]))));
