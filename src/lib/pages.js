@@ -32,7 +32,7 @@ export function loadPage(name) {
 }
 
 /** The pages most likely to be opened, one by one, while nothing else is going on. */
-export function loadAhead() {
+export function loadAhead(then) {
   let stop = false;
   const idle = () => new Promise((ok) => ("requestIdleCallback" in window ? requestIdleCallback(ok, { timeout: 4000 }) : setTimeout(ok, 500)));
   (async () => {
@@ -41,6 +41,7 @@ export function loadAhead() {
       if (stop) return;
       await idle();
       await loadPage(name).catch(() => {});
+      if (!stop && ready.has(name)) await then?.(name);
       await new Promise((ok) => setTimeout(ok, 400));
     }
   })();

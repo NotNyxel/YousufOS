@@ -94,7 +94,7 @@ export default function SpeedRun({ go, onDone }) {
       <div data-speed className="pointer-events-none fixed bottom-[2rem] left-1/2 z-[90] -translate-x-1/2 rounded-full bg-black/85 px-[2rem] py-[0.8rem] text-[1.3rem] font-semibold text-white">{t("Speed test: the TV is pressing the buttons itself. Please wait…")}</div>
     ) : (
       <div data-speed data-nav-scope className="fixed inset-0 z-[90] overflow-hidden bg-black/60">
-        <div ref={box} className="grid grid-cols-6 gap-[1.1rem] p-[3rem]">
+        <div ref={box} style={{ willChange: "transform" }} className="grid grid-cols-6 gap-[1.1rem] p-[3rem]">
           {Array.from({ length: 72 }, (_, i) => <div key={i} className="glass-strong h-[11rem] rounded-[1.1rem] p-[1.2rem] text-[1.2rem] font-semibold">{i + 1}</div>)}
         </div>
       </div>

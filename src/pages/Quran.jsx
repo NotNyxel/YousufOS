@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { BookOpen, Bookmark, Headphones, Play, WifiOff } from "lucide-react";
 import { invoke, isTauri } from "../lib/platform";
-import { loadQuran, refOf, arabicDigits } from "../quran/data";
+import { loadQuran, quranReady, refOf, arabicDigits } from "../quran/data";
 import { reciter as findReciter } from "../quran/reciters";
 import { play as playRecitation } from "../quran/audio";
 import Reader from "../quran/Reader";
@@ -17,7 +17,7 @@ const TABS = [
 
 function Quran({ settings, update, open, onOpened }) {
   const { t, lang } = useI18n();
-  const [q, setQ] = useState(null);
+  const [q, setQ] = useState(quranReady);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("surahs");
   // Verses of the chosen reciter on this TV (to suggest downloading for offline).
@@ -47,7 +47,7 @@ function Quran({ settings, update, open, onOpened }) {
   if (!q) return <div className="p-[9rem] text-[1.3rem] text-ink-dim">{t("Loading")}…</div>;
 
   return (
-    <div className="flex h-full flex-col ps-[9rem] pe-[4rem] pt-[3.6rem]">
+    <div data-keep={reader ? "no" : undefined} className="flex h-full flex-col ps-[9rem] pe-[4rem] pt-[3.6rem]">
       <div className="flex items-end justify-between gap-[2rem]">
         <div>
           <div className="text-[1rem] font-semibold uppercase tracking-[0.2em] text-accent">{t("The Noble Qur'an")}</div>

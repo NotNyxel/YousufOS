@@ -586,7 +586,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
   };
 
   return (
-    <div className="flex h-full gap-[2.5rem] pb-[3rem] ps-[9rem] pe-[4rem] pt-[4rem]">
+    <div data-keep={query ? "no" : undefined} className="flex h-full gap-[2.5rem] pb-[3rem] ps-[9rem] pe-[4rem] pt-[4rem]">
       <div className="flex w-[20rem] shrink-0 flex-col" data-nav-trap="y">
         <div className="mb-[1.2rem] flex items-center justify-between gap-[0.8rem]">
           <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Settings")}</h1>

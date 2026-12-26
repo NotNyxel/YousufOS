@@ -461,7 +461,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   });
 
   return (
-    <div className="flex h-full flex-col pb-[2rem] ps-[9rem] pe-[4rem] pt-[3.5rem]">
+    <div data-keep={query || playing !== null || menuFor !== null ? "no" : undefined} className="flex h-full flex-col pb-[2rem] ps-[9rem] pe-[4rem] pt-[3.5rem]">
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Live TV")}</h1>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Background from "./components/Background";
 import Sidebar from "./components/Sidebar";
 import TopNav from "./layouts/TopNav";
@@ -80,6 +80,10 @@ const SIMPLE_PAGES = ["home", "quran", "prayer"];
 const FIXED_KEYS = /^k(3|4|[7-9]|1\d|2[0-6]|66|160|164|177)$/;
 // Ctrl+1, Ctrl+2... on a PC.
 const PC_PAGES = ["home", "livetv", "apps", "games", "prayer", "quran", "cameras", "news", "settings"];
+
+const KEEP = ["home", "livetv", "apps", "prayer", "quran", "settings"];
+/** What's inside is drawn again only while it's showing. */
+const Still = memo(({ children }) => children, (_, next) => !next.on);
 
 export default function App() {
   const { settings, update, replace, accent, apps: catalogApps, loaded, i18n } = useSettings();
@@ -296,7 +300,9 @@ export default function App() {
     if (allowedRef.current && !allowedRef.current.includes(p)) p = "home";
     if (sec) setSection(sec);
     if (p === pageRef.current) {
-      restoreMain();
+      // Already here, another section: its name in the list takes the highlight.
+      if (sec) requestAnimationFrame(() => focusEl(document.querySelector(`[data-main] [data-settings-section="${sec}"]`)));
+      else restoreMain();
       return;
     }
     pendingFocus.current = p;
@@ -337,7 +343,29 @@ export default function App() {
       cancelAnimationFrame(id);
     };
   }, [page, loaded, layout.id]);
-  useEffect(() => (loaded ? loadAhead() : undefined), [loaded]);
+  // The main pages stay built behind the one that's showing, so opening one is
+  // showing it, not making it. Made ahead, one at a time, while nobody is
+  // pressing anything, and only with memory to spare.
+  const [kept, setKept] = useState(["home"]);
+  const roomy = () => !isAndroid() || !android().freeMemory || (+android().freeMemory() || 0) > 260;
+  useEffect(() => {
+    if (!loaded) return;
+    let alive = true;
+    const quiet = async () => {
+      do await new Promise((r) => setTimeout(r, 900));
+      while (alive && (Date.now() - lastInput.current < 2500 || document.hidden));
+    };
+    const stop = loadAhead(async (name) => {
+      if (!KEEP.includes(name)) return;
+      if (name === "quran") await loadQuran().catch(() => {});
+      await quiet();
+      if (alive && roomy()) setKept((l) => (l.includes(name) ? l : [...l, name]));
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [loaded]);
   // When the home screen was first on screen (the speed test shows it).
   useEffect(() => {
     if (loaded) requestAnimationFrame(() => requestAnimationFrame(() => (window.__yosStarted ??= performance.now())));
@@ -757,6 +785,19 @@ export default function App() {
   if (unlocked && page !== "settings") setUnlocked(false);
   // A page the Kids profile doesn't have shows Home instead.
   const shownPage = (kidsOn && !kidsPages.includes(page)) || (simpleOn && !SIMPLE_PAGES.includes(page)) ? "home" : page;
+  // Leaving a page: kept for next time, unless it was in the middle of
+  // something (a search, a window that was open).
+  const wasShown = useRef(shownPage);
+  useEffect(() => {
+    const old = wasShown.current;
+    if (old === shownPage) return;
+    wasShown.current = shownPage;
+    const busy = document.querySelector(`[data-body="${old}"] [data-keep="no"]`) || document.querySelector("[data-nav-scope]");
+    setKept((l) => {
+      const next = [...l.filter((id) => id !== old || (KEEP.includes(id) && !busy)), ...[old, shownPage].filter((id, i) => KEEP.includes(id) && !l.includes(id) && (i || !busy) && roomy())];
+      return next.join() === l.join() ? l : next;
+    });
+  }, [shownPage]);
   const setKids = useCallback(
     (on) => {
       update("kids.active", on);
@@ -1457,11 +1498,20 @@ export default function App() {
         now={t("in {time}", { time: formatCountdown(schedule.next.time - minute * 60000, t) })}
       />}
 
-      <main data-main className="relative z-10 flex h-full flex-col">
-        <div key={shownPage} data-shown={shownPage} className="page-in min-h-0 flex-1">
-          {pages[shownPage]}
-        </div>
-        {shownPage === "home" && layout.ticker && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
+      <main className="relative z-10 h-full">
+        {(kept.includes(shownPage) ? kept : [...kept, shownPage]).map((id) => {
+          const on = id === shownPage;
+          return (
+            <Activity key={id === "home" && simpleOn ? "simple" : id} mode={on ? "visible" : "hidden"}>
+              <div data-main={on || undefined} data-body={id} className="page-body flex h-full flex-col">
+                <div data-shown={on ? id : undefined} className="page-in min-h-0 flex-1">
+                  <Still on={on}>{pages[id]}</Still>
+                </div>
+                {on && id === "home" && layout.ticker && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
+              </div>
+            </Activity>
+          );
+        })}
       </main>
 
       {toast && (

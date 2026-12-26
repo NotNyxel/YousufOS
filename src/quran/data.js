@@ -9,6 +9,9 @@ const API = "https://api.alquran.cloud/v1";
 let quranPromise = null;
 // { surahs: [{ n, ar, en, meaning, medinan, count, start }], ayahs: [{ text, juz, page, hizb, sajda }],
 //   pageStart: [global index of first verse on each page], juzStart, bismillah }
+/** The text when it has been read already, else null. */
+let quranNow = null;
+export const quranReady = () => quranNow;
 export function loadQuran() {
   if (!quranPromise) {
     quranPromise = fetch("/quran/quran.json")
@@ -30,7 +33,7 @@ export function loadQuran() {
         // Which surah each verse belongs to.
         const surahOf = new Uint8Array(TOTAL);
         surahs.forEach((s) => surahOf.fill(s.n, s.start, s.start + s.count));
-        return { surahs, ayahs, pageStart, juzStart, surahOf, bismillah: d.meta.bismillah };
+        return (quranNow = { surahs, ayahs, pageStart, juzStart, surahOf, bismillah: d.meta.bismillah });
       })
       .catch((e) => {
         quranPromise = null;

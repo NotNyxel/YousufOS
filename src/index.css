@@ -150,7 +150,7 @@ nav[data-sidebar]:focus-within .side-label {
 }
 
 /* Page shells never scroll sideways (only real lists scroll). */
-[data-main] {
+.page-body {
   overflow: hidden;
   overflow: clip;
 }
@@ -277,11 +277,11 @@ nav[data-sidebar]:focus-within .side-label {
 /* ---- Layouts (src/layouts) ------------------------------------------------
    Pages are written for the rail at the side: with a menu on top, or none,
    the room it needed goes back to them. */
-[data-bar="top"] [data-main] { padding-top: 6.4rem; }
-[data-bar="top"] [data-main] [class*="ps-[9rem]"],
-[data-bar="none"] [data-main] [class*="ps-[9rem]"] { padding-inline-start: 5rem; }
-[data-bar="top"] [data-main] [class*="pt-[3.5rem]"],
-[data-bar="top"] [data-main] [class*="pt-[4rem]"] { padding-top: 1.2rem; }
+[data-bar="top"] .page-body { padding-top: 6.4rem; }
+[data-bar="top"] .page-body [class*="ps-[9rem]"],
+[data-bar="none"] .page-body [class*="ps-[9rem]"] { padding-inline-start: 5rem; }
+[data-bar="top"] .page-body [class*="pt-[3.5rem]"],
+[data-bar="top"] .page-body [class*="pt-[4rem]"] { padding-top: 1.2rem; }
 .layout-bleed > section { padding-inline: 0 !important; }
 
 [data-layout="cinema"] .focus-row:focus { transform: scale(1.04); }
@@ -320,4 +320,4 @@ nav[data-sidebar]:focus-within .side-label {
 .calm-word:focus { transform: scale(1.12); }
 .calm-veil { position: fixed; inset: 0; z-index: -1; background: linear-gradient(to top, color-mix(in srgb, var(--canvas) 74%, transparent), color-mix(in srgb, var(--canvas) 18%, transparent) 70%); }
 [data-scheme="light"] .calm-veil { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
-[data-bar="none"] [data-main] [class*="ps-[8.5rem]"] { padding-inline-start: 5rem; }
+[data-bar="none"] .page-body [class*="ps-[8.5rem]"] { padding-inline-start: 5rem; }

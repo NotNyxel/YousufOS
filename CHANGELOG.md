@@ -6,6 +6,14 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.0.1 · 26 December 2026
+
+From the first speed test on a real TV:
+
+- **Pages open much faster.** Home, Live TV, Apps, Prayer, Qur'an and Settings stay ready behind the one that's showing, instead of being built again each time. They're made ahead while nobody is pressing anything, and only when the TV has memory to spare.
+- The moving wall in the speed test is fair to TVs with little memory now: Android had it painted anew for every frame, which none of the real pages do. Its number can't be compared with older versions.
+- Opening a section of the settings from elsewhere puts the highlight on that section.
+
 ## 3.0.0 · 26 December 2026
 
 **Lighter and smoother**, above all on TVs with a weak graphics chip (*Visual effects: Performance*, the usual setting on Android TV):
