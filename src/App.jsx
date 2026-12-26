@@ -61,7 +61,8 @@ import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
-import { applyTheme } from "./lib/themes";
+import { useBackdrop } from "./lib/backdrop";
+import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
 import { ISTIGHFAR, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
 
@@ -205,6 +206,9 @@ export default function App() {
     root.dataset.layout = simpleOn ? "simple" : layout.id;
     root.dataset.bar = simpleOn ? "none" : layout.nav;
   }, [layout.id, layout.nav, simpleOn]);
+
+  const look = themeOf(settings.theme);
+  useBackdrop(settings.fun?.sky ? "" : wallpaper?.url, look.canvas, look.scheme === "light", settings.effects === "performance");
 
   // ---- Language ------------------------------------------------------------
   useEffect(() => {

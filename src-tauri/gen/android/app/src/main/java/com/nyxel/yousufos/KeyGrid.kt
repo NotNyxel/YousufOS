@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.view.KeyEvent
 import android.view.View
 
@@ -26,7 +25,7 @@ class KeyGrid(ctx: Context, private var arabic: Boolean) : View(ctx) {
   private fun side(col: Int) = if (arabic) cols - 1 - col else col
   private var x = if (arabic) cols - 1 else 0
   private var y = 0
-  private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+  private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Fonts.get(ctx, true)[1] }
   private val back = Paint(Paint.ANTI_ALIAS_FLAG)
 
   private fun bottom() = listOf("␣", "⌫", if (arabic) "ABC" else "أبج")

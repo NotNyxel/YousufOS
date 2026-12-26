@@ -40,7 +40,7 @@ function TopNav({ page, onPreview, onChoose, clock, kids, onExitKids, sleepLabel
         {item("sleep", <MoonStar className="h-[1.4rem] w-[1.4rem]" />, t("Sleep timer"), onSleep)}
         {kids ? item("exitkids", <Lock className="h-[1.4rem] w-[1.4rem]" />, t("Leave Kids profile"), onExitKids) : item("settings", <Settings className="h-[1.4rem] w-[1.4rem]" />, t("Settings"))}
       </div>
-      <div className="tabular w-[14rem] text-end text-[1.6rem] font-semibold text-ink">{clock}</div>
+      <div data-clock className="tabular w-[14rem] text-end text-[1.6rem] font-semibold text-ink">{clock}</div>
     </nav>
   );
 }

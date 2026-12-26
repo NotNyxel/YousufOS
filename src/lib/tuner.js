@@ -77,7 +77,7 @@ const hex = (rgb) => "#" + rgb.trim().split(/[\s,]+/).slice(0, 3).map((n) => (+n
 /** A channel as the native list wants it. */
 const row = (c) => ({ ...(c.tuner ? dish(c) : { number: "", name: c.name, radio: !!c.radio, ...(c.ua ? { ua: c.ua } : {}), ...(c.group ? { group: c.group } : {}) }), url: c.url, ...(c.logo ? { logo: c.logo, light: !!c.light } : {}) });
 
-const kind = (s) => ({ id: s.id, label: s.label, ...(s.channels ? { ids: s.channels.map((c) => c.tuner.id) } : {}) });
+const kind = (s) => ({ id: s.id, label: s.label, icon: s.icon || "", ...(s.channels ? { ids: s.channels.map((c) => c.tuner.id) } : {}) });
 /** More categories, or logos, than when it was opened. */
 export const browseSources = (sources, every) => android().tvBrowseSources(JSON.stringify({ sources: sources.map(kind), all: every.map(row) }));
 
@@ -85,13 +85,13 @@ export const browseSources = (sources, every) => android().tvBrowseSources(JSON.
  * Opens it. sources: [{id, label, channels?}] (channels: only the dish's, known already);
  * custom: your own categories [{id, name, urls}].
  */
-export function openBrowse({ settings, t, lang, dir, locale, sources, source, every, groups, custom, proxy, keys }) {
+export function openBrowse({ settings, t, lang, dir, locale, sources, source, every, groups, custom, proxy, keys, at, backdrop }) {
   const css = getComputedStyle(document.documentElement);
   const v = (k) => css.getPropertyValue(k).trim();
   const iptv = settings.iptv || {};
   android().tvBrowse(JSON.stringify({
     u: parseFloat(css.fontSize) * (window.devicePixelRatio || 1),
-    dir, lang, locale,
+    dir, lang, locale, at, backdrop,
     colors: { canvas: v("--canvas"), ink: hex(v("--ink-rgb")), accent: v("--accent") },
     ourFont: !settings.uiFont || settings.uiFont === "manrope",
     clock24: !!settings.clock24,

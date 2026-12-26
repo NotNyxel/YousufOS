@@ -64,7 +64,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     fun close(to: String)
   }
 
-  private class Source(val id: String, val label: String, var list: List<JSONObject>?) {
+  private class Source(val id: String, val label: String, val icon: String, var list: List<JSONObject>?) {
     var note = ""
     var action = ""
   }
@@ -145,8 +145,21 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     val p = if (lit) catLit else if (i == at + 1 && !cats.active) catHere else catPaint
     val s = if (i == 0) w("search") else sources[i - 1].label
     val W = cats.width.toFloat()
-    put(c, catCuts.getOrPut(i) { TextUtils.ellipsize(s, p, W - r(2.2f), TextUtils.TruncateAt.END).toString() }, r(1.1f), mid(y, h, p), W, p)
+    var x = r(1.1f)
+    Icons.get(if (i == 0) "search" else sources[i - 1].icon)?.let { path ->
+      val k = r(1.3f) / 24f
+      line.color = p.color
+      line.strokeWidth = 2f
+      c.save()
+      c.translate(if (rtl) W - x - r(1.3f) else x, y + (h - r(1.3f)) / 2)
+      c.scale(k, k)
+      c.drawPath(path, line)
+      c.restore()
+      x += r(2.1f)
+    }
+    put(c, catCuts.getOrPut(i) { TextUtils.ellipsize(s, p, W - x - r(1.1f), TextUtils.TruncateAt.END).toString() }, x, mid(y, h, p), W, p)
   }
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
   private val catCuts = HashMap<Int, String>()
 
   private fun paintChannel(c: Canvas, i: Int, y: Float, lit: Boolean) {
@@ -222,6 +235,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
 
   /** Where the small picture goes, in pixels. */
   val slot = RectF()
+  val ground: Int get() = canvasColor
 
 
   // ------------------------------------------------------------- sources
@@ -233,7 +247,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
       val s = ss.getJSONObject(i)
       val ids = s.optJSONArray("ids")
       val old = had[s.optString("id")]
-      sources.add(Source(s.optString("id"), s.optString("label"), ids?.let { a -> (0 until a.length()).mapNotNull { k -> byId[a.getLong(k)] } } ?: old?.list).also {
+      sources.add(Source(s.optString("id"), s.optString("label"), s.optString("icon"), ids?.let { a -> (0 until a.length()).mapNotNull { k -> byId[a.getLong(k)] } } ?: old?.list).also {
         it.note = old?.note ?: ""
         it.action = old?.action ?: ""
       })
@@ -633,7 +647,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
   // Last, once everything above it has been made.
   init {
     layoutDirection = if (rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-    setBackgroundColor(canvasColor)
+    addView(Backdrop.Piece(context, 0, 0, canvasColor), LayoutParams(MATCH, MATCH))
     read(o.optJSONArray("sources") ?: JSONArray(), all)
     at = sources.indexOfFirst { it.id == o.optString("source") }.coerceAtLeast(0)
 
@@ -648,18 +662,21 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     val W = resources.displayMetrics.widthPixels.toFloat()
     val H = resources.displayMetrics.heightPixels.toFloat()
     // Measured from the start side; mirrored for Arabic by the layout direction.
-    fun place(v: View, x: Float, y: Float, w: Int, h: Int) = addView(v, LayoutParams(w, h, Gravity.TOP or Gravity.START).apply { marginStart = x.toInt(); topMargin = y.toInt() })
-    val top = r(3.5f)
-    val below = r(7.5f)
-    val catX = r(3.6f)
-    val catW = r(18.5f)
-    val listX = catX + catW + r(2.0f)
-    val infoW = r(28.6f)
-    val infoX = W - r(3.4f) - infoW
-    val listW = infoX - r(4.4f) - listX
+    fun place(v: View, x: Float, y: Float, w: Int, h: Int) = addView(v, LayoutParams(w, h, Gravity.TOP or Gravity.START).apply { marginStart = kotlin.math.round(x).toInt(); topMargin = kotlin.math.round(y).toInt() })
+    // Exactly where the page behind has them: {title, cats, list, info}: [x from the start side, y, width].
+    val at0 = o.optJSONObject("at") ?: JSONObject()
+    fun spot(k: String, i: Int, d: Float) = at0.optJSONArray(k)?.optDouble(i, d.toDouble())?.toFloat() ?: d
+    val top = spot("title", 1, r(3.5f))
+    val below = spot("cats", 1, r(7.5f))
+    val catX = spot("cats", 0, r(9f))
+    val catW = spot("cats", 2, r(18.5f))
+    val listX = spot("list", 0, r(29.9f))
+    val infoW = spot("info", 2, r(28.6f))
+    val infoX = spot("info", 0, W - r(3.4f) - infoW)
+    val listW = spot("list", 2, infoX - r(4.4f) - listX)
     val deep = H - below - r(1.6f)
     val whole = { h: Float -> (kotlin.math.floor(deep / h) * h).toInt() }
-    place(text(2.4f, 2, ink).apply { text = w("title") }, catX + r(1.1f), top + r(0.2f), catW.toInt(), WRAP)
+    place(text(2.4f, 2, ink).apply { text = w("title") }, catX + r(1.1f), top - r(0.09f), catW.toInt(), WRAP)
     place(cats, catX, below, catW.toInt(), whole(catRow))
     place(LinearLayout(context).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -674,7 +691,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     val names = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
       addView(number)
-      addView(name.apply { setLineSpacing(0f, 1.12f) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ri(0.4f) })
+      addView(name.apply { setLineSpacing(0f, 1.12f) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = -ri(0.1f) })
     }
     val info = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
@@ -695,7 +712,10 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     place(info, infoX, top + r(0.4f), infoW.toInt(), WRAP)
     val ph = infoW * 9 / 16
     val py = H - r(2.4f) - r(2.5f) - ph
-    slot.set(if (rtl) W - infoX - infoW else infoX, py, if (rtl) W - infoX else infoX + infoW, py + ph)
+    // Whole pixels, or a line of the picture shows at its edges.
+    val sx = kotlin.math.round(if (rtl) W - infoX - infoW else infoX)
+    val sy = kotlin.math.round(py)
+    slot.set(sx, sy, sx + kotlin.math.round(infoW), sy + kotlin.math.round(ph))
     place(LinearLayout(context).apply {
       orientation = LinearLayout.HORIZONTAL
       addView(text(1.05f, 0, fade(ink, 0.7f)).apply { text = w("ok") }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -708,6 +728,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     cats.put(sources.size + 1, at + 1)
     list.active = true
     showSource()
+    describe()
   }
 
   override fun onDetachedFromWindow() {

@@ -6,6 +6,15 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.3.0 · 26 December 2026
+
+- **The wallpaper is back behind every page** on Android TV and wherever *Effects* is set to *Performance*: out of focus, dark enough to read on, and different with each photo. It's painted once per photo, so it costs the TV no more than the plain background that was there since 3.0.
+- **Live TV has one look** (Android TV). The page seen from the side menu and the native screen that opens in its place now have the same background, side menu, icons and positions. It also opens by itself once the highlight is on the page, even if something was in the way at first.
+- **No box around the preview.** Moving to another channel shows the page where the picture was, with nothing showing at the edges; the picture fades in when there is one.
+- **Going back from a channel**: a TV needs about half a second to make its picture smaller, so it no longer shows that. The list comes up first and the picture joins it once it fits.
+- The banner and the OK menu over a channel use the interface's own font.
+- **A new look for the Windows installer**, with its own pictures, words and icon.
+
 ## 3.2.1 · 26 December 2026
 
 - **Search in the OK menu** (Android TV): the green button. Letters appear beside the list and channels are found while you type, in English or Arabic, or by number with the remote's number keys. Left goes to the channels, OK opens one. It works for the dish and for internet channels. With the menu closed, green still changes subtitles, and so does the subtitles button.

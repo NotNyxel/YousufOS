@@ -86,28 +86,65 @@ function inCategory(cat, ch, on) {
 const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
 
 // Live TV on Android TV is a native screen (Browse.kt). This is what's behind it:
-// the same look standing still, for passing by in the side menu. Going in opens it.
-const Still = memo(function Still({ title, sources, active, label, channels, onOpen }) {
-  const item = "truncate rounded-[0.9rem] px-[1.1rem] py-[0.72rem] text-[1.25rem] font-semibold";
+// the same page standing still, for passing by in the side menu. Going in opens
+// the native one in its place, with everything where it is here.
+const SOURCE_ICONS = { search: Search, fav: Heart, recent: History, official: Radio, mine: FolderHeart };
+const Still = memo(function Still({ title, sources, active, label, total, channels, room, onOpen }) {
+  const ch = channels[0];
   return (
-    <button data-nav data-nav-default data-open-live onFocus={onOpen} onClick={onOpen} className="flex h-full w-full gap-[2.4rem] overflow-hidden pb-[2.4rem] ps-[9rem] pe-[3.4rem] pt-[3.5rem] text-start outline-none">
+    <button data-nav data-nav-default data-open-live onFocus={onOpen} onClick={onOpen}
+      onKeyDown={(e) => {
+        // It should be open already; if something was in the way, a press opens it.
+        if (!/^(Arrow(Up|Down)|Page)/.test(e.key)) return;
+        e.preventDefault();
+        onOpen();
+      }}
+      className="flex h-full w-full gap-[2.4rem] overflow-hidden pb-[2.4rem] ps-[9rem] pe-[3.4rem] pt-[3.5rem] text-start outline-none">
       <span className="flex w-[18.5rem] shrink-0 flex-col">
-        <span className="h-[4rem] shrink-0 px-[1.1rem] text-[2.4rem] font-bold leading-[3.2rem] tracking-tight">{title}</span>
-        {sources.map((s) => <span key={s.id} className={`${item} ${s.id === active ? "bg-accent/20 text-accent" : "text-ink-dim"}`}>{s.label}</span>)}
+        <span data-at-title className="h-[3.4rem] shrink-0 px-[1.1rem] text-[2.4rem] font-bold leading-[3.2rem] tracking-tight">{title}</span>
+        <span data-at-cats className="mt-[0.6rem] block min-h-0 flex-1 overflow-hidden">
+          {sources.map((s) => {
+            const Icon = SOURCE_ICONS[s.icon];
+            return (
+              <span key={s.id} className={`mb-[0.23rem] flex h-[3.12rem] items-center gap-[0.8rem] rounded-[0.9rem] px-[1.1rem] text-[1.25rem] font-semibold ${s.id === active ? "bg-accent/20 text-accent" : "text-ink-dim"}`}>
+                {Icon && <Icon className="h-[1.3rem] w-[1.3rem] shrink-0" />}<span className="truncate">{s.label}</span>
+              </span>
+            );
+          })}
+        </span>
       </span>
-      <span className="flex min-w-0 flex-1 flex-col px-[1.7rem]">
-        <span className="h-[4rem] shrink-0 pt-[1rem] text-[1.15rem] text-ink-dim">{label}</span>
-        {channels.map((c, i) => (
-          <span key={c.url} className="flex h-[4.1rem] shrink-0 items-center gap-[1.2rem]">
-            <span className="tabular w-[3.4rem] shrink-0 text-end text-[1.2rem] opacity-55">{c.number || i + 1}</span>
-            <span className="truncate text-[1.4rem] font-semibold"><bdi>{c.name}</bdi></span>
-          </span>
-        ))}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex h-[3.4rem] shrink-0 items-center justify-between px-[1.3rem] text-[1.15rem] text-ink-dim"><span className="truncate">{label}</span><span className="tabular">{total || ""}</span></span>
+        <span data-at-list className="mt-[0.6rem] block min-h-0 flex-1 overflow-hidden">
+          {channels.map((c, i) => (
+            <span key={c.url} className="mb-[0.29rem] flex h-[3.81rem] items-center">
+              <span className="tabular me-[1.3rem] w-[4.7rem] shrink-0 text-end text-[1.2rem] opacity-55">{c.number || i + 1}</span>
+              {c.logo && <span className={`me-[1.2rem] flex h-[2.6rem] w-[3.8rem] shrink-0 items-center justify-center rounded-[0.4rem] ${c.light ? "bg-white/85" : ""}`}><img src={c.logo} alt="" className="max-h-[2.6rem] max-w-[3.8rem] object-contain" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /></span>}
+              <span className="truncate text-[1.4rem] font-semibold"><bdi>{c.name}</bdi></span>
+            </span>
+          ))}
+        </span>
       </span>
-      <span className="flex w-[31rem] shrink-0 flex-col border-s border-line ps-[2.4rem]"><span className="mb-[2.5rem] mt-auto block aspect-video w-full bg-black" /></span>
+      <span className="flex w-[31rem] shrink-0 flex-col border-s border-line ps-[2.4rem] pt-[0.4rem]">
+        <span data-at-info className="block">
+          {ch && <span className="block text-[1.4rem] font-semibold text-accent">{ch.number || (ch.tuner ? "" : room)}</span>}
+          {ch && <span className="mt-[0.1rem] block truncate text-[2.2rem] font-bold leading-[1.3] tracking-tight"><bdi>{ch.name}</bdi></span>}
+        </span>
+      </span>
     </button>
   );
 });
+
+/** Where its parts are, for the native screen: [from the start side, top, width] in the TV's pixels. */
+function measure(rtl) {
+  const k = window.devicePixelRatio || 1;
+  const at = {};
+  for (const n of ["title", "cats", "list", "info"]) {
+    const r = document.querySelector(`[data-main] [data-at-${n}]`)?.getBoundingClientRect();
+    if (r?.width) at[n] = [(rtl ? window.innerWidth - r.right : r.left) * k, r.top * k, r.width * k];
+  }
+  return at;
+}
 
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const { t, lang, dir, locale } = useI18n();
@@ -433,16 +470,29 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         ? []
         : [
             ...(query ? [{ id: "query", label: `“${query}”` }] : []),
-            ...sources.map((s) => ({ id: s.id || s.url, label: t(s.label || s.name), ...(s.sat && !s.satStatus ? { channels: s.channels } : {}) })),
+            ...sources.map((s) => ({ id: s.id || s.url, label: t(s.label || s.name), icon: { fav: "fav", recent: "recent", official: "official" }[s.id] || (s.mine ? "mine" : ""), ...(s.sat && !s.satStatus ? { channels: s.channels } : {}) })),
           ],
     [native, query, sources, t],
   );
-  const openNative = () => {
+  const openNative = async () => {
     if (upNow.current || paused || typing || document.querySelector("[data-nav-scope], [data-speed]")) return;
     upNow.current = true;
-    setUp(true);
     onPlayingChange?.(true);
+    const at = measure(dir === "rtl");
+    // The page without its words, for the native screen to stand on: photographed once.
+    const root = document.documentElement;
+    const backdrop = [settings.theme, settings.accent, settings.effects, settings.uiScale, root.dataset.layout, root.dataset.backdrop, root.dataset.wall, lang, !!settings.fun?.sky, !!settings.sleep, [...document.querySelectorAll("[data-sidebar] [data-page]")].map((e) => e.dataset.page)].join("|");
+    if (!android().tvBackdrop?.(backdrop)) {
+      // The side menu closes first.
+      const moving = document.querySelector("[data-sidebar]")?.getAnimations?.({ subtree: true }) || [];
+      await Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 260))]);
+      root.dataset.bare = "";
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))));
+      if (!upNow.current) return delete root.dataset.bare;
+    }
+    setUp(true);
     openBrowse({
+      at, backdrop,
       settings, t, lang, dir, locale, sources: nativeSources, source: listKey, every: satChannels, proxy: currentStreamProxy(),
       groups: sources.filter((s) => s.sat || s.mine).map((s) => ({ label: t(s.label), channels: s.channels })),
       custom: custom.map((c) => ({ id: c.id, name: c.name, urls: (mySources.find((m) => m.id === `my:${c.id}`)?.channels || []).map((x) => x.url) })),
@@ -455,6 +505,17 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   });
   const onEnter = useCallback(() => openLive.current(), []);
   const focusStill = () => setTimeout(() => focusEl(document.querySelector("[data-main] [data-open-live]")), 120);
+  // The highlight is on the page but something was over it (a reminder, the start): open once it's gone.
+  useEffect(() => {
+    if (!native || up) return;
+    let front = true;
+    const offs = [listen("android-pause", () => (front = false)), listen("android-resume", () => (front = true))];
+    const id = setInterval(() => front && !document.hidden && document.activeElement?.matches("[data-open-live]") && onEnter(), 700);
+    return () => {
+      clearInterval(id);
+      offs.forEach((o) => o.then((f) => f()));
+    };
+  }, [native, up, onEnter]);
   // The channels of the category it's on, whenever they change.
   const told = useRef({});
   useEffect(() => {
@@ -507,6 +568,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       }),
       listen("browse-closed", ({ to }) => {
         upNow.current = false;
+        delete document.documentElement.dataset.bare;
         setUp(false);
         onPlayingChange?.(false);
         if (to === "search") setTyping(true);
@@ -522,6 +584,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   useEffect(
     () => () => {
       if (upNow.current) android().tvBrowseClose();
+      delete document.documentElement.dataset.bare;
       upNow.current = false;
     },
     [],
@@ -591,7 +654,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   if (native)
     return (
       <>
-        <Still title={t("Live TV")} sources={[{ id: "", label: t("Search") }, ...nativeSources.slice(0, 13)]} active={listKey} label={query ? `“${query}”` : t(source.label || source.name)} channels={channels.slice(0, 11)} onOpen={onEnter} />
+        <Still title={t("Live TV")} sources={[{ id: "", label: t("Search"), icon: "search" }, ...nativeSources.slice(0, 13)]} active={listKey} label={query ? `“${query}”` : t(source.label || source.name)} total={channels.length} channels={channels.slice(0, 14)} room={t("Internet")} onOpen={onEnter} />
         {entry}
       </>
     );

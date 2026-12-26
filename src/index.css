@@ -112,6 +112,9 @@ body.show-cursor #root {
    it draw the whole screen 60 times a second, and every see-through layer is
    the whole screen once more. So here nothing moves by itself, pages open at
    once on a plain ground, and shadows (blurred anew at every step) are left out. */
+/* Live TV's page is being photographed without its words (LiveTV.jsx, Backdrop.kt). */
+[data-bare] [data-clock],
+[data-bare] [data-open-live] > * { visibility: hidden; }
 .fx-performance .fade-up,
 .fx-performance .page-in { animation: none; }
 .fx-performance .breathe,
@@ -119,7 +122,8 @@ body.show-cursor #root {
 .fx-performance .pet-zzz,
 .fx-performance .sky-drift,
 .fx-performance .sky-twinkle { animation: none; }
-.fx-performance .page-veil { background: linear-gradient(180deg, color-mix(in srgb, var(--canvas) 91%, var(--ink)), var(--canvas) 70%); animation: none !important; }
+/* --backdrop: the wallpaper out of focus, painted once (lib/backdrop.js). */
+.fx-performance .page-veil { background: var(--backdrop, linear-gradient(180deg, color-mix(in srgb, var(--canvas) 91%, var(--ink)), var(--canvas) 70%)) center / cover var(--canvas); animation: none !important; }
 .fx-performance [data-nav],
 .fx-performance .side-panel { --tw-shadow: 0 0 #0000 !important; }
 /* Colours change at once: a fade is painted anew for every one of its frames.

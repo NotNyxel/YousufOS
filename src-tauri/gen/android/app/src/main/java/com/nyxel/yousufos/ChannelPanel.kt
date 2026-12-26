@@ -3,7 +3,6 @@ package com.nyxel.yousufos
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -45,7 +44,7 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(context).apply {
     setTextColor(color)
     setTextSize(TypedValue.COMPLEX_UNIT_SP, size * scale)
-    if (bold) typeface = Typeface.DEFAULT_BOLD
+    typeface = Fonts.get(context, true)[if (bold) 2 else 0]
     setSingleLine()
     // Arabic and English names both start next to the number.
     gravity = Gravity.LEFT

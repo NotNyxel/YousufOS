@@ -2,7 +2,6 @@ package com.nyxel.yousufos
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.tv.TvContract
 import android.media.tv.TvView
@@ -69,6 +68,8 @@ class TunerActivity : ComponentActivity() {
   private lateinit var root: FrameLayout
   private lateinit var stage: FrameLayout // the picture, on the whole screen or drawn small
   private lateinit var cover: View // black over the picture until there is one
+  private var hush: View? = null // the page itself, over the small picture until there's something to see
+  private var settling = false // the TV is still making the picture small
   private lateinit var slotNote: TextView // what's wrong, in the small picture
   private var browse: Browse? = null
   private var browsing = false
@@ -127,13 +128,13 @@ class TunerActivity : ComponentActivity() {
     bannerNumber = TextView(this).apply {
       setTextColor(0xFFE8C26A.toInt())
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-      typeface = Typeface.DEFAULT_BOLD
+      typeface = Fonts.get(this@TunerActivity, true)[2]
       setPadding(0, 0, dp(18f).toInt(), 0)
     }
     bannerName = TextView(this).apply {
       setTextColor(Color.WHITE)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-      typeface = Typeface.DEFAULT_BOLD
+      typeface = Fonts.get(this@TunerActivity, true)[2]
     }
     bannerNow = TextView(this).apply {
       setTextColor(0xD9FFFFFF.toInt())
@@ -254,13 +255,19 @@ class TunerActivity : ComponentActivity() {
     browsing = true
     covered = true
     root.addView(b, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-    window.setBackgroundDrawable((b.background as? android.graphics.drawable.ColorDrawable)?.let { android.graphics.drawable.ColorDrawable(it.color) })
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(b.ground))
     if (o.optString("preview") == "off") stage.visibility = View.INVISIBLE
     val s = b.slot
+    // A little larger than the picture, so none of it shows around the edges.
+    val m = 4
+    hush = Backdrop.Piece(this, s.left.toInt() - m, s.top.toInt() - m, b.ground).also {
+      root.addView(it, root.indexOfChild(slotNote), FrameLayout.LayoutParams(s.width().toInt() + 2 * m, s.height().toInt() + 2 * m, Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt() - m; topMargin = s.top.toInt() - m })
+    }
+    slotNote.typeface = Fonts.get(this, true)[0]
     slotNote.layoutParams = FrameLayout.LayoutParams(s.width().toInt(), s.height().toInt(), Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt(); topMargin = s.top.toInt() }
     slotNote.setTextSize(TypedValue.COMPLEX_UNIT_PX, s.height() * 0.075f)
     slotNote.setPadding((s.width() / 12).toInt(), 0, (s.width() / 12).toInt(), 0)
-    small(false)
+    small()
     banner.alpha = 0f
     dress()
     stillHere()
@@ -290,6 +297,8 @@ class TunerActivity : ComponentActivity() {
     if (!browsing) return
     browsing = false
     covered = false
+    settling = false
+    handler.removeCallbacks(settled)
     browse?.pause()
     handler.removeCallbacks(idle)
     stage.visibility = View.VISIBLE
@@ -320,32 +329,50 @@ class TunerActivity : ComponentActivity() {
     banner.alpha = 0f
     b.visibility = View.VISIBLE
     b.favs = panel.favourites
-    small(true)
+    // The TV needs about half a second to make a picture smaller (making it
+    // larger is quick), so that isn't shown: the list comes up out of black,
+    // and the picture joins it once it fits.
+    settling = true
+    covered = false
+    small()
+    dress()
+    val dark = View(this).apply { setBackgroundColor(Color.BLACK) }
+    root.addView(dark, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    dark.animate().alpha(0f).setDuration(200).withEndAction { root.removeView(dark) }.start()
+    handler.removeCallbacks(settled)
+    handler.postDelayed(settled, 700)
     if (sound) volume(1f) else volume(0f)
     netQuality(false)
-    covered = false
     b.follow(tuned)
-    dress()
     stillHere()
   }
+  private val settled = Runnable { settling = false; dress() }
 
-  private fun small(move: Boolean) {
+  private fun small() {
     val s = browse?.slot ?: return
     val d = resources.displayMetrics
-    val kx = s.width() / d.widthPixels
-    val ky = s.height() / d.heightPixels
     stage.animate().cancel()
-    if (move) stage.animate().scaleX(kx).scaleY(ky).translationX(s.left).translationY(s.top).setDuration(220)
-      .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).withEndAction {}.start()
-    else {
-      stage.scaleX = kx; stage.scaleY = ky; stage.translationX = s.left; stage.translationY = s.top
-    }
+    stage.scaleX = s.width() / d.widthPixels
+    stage.scaleY = s.height() / d.heightPixels
+    stage.translationX = s.left
+    stage.translationY = s.top
   }
 
   /** Black and words, or the picture. */
   private fun dress() {
-    val black = !shows || covered
+    val black = !shows
     if ((cover.visibility == View.VISIBLE) != black) cover.visibility = if (black) View.VISIBLE else View.GONE
+    hush?.let { h ->
+      val hide = browsing && (!shows || covered || settling)
+      if (hide || !browsing) {
+        h.animate().cancel()
+        h.alpha = 1f
+        val v = if (hide) View.VISIBLE else View.GONE
+        if (h.visibility != v) h.visibility = v
+      } else if (h.visibility == View.VISIBLE && h.alpha == 1f) {
+        h.animate().alpha(0f).setDuration(180).withEndAction { if (h.alpha == 0f) h.visibility = View.GONE }.start()
+      }
+    }
     val say = if (browsing && !covered && stage.visibility == View.VISIBLE) said else ""
     if (slotNote.text.toString() != say) slotNote.text = say
     val v = if (say.isEmpty()) View.GONE else View.VISIBLE
