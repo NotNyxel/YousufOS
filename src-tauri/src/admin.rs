@@ -118,7 +118,7 @@ fn ask_launcher_as(app: &AppHandle, action: &str, args: Value, caller: &str) -> 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
     pending().lock().unwrap().insert(id, tx);
-    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "apps" | "channels" | "admin.devices" | "update.check") {
+    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "panel.home" | "panel.screen" | "panel.channels" | "discord.get" | "apps" | "channels" | "admin.devices" | "update.check") {
         crate::log_line(&format!("Phone: {action}"));
     }
     let _ = app.emit("admin-call", json!({ "id": id, "action": action, "args": args, "caller": caller }));
@@ -360,6 +360,7 @@ fn status(app: &AppHandle) -> Value {
     json!({
         "version": app.package_info().version.to_string(),
         "host": host,
+        "platform": std::env::consts::OS,
         "addresses": local_addresses(),
         "cpu": cpu,
         "memory": { "total": kb("MemTotal:").map(|v| v * 1024), "available": kb("MemAvailable:").map(|v| v * 1024) },

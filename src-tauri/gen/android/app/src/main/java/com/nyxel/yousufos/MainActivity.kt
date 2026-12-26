@@ -341,6 +341,10 @@ object Keys {
     "y" -> KeyEvent.KEYCODE_BUTTON_Y
     "prev" -> KeyEvent.KEYCODE_CHANNEL_UP
     "next" -> KeyEvent.KEYCODE_CHANNEL_DOWN
-    else -> null
+    "red" -> KeyEvent.KEYCODE_PROG_RED
+    "green" -> KeyEvent.KEYCODE_PROG_GREEN
+    "yellow" -> KeyEvent.KEYCODE_PROG_YELLOW
+    "blue" -> KeyEvent.KEYCODE_PROG_BLUE
+    else -> name.singleOrNull()?.takeIf { it in '0'..'9' }?.let { KeyEvent.KEYCODE_0 + (it - '0') }
   }
 }

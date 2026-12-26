@@ -6,6 +6,19 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.6.0 · 26 December 2026
+
+**The phone panel is new.** It wears the TV's own theme and accent, and has everything added since 1.8:
+
+- **Remote**: a little TV shows what's on, and *See the screen* fetches a picture of it (Android TV; video comes out black). Channel up / down, mute, numbers and the coloured buttons, and arrows and volume that repeat while held.
+- **The arrows work in other apps too**, like YouTube (Android 13 and later, with the button service on: Settings → System → Remote buttons).
+- **Watch**: My channels, Satellite and Internet, with what's on now. Find one by name or number, star it, hide it.
+- **TV**: put a message on the screen, open a page, pick the layout and theme by picture, reminders, Simple mode and its big buttons, the Kids profile.
+- **Settings** are searchable, and now have the call button, the settings lock and hidden channels.
+- What's on stays at the bottom of every tab, with play / pause.
+
+**Discord messages straight to you.** *Call me* can send a direct message from your own bot, and **what you write back shows on the TV**, even after the message box was closed. The panel's Settings tab → *Call button and Discord* walks through it in four steps.
+
 ## 2.5.0 · 26 December 2026
 
 - **Choose a layout by its picture**: Settings → Appearance shows all six, drawn small; OK wears one straight away. Also in the first-time setup and on the phone panel, and *Next layout* can go on a remote button.

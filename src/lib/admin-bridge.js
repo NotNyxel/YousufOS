@@ -8,7 +8,8 @@ import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
 import { notifyPhones } from "./notify";
 import { LAYOUTS } from "../layouts";
-import { discordUrl } from "./help";
+import { discordUrl, enableCall } from "./help";
+import { THEMES } from "./themes";
 import { startupOptions } from "./simple";
 
 // What the phone may change, grouped as on its Settings tab.
@@ -19,6 +20,8 @@ export function settingsSchema(s, t) {
       title: t("Home screen"),
       items: [
         { key: "layout", label: t("Layout"), type: "select", value: s.layout || "classic", options: LAYOUTS.map((l) => [l.id, t(l.label)]) },
+        { key: "theme", label: t("Theme"), type: "select", value: s.theme, options: Object.entries(THEMES).map(([id, x]) => [id, t(x.label)]) },
+        { key: "iptv.view", label: t("Live TV shows channels as"), type: "select", value: s.iptv?.view || "cards", options: [["cards", t("Cards")], ["list", t("List")]] },
         { key: "jellyfin.homeRow", label: t("Jellyfin “Continue watching” on Home"), type: "toggle", value: s.jellyfin?.homeRow !== false },
         { key: "news.enabled", label: t("News ticker"), type: "toggle", value: !!s.news?.enabled },
         { key: "showWeather", label: t("Weather"), type: "toggle", value: s.showWeather !== false },
@@ -32,14 +35,13 @@ export function settingsSchema(s, t) {
         { key: "iptv.show", label: t("Channels in Live TV"), type: "select", value: s.iptv?.show || "both", options: [["both", t("Both")], ["sat", t("Satellite")], ["net", t("Internet")]] },
         { key: "iptv.noTest", label: t("Remove test channels"), type: "toggle", value: s.iptv?.noTest !== false },
         { key: "iptv.skipDead", label: t("Skip channels that don't play"), type: "toggle", value: s.iptv?.skipDead !== false },
-        ...(s.lock?.pin ? [{ key: "lock.on", label: t("Lock the settings"), hint: t("PIN: {pin}", { pin: s.lock.pin }), type: "toggle", value: !!s.lock?.on }] : []),
       ],
     },
     {
       title: t("Prayer"),
       items: [
         { key: "adhan.enabled", label: t("Adhan at prayer times"), type: "toggle", value: !!s.adhan?.enabled },
-        { key: "adhan.volume", label: t("Adhan volume"), type: "number", value: s.adhan?.volume },
+        { key: "adhan.volume", label: t("Adhan volume"), type: "select", value: s.adhan?.volume, options: [...new Set([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, s.adhan?.volume ?? 0.8])].sort((a, b) => a - b).map((v) => [v, `${Math.round(v * 100)}%`]) },
       ],
     },
     {
@@ -86,6 +88,7 @@ export function settingsSchema(s, t) {
       ],
     },
     {
+      id: "call", // the panel draws this one itself
       title: t("Call button"),
       items: [
         { key: "help.call", label: t("A button that asks you to call"), type: "toggle", value: !!s.help?.call },
@@ -213,7 +216,8 @@ export function useAdminBridge(ctx) {
             update("help", (h = {}) => ({ ...h, discord: url, call: true }));
             return { ok: true };
           }
-          update(args.key, args.value);
+          if (args.key === "help.call") enableCall(update, !!args.value);
+          else update(args.key, args.value);
           return { ok: true };
         }
         case "backup.export":
@@ -263,7 +267,7 @@ export function useAdminBridge(ctx) {
           return { ok: true };
         default:
           // Features that keep their state in App (Kids profile, sleep timer, cameras…).
-          if (c.extra?.[action]) return c.extra[action](args, caller);
+          for (const extra of [c.extra, c.more?.()]) if (extra && Object.hasOwn(extra, action)) return extra[action](args || {}, caller);
           return { error: `Unknown action ${action}` };
       }
     };

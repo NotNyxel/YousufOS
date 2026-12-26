@@ -21,10 +21,12 @@ class KeyService : AccessibilityService() {
     super.onServiceConnected()
     Keys.load(this)
     running = true
+    me = this
   }
 
   override fun onDestroy() {
     running = false
+    me = null
     super.onDestroy()
   }
 
@@ -61,6 +63,22 @@ class KeyService : AccessibilityService() {
 
   companion object {
     @Volatile var running = false
+    @Volatile private var me: KeyService? = null
+
+    /** A phone-remote button in another app. Arrows and OK need Android 13. */
+    fun press(name: String): Boolean {
+      val s = me ?: return false
+      if (name == "back") return s.performGlobalAction(GLOBAL_ACTION_BACK)
+      if (android.os.Build.VERSION.SDK_INT < 33) return false
+      return s.performGlobalAction(when (name) {
+        "up" -> GLOBAL_ACTION_DPAD_UP
+        "down" -> GLOBAL_ACTION_DPAD_DOWN
+        "left" -> GLOBAL_ACTION_DPAD_LEFT
+        "right" -> GLOBAL_ACTION_DPAD_RIGHT
+        "ok" -> GLOBAL_ACTION_DPAD_CENTER
+        else -> return false
+      })
+    }
 
     /**
      * Switches the service on. Android normally wants that done by hand in its

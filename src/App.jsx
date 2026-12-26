@@ -31,6 +31,8 @@ import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
 import CallFamily from "./components/CallFamily";
+import { findAnswer } from "./lib/help";
+import { inFront, panelActions } from "./lib/panel-actions";
 import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
 import { dueNotes, nextNotes } from "./lib/notes";
@@ -579,6 +581,27 @@ export default function App() {
   }, [lockReason]);
   // ---- "Call me", and the optional lock on the settings ---------------------
   const [calling, setCalling] = useState(false);
+  const [asked, setAsked] = useState(null); // sent, waiting for someone to answer
+  const [answer, setAnswer] = useState(null);
+  useEffect(() => {
+    if (!asked) return;
+    let alive = true;
+    const until = Date.now() + 20 * 60000;
+    const id = setInterval(async () => {
+      if (Date.now() > until) return clearInterval(id);
+      const a = await findAnswer(settings, asked).catch(() => null);
+      if (!a || !alive) return;
+      setAsked(null);
+      // The message box is closed by now: shown over what's on, when there's something to read.
+      if (calling) setAnswer(a);
+      else if (a.text) setNotes((l) => [...l, { text: a.text, sound: true, when: new Date(), fire: `answer-${Date.now()}` }]);
+      else setToast(t("They saw your message"));
+    }, 8000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [asked, calling, settings, t]);
   useEffect(() => {
     const open = () => setCalling(true);
     window.addEventListener("yos-call", open);
@@ -889,6 +912,7 @@ export default function App() {
         return;
       }
       if (isAndroid()) {
+        setLastApp(app);
         try {
           openAndroidApp(app);
         } catch (e) {
@@ -944,12 +968,14 @@ export default function App() {
   useAdminServer(settings.admin);
   useRecordingScheduler(settings, update, now);
   const screen = useCallback(() => {
+    const over = inFront(settings, lastApp, t);
+    if (over) return over;
     if (jfPlaying) return { title: "Jellyfin", detail: t("Playing") };
     if (jellyfin) return { title: "Jellyfin" };
     if (appOpen && lastApp) return { title: lastApp.name };
     if (liveTvPlaying) return { title: t("Live TV") };
     return { title: t({ home: "Home", livetv: "Live TV", apps: "Apps", games: "Games", prayer: "Prayer", quran: "Qur'an", cameras: "Cameras", news: "News", settings: "Settings", search: "Search" }[page] || "Home") };
-  }, [jfPlaying, jellyfin, appOpen, lastApp, liveTvPlaying, page, t]);
+  }, [jfPlaying, jellyfin, appOpen, lastApp, liveTvPlaying, page, settings, t]);
   const cast = useCallback(
     async (raw) => {
       let url = raw.trim();
@@ -1001,6 +1027,22 @@ export default function App() {
       setToast(t("Settings restored from the backup"));
     },
     status: () => ({ kids: kidsOn, kidsLocked: lockReason || null, sleep: sleep ? (sleep.end ? "end" : Math.round((sleep.until - Date.now()) / 60000)) : null }),
+    more: () =>
+      panelActions({
+        settings, update, apps, t, lang: i18n.lang, setSimple, toast: setToast,
+        go: (to) => {
+          if (appOpen) closeApp();
+          setScreensaver(null);
+          setJellyfin(null);
+          go(to);
+        },
+        call: () => setCalling(true),
+        showNote: (n) => {
+          if (isAndroid()) android().toFront();
+          setScreensaver(null);
+          setNotes((l) => [...l, { ...n, when: new Date(), fire: `phone-${Date.now()}` }]);
+        },
+      }),
     extra: {
       "cameras.list": () => ({ cameras: (settings.cameras?.list || []).map((c) => ({ id: c.id, name: c.name })), doorbell: settings.cameras?.doorbell?.camera || "" }),
       "camera.snapshot": async ({ id }) => {
@@ -1277,7 +1319,11 @@ export default function App() {
           }}
         />
       )}
-      {calling && <CallFamily settings={settings} where={screen().title} onClose={() => setCalling(false)} />}
+      {calling && <CallFamily settings={settings} where={screen().title} answer={answer} onClose={() => setCalling(false)}
+          onSent={(sent) => {
+            setAnswer(null);
+            setAsked(sent);
+          }} />}
       {leavePin && (
         <PinPad title={t("Settings PIN")} hint={t("To leave Simple mode")} onCancel={() => setLeavePin(false)}
           onSubmit={(pin) => {

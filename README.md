@@ -52,7 +52,7 @@ Settings → Appearance → *Layout*. Shown in Arabic; every layout works in bot
 
 **Phone & Remote.** Control the TV from any phone, tablet or computer on the same Wi-Fi: pair with a PIN, then use the remote, send links and photos, see what's on, and check the system. It installs to the home screen like an app, on iPhone too.
 
-![The phone panel: pairing, remote, watch and system screens](docs/screenshots/phone.jpg)
+![The phone panel: the remote, the TV tab, Discord setup and settings](docs/screenshots/phone.jpg)
 
 ---
 
@@ -248,11 +248,13 @@ In apps that open as web pages (Netflix, Prime Video, Shahid, the browser…), t
 
 ### Phone & Remote: the admin panel (1.7)
 Settings → **Phone & Remote** → *Control YousufOS from your phone*. The TV shows an address (e.g. `http://192.168.1.50:8686`), a QR code and a 6-digit PIN. Open it on any phone, tablet or computer on the same Wi-Fi (iPhone too), enter the PIN once, then **Share → Add to Home Screen**. It opens full-screen like an app:
-- **Remote**: D-pad (tap or swipe), Back, Home, Menu, play/pause, volume, rewind/forward, and a **keyboard** that types into whatever box is selected on the TV.
-- **Watch**: send a YouTube or web link to the TV, show a photo or video from the phone, open any app, watch / record / pop out any Live TV channel.
-- **Files**: recordings, scheduled recordings, Jellyfin downloads (play on the TV or delete), progress of anything running.
-- **Settings**: the everyday switches, updates, backups, and the list of paired devices (remove any to lock it out).
-- **System**: version, address, processor, memory, temperature, storage, uptime, volume; restart YousufOS, sleep, restart, shut down; wake the Jellyfin PC; recent events.
+- **Remote**: a little TV that shows what's on (on Android TV, *See the screen* fetches a picture of YousufOS; video comes out black), arrows, volume and channel buttons that repeat while held, numbers and the coloured buttons, typing, the sleep timer. On Android 13 and later the arrows, OK and Back also work in other apps when the button service is on (Settings → System → Remote buttons).
+- **Watch**: your channels, satellite and internet ones with what's on now; star, hide, record or pop them out; apps; links and photos from the phone; cameras.
+- **TV**: put a message on the screen, open a page, choose the layout and theme by picture, reminders, Simple mode and its big buttons, the Kids profile.
+- **Settings**: searchable, with the call button, Discord messages, the settings lock, hidden channels, updates, backups and paired devices.
+- **More**: recordings and downloads, system, and the server monitor.
+
+**Discord messages.** The *Call me* button can send you a direct message from your own bot, and what you write back shows on the TV. The panel's Settings tab → *Call button and Discord* walks through it: make a bot in Discord's developer page, paste its token, add it to a server you're in (an empty one is fine: Discord only delivers a bot's messages to people it shares a server with), send a test. The TV talks to Discord directly; the token is kept in its settings and is never shown again.
 
 Each phone gets its own key; *New PIN* doesn't sign anyone out, removing a device does. **Send links from any app**: Watch → *Share button on your phone* shows how to add a share-sheet shortcut (iPhone Shortcuts, or "HTTP Shortcuts" on Android).
 

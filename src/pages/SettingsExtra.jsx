@@ -2,7 +2,7 @@
 // morning screen, picture-in-picture, updates and backups.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Globe, PhoneCall, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
+import { Download, Globe, MessageCircle, PhoneCall, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
 import CountryPicker from "../components/CountryPicker";
 import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
@@ -61,6 +61,9 @@ function CallRows({ settings, update }) {
               <div>{t("Keep it private: anyone who knows it gets the messages. Tapping the notification tells the TV you saw it.")}</div>
             </div>
           </div>
+          <ActionRow label="Discord messages to you" Icon={MessageCircle}
+            hint={help.bot?.token ? t("On: {name} messages {who}. Press to turn it off", { name: help.bot.name, who: help.bot.userName || "Discord" }) : t("A message from your own bot, and your reply shows on the TV. Set it up from the phone panel, on its Settings tab")}
+            confirm={!!help.bot?.token} onAction={() => help.bot?.token && update("help.bot", null)} />
           <ActionRow label="Discord webhook" Icon={Globe}
             hint={discordUrl(help.discord) ? t("On: calls and problems also go to your Discord. Press to turn it off") : t("Easiest from your phone: turn on the admin panel above, then paste it on its Settings tab")}
             confirm={!!help.discord} onAction={() => help.discord && update("help.discord", "")} />

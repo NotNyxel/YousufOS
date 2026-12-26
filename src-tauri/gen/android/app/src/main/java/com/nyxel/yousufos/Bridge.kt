@@ -601,12 +601,65 @@ class JsApi(private val act: MainActivity) {
     if (name == "home") {
       Bridge.toFront(act); Bridge.emit("go-home", "{}"); return
     }
+    if (name == "mute") {
+      val am = act.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      if (Build.VERSION.SDK_INT >= 23) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+      return
+    }
     val code = Keys.fromRemote(name) ?: return
+    // Another app is open (YouTube, Netflix...): YousufOS can only press the main buttons there.
+    if (front() == "other") {
+      if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+        val am = act.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+      } else ui { KeyService.press(name) }
+      return
+    }
     ui {
       val target: Activity = Bridge.player ?: Bridge.tuner ?: act
       target.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
       target.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }
+  }
+
+  /** What's in front: "main" (YousufOS), "player", "tuner" or "other" (another app). */
+  @JavascriptInterface
+  fun front(): String = when {
+    Bridge.player != null -> "player"
+    Bridge.tuner != null -> "tuner"
+    Bridge.mainResumed -> "main"
+    else -> "other"
+  }
+
+  /** Can the phone's arrows and OK be used in other apps? (Android 13, with the button service on.) */
+  @JavascriptInterface
+  fun pressesElsewhere(): Boolean = Build.VERSION.SDK_INT >= 33 && KeyService.running
+
+  /**
+   * A small picture of what YousufOS shows, for a paired phone:
+   * {image} or {error}. The video itself comes out black, and other apps can't be seen.
+   */
+  @JavascriptInterface
+  fun screenshot(): String {
+    val fail = { why: String -> JSONObject().put("error", why).toString() }
+    if (Build.VERSION.SDK_INT < 26) return fail("This TV's Android is too old for this.")
+    val top: android.app.Activity = Bridge.player ?: Bridge.tuner ?: if (Bridge.mainResumed) act else return fail("Another app is open on the TV, so its screen can't be shown.")
+    val w = top.window
+    val v = w.peekDecorView()
+    if (v == null || v.width == 0) return fail("Nothing to show yet.")
+    val bmp = android.graphics.Bitmap.createBitmap(960, maxOf(1, 960 * v.height / v.width), android.graphics.Bitmap.Config.ARGB_8888)
+    val done = java.util.concurrent.CountDownLatch(1)
+    var ok = false
+    try {
+      android.view.PixelCopy.request(w, bmp, { r -> ok = r == android.view.PixelCopy.SUCCESS; done.countDown() }, android.os.Handler(android.os.Looper.getMainLooper()))
+      done.await(4, java.util.concurrent.TimeUnit.SECONDS)
+    } catch (_: Exception) {
+    }
+    if (!ok) return fail("The picture couldn't be taken. Try again.")
+    val out = java.io.ByteArrayOutputStream()
+    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, out)
+    return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)).toString()
   }
 
   /** Volume up/down (shows the TV's own volume bar). Returns the level 0-100. */

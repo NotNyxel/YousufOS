@@ -7,7 +7,10 @@ pub fn spawn(_app: AppHandle) {}
 pub fn self_test(_app: AppHandle) {}
 
 pub fn remote_button(app: &AppHandle, button: &str) -> bool {
-    const KNOWN: [&str; 14] = ["up", "down", "left", "right", "ok", "back", "playpause", "menu", "y", "prev", "next", "volup", "voldown", "home"];
+    const KNOWN: [&str; 29] = [
+        "up", "down", "left", "right", "ok", "back", "playpause", "menu", "y", "prev", "next", "volup", "voldown", "home", "mute",
+        "red", "green", "yellow", "blue", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    ];
     if !KNOWN.contains(&button) {
         return false;
     }

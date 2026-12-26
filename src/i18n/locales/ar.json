@@ -1475,5 +1475,14 @@
   "Next layout": "التصميم التالي",
   "Layout: {name}": "التصميم: {name}",
   "How should it look?": "كيف تريد شكله؟",
-  "Pick one now; Settings → Appearance changes it at any time": "اختر واحدًا الآن، ويمكنك تغييره لاحقًا من الإعدادات ← المظهر"
+  "Pick one now; Settings → Appearance changes it at any time": "اختر واحدًا الآن، ويمكنك تغييره لاحقًا من الإعدادات ← المظهر",
+  "They wrote back": "وصلك ردّ",
+  "Write back here and it shows on the TV.": "اكتب ردّك هنا وسيظهر على التلفاز.",
+  "On: {name} messages {who}. Press to turn it off": "مفعّل: {name} يراسل {who}. اضغط لإيقافه",
+  "A message from your own bot, and your reply shows on the TV. Set it up from the phone panel, on its Settings tab": "رسالة من البوت الخاص بك، ويظهر ردّك على التلفاز. أعدّه من لوحة الهاتف في تبويب الإعدادات",
+  "Discord messages to you": "رسائل Discord إليك",
+  "Live TV or a video": "البث المباشر أو فيديو",
+  "Another app": "تطبيق آخر",
+  "Your phone is looking at the TV's screen": "هاتفك يعرض شاشة التلفاز الآن",
+  "Your TV can message you here now.": "يمكن لتلفازك مراسلتك هنا الآن."
 }

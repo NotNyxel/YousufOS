@@ -1,7 +1,10 @@
 // "Call me" and "something's not working": someone at the TV reaches the
-// family's phones, through ntfy, a Discord webhook, or both.
-import { android, invoke, isAndroid, isTauri } from "./platform";
+// family's phones, through ntfy, Discord (a direct message from your own bot,
+// or a webhook in a server), or all of them.
+import { android, isAndroid } from "./platform";
 import { newTopic } from "./notify";
+import { dmAnswer, sendDm } from "./discord";
+import { request } from "./request";
 
 const base = (n) => (n?.server || "https://ntfy.sh").replace(/\/+$/, "");
 const seenTopic = (n) => `${n.topic}-seen`;
@@ -15,16 +18,7 @@ export function discordUrl(v) {
   return m ? m[0] : "";
 }
 
-export const canCall = (s) => !!s.help?.call && (!!discordUrl(s.help.discord) || !!s.notify?.topic);
-
-async function request(method, url, headers = [], body) {
-  if (isTauri()) {
-    const [status, text] = await invoke("http_request", { method, url, headers, body: body ?? null, timeoutMs: 12000 });
-    return { ok: status >= 200 && status < 300, text };
-  }
-  const r = await fetch(url, { method, headers: Object.fromEntries(headers), body });
-  return { ok: r.ok, text: await r.text() };
-}
+export const canCall = (s) => !!s.help?.call && (!!s.help.bot?.token || !!discordUrl(s.help.discord) || !!s.notify?.topic);
 
 // ------------------------------------------------------------ errors, for the report
 const errors = [];
@@ -59,10 +53,12 @@ function details(s, where) {
   ].filter(([, v]) => v);
 }
 
+const fields = (s, where) => details(s, where).map(([name, value]) => ({ name, value: String(value).slice(0, 1000), inline: name !== "App errors" }));
+
 /**
  * Sends it everywhere that's set up. problem: one of PROBLEMS, or "" for
- * "please call me". {sent, answers}: answers = tapping the ntfy notification
- * reports back (wasSeen).
+ * "please call me". Returns {sent, since, ntfy, dm, error}: give it to
+ * findAnswer to hear whether someone saw it.
  */
 export async function callFamily(s, problem, where, t) {
   const { notify = {}, help = {} } = s;
@@ -70,26 +66,40 @@ export async function callFamily(s, problem, where, t) {
   const text = problem
     ? `${who || t("Someone at the TV")}: ${t(problem)}`
     : who ? t("{name} wants you to call", { name: who }) : t("Someone at the TV wants you to call");
+  const since = Math.floor(Date.now() / 1000) - 2;
   const jobs = [];
+  if (help.bot?.token) {
+    const body = { content: `${problem ? "⚠️" : "📞"} **${text.replace(/[*_~`|\\]/g, "")}**\n${t("Write back here and it shows on the TV.")}` };
+    if (problem) body.embeds = [{ color: 0xe8a33a, timestamp: new Date().toISOString(), fields: fields(s, where) }];
+    jobs.push(sendDm(help.bot, body).then((r) => (r.ok ? { dm: r } : { error: r.error })));
+  }
   if (notify.topic) {
     const seen = `${base(notify)}/${encodeURIComponent(seenTopic(notify))}/trigger?message=seen`;
     const headers = [["Priority", "urgent"], ["Tags", problem ? "warning" : "telephone_receiver"], ["Click", seen]];
-    jobs.push(request("POST", `${base(notify)}/${encodeURIComponent(notify.topic)}`, headers, `${text}\n${t("Tap to show them that you saw this.")}`).then((r) => r.ok && "ntfy"));
+    jobs.push(request("POST", `${base(notify)}/${encodeURIComponent(notify.topic)}`, headers, `${text}\n${t("Tap to show them that you saw this.")}`).then((r) => r.ok && { ntfy: true }));
   }
   const url = discordUrl(help.discord);
   if (url) {
     const embed = { title: text.slice(0, 250), color: problem ? 0xe8a33a : 0x4cb86a, timestamp: new Date().toISOString() };
-    if (problem) embed.fields = details(s, where).map(([name, value]) => ({ name, value: String(value).slice(0, 1000), inline: name !== "App errors" }));
+    if (problem) embed.fields = fields(s, where);
     // @everyone: that's what makes a phone ring. Nothing typed on the TV can mention anyone else.
     const body = JSON.stringify({ username: "YousufOS", content: `@everyone ${problem ? "⚠️" : "📞"}`, embeds: [embed], allowed_mentions: { parse: ["everyone"] } });
-    jobs.push(request("POST", url, [["Content-Type", "application/json"]], body).then((r) => r.ok && "discord"));
+    jobs.push(request("POST", url, [["Content-Type", "application/json"]], body).then((r) => r.ok && { webhook: true }));
   }
   const done = (await Promise.allSettled(jobs)).map((r) => r.value).filter(Boolean);
-  return { sent: done.length > 0, answers: done.includes("ntfy") };
+  const got = Object.assign({}, ...done);
+  return { sent: !!(got.dm || got.ntfy || got.webhook), since, ntfy: !!got.ntfy, dm: got.dm || null, error: got.error || "" };
+}
+
+/** Has anyone seen it? null, or {text}: what they wrote back ("" when they only tapped or reacted). */
+export async function findAnswer(s, sent) {
+  const said = sent.dm && s.help?.bot?.token ? await dmAnswer(s.help.bot, sent.dm).catch(() => null) : null;
+  if (said) return said;
+  return sent.ntfy && (await wasSeen(s.notify, sent.since)) ? { text: "" } : null;
 }
 
 /** Has anyone tapped the notification since then (epoch seconds)? */
-export async function wasSeen(notify, since) {
+async function wasSeen(notify, since) {
   try {
     const r = await request("GET", `${base(notify)}/${encodeURIComponent(seenTopic(notify))}/json?poll=1&since=${since}`);
     return r.ok && r.text.split("\n").some((l) => /"event":"message"/.test(l));
