@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
-import { COLORS, colorOf, own, sound, useClock, useInput, usePush } from "./kit";
+import { COLORS, colorOf, own, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { HOME, PATH, SAFE, START, choose, movable, move, placeOf, progress } from "./ludo-rules";
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -16,7 +16,7 @@ const LANES = [[1, 7, 1, 0], [7, 1, 0, 1], [13, 7, -1, 0], [7, 13, 0, -1]];
 
 export default function Ludo({ party, paused, onOver }) {
   const { t, lang } = useI18n();
-  const [seats] = useState(() => {
+  const [places] = useState(() => {
     const list = party.players.filter((p) => p.here !== false).slice(0, 4).map((p) => ({ ...p }));
     const free = COLORS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     // Alone: two of the TV's own play along. Two people sit opposite each other.
@@ -24,7 +24,8 @@ export default function Ludo({ party, paused, onOver }) {
     const at = list.length === 2 ? [0, 2] : [0, 1, 2, 3];
     return list.map((p, i) => ({ ...p, seat: at[i] }));
   });
-  const [s, setS] = useState(() => ({ turn: 0, step: "roll", die: null, sixes: 0, n: 0, note: null, pieces: Object.fromEntries(seats.map((p) => [p.seat, [-1, -1]])) }));
+  const seats = places.map((m) => ({ ...m, ...party.players.find((p) => p.id === m.id) }));
+  const [s, setS, get] = useLive(() => ({ turn: 0, step: "roll", die: null, sixes: 0, n: 0, note: null, pieces: Object.fromEntries(seats.map((p) => [p.seat, [-1, -1]])) }));
   const who = seats[s.turn];
   const live = party.players.find((p) => p.id === who.id);
   const auto = who.bot || !live || live.here === false;
@@ -35,6 +36,7 @@ export default function Ludo({ party, paused, onOver }) {
 
   const pass = (from, again) => setS({ ...from, turn: again ? from.turn : (from.turn + 1) % seats.length, step: "roll", sixes: again ? from.sixes : 0, n: from.n + 1 });
   const roll = () => {
+    const s = get();
     if (s.step !== "roll") return;
     sound("roll");
     const b = new Uint32Array(1);
@@ -43,10 +45,13 @@ export default function Ludo({ party, paused, onOver }) {
     setS({ ...s, step: "rolling", die, sixes: die === 6 ? s.sixes + 1 : 0, note: null, n: s.n + 1 });
   };
   const play = (n) => {
+    const s = get();
+    const who = seats[s.turn];
     if (s.step !== "choose" || !movable(s.pieces[who.seat], s.die).includes(n)) return;
     setS({ ...s, step: "moving", piece: n, n: s.n + 1 });
   };
   const land = () => {
+    const s = get();
     const r = move(s.pieces, who.seat, s.piece, s.die);
     setWalk(null);
     const next = { ...s, pieces: r.pieces };
@@ -90,12 +95,14 @@ export default function Ludo({ party, paused, onOver }) {
   }, [step, piece, die, pieces, seat, paused]);
 
   useInput(party, ({ id, type, data }) => {
-    if (id !== who.id) return;
+    const s = get();
+    // n: the moment it was asked, so a press that was held up can't act on a later turn.
+    if (id !== seats[s.turn].id || data?.n !== s.n) return;
     if (type === "roll") roll();
-    if (type === "piece") play(+data);
+    if (type === "piece") play(+data.piece);
   });
   const mine = !who.bot && (s.step === "roll" ? { view: "roll" } : s.step === "choose" && options.length > 1 ? { view: "piece", die: s.die, options, pieces: s.pieces[who.seat] } : { view: "die", die: s.die });
-  usePush(party, { view: "wait", key: `l${s.turn}`, en: `${own(who.name)}'s turn`, ar: `دور ${own(who.name)}` }, mine ? { [who.id]: { key: `l${s.n}`, ...mine } } : {});
+  usePush(party, { view: "wait", key: `l${s.turn}`, en: `${own(who.name)}'s turn`, ar: `دور ${own(who.name)}` }, mine ? { [who.id]: { key: `l${s.n}`, n: s.n, ...mine } } : {});
 
   // Pieces on the same square stand a little apart.
   const all = seats.flatMap((p) => s.pieces[p.seat].map((at, n) => ({ p, n, at: walk?.seat === p.seat && walk.n === n ? walk.p : at })));

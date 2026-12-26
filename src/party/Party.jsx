@@ -3,44 +3,60 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
-import { Brain, Crown, Dices, Flag, Pencil, Play, RotateCcw, Smartphone } from "lucide-react";
+import { Crown, Eye, Play, RotateCcw, Smartphone } from "lucide-react";
 import { did } from "../fun/stats";
 import Confetti from "../fun/Confetti";
 import { focusDefault } from "../lib/nav";
 import { invoke, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
-import { ranked, sound, useInput, usePush } from "./kit";
+import { ranked, say, sound, useInput, usePush } from "./kit";
+import Bluff from "./Bluff";
 import Draw from "./Draw";
+import Intro from "./Intro";
 import Ludo from "./Ludo";
 import Race from "./Race";
+import Spy from "./Spy";
+import Tap from "./Tap";
+import Tug from "./Tug";
 import Trivia from "./Trivia";
+import { PLAY } from "./games";
+import { useMirror } from "./mirror";
 import "./party.css";
 
-const PLAY = [
-  { id: "trivia", C: Trivia, Icon: Brain, color: "#2f74d0", least: 1, en: "Quiz", ar: "مسابقة", hint: "Ten questions. Quick answers earn more" },
-  { id: "draw", C: Draw, Icon: Pencil, color: "#c2456f", least: 2, en: "Draw and guess", ar: "ارسم وخمّن", hint: "One draws on the phone, the others guess" },
-  { id: "race", C: Race, Icon: Flag, color: "#c07a1d", least: 1, en: "Camel race", ar: "سباق الهجن", hint: "Tap as fast as you can" },
-  { id: "ludo", C: Ludo, Icon: Dices, color: "#2a8a5f", least: 1, en: "Ludo", ar: "لودو", hint: "For up to four. The TV fills in when you're alone" },
-];
+const SCREENS = { trivia: Trivia, draw: Draw, race: Race, ludo: Ludo, spy: Spy, bluff: Bluff, tug: Tug, tap: Tap };
 
 function useParty(paused) {
   const [door, setDoor] = useState(null); // {code, addresses, port} or {error}
-  const [players, setPlayers] = useState([]);
+  const [everyone, setPlayers] = useState([]);
+  const players = useMemo(() => everyone.filter((p) => !p.watch), [everyone]);
+  const watchers = useMemo(() => everyone.filter((p) => p.watch && p.here !== false), [everyone]);
+  const [hands, setHands] = useState({}); // those looking on who'd like to play
+  const [flying, setFlying] = useState([]); // little pictures sent by the ones looking on
   const ears = useRef(new Set());
   const last = useRef([{ view: "lobby" }, {}]);
   const told = useRef({});
   const held = useRef(paused);
+  const host = useRef(null); // {id, people, busy}
+
+  // When the countdown on the screen ends, by the TV's clock: the phones have
+  // the same clock, so theirs ends together with it.
+  const ends = useRef({ key: "", at: 0, rest: null });
 
   const send = useCallback(() => {
     const [shared, each] = last.current;
     if (held.current) return invoke("game_push", { shared: { view: "wait", key: "adhan", en: "It's time for prayer. The game waits.", ar: "حان وقت الصلاة. اللعبة تنتظركم." }, each: {} }).catch(() => {});
     const out = { ...each };
+    // The host's phone can say who plays.
+    const h = host.current;
+    if (h) out[h.id] = { ...out[h.id], people: h.people };
     for (const [id, msg] of Object.entries(told.current)) out[id] = { ...out[id], msg };
-    invoke("game_push", { shared, each: out }).catch(() => {});
+    invoke("game_push", { shared: { ...shared, ...(ends.current.at ? { ends: Math.round(ends.current.at) } : {}) }, each: out }).catch(() => {});
   }, []);
   const push = useCallback((shared, each = {}) => {
     if (last.current[0].key !== shared.key) told.current = {};
+    const key = `${shared.view}|${shared.key}`;
+    if (ends.current.key !== key) ends.current = { key, at: shared.seconds ? Date.now() + shared.seconds * 1000 : 0, rest: null };
     last.current = [shared, each];
     send();
   }, [send]);
@@ -50,6 +66,10 @@ function useParty(paused) {
   }, [send]);
   useEffect(() => {
     held.current = paused;
+    // The Adhan stops the clock; it goes on with what was left.
+    const e = ends.current;
+    if (paused && e.at) ends.current = { ...e, rest: e.at - Date.now() };
+    else if (!paused && e.rest != null) ends.current = { ...e, at: Date.now() + e.rest, rest: null };
     send();
   }, [paused, send]);
   const on = useCallback((fn) => {
@@ -62,10 +82,24 @@ function useParty(paused) {
     const look = () => invoke("game_players").then((l) => alive && setPlayers((was) => (JSON.stringify(was) === JSON.stringify(l) ? was : l || [])), () => {});
     invoke("game_open").then((d) => alive && setDoor(d || { error: true }), (e) => alive && setDoor({ error: String(e) }));
     const off = listen("game-input", (m) => {
+      if (m.type === "hand") return setHands((x) => ({ ...x, [m.id]: !!m.data }));
+      if (m.type === "wow") {
+        const face = String(m.data || "").slice(0, 4);
+        return setFlying((l) => [...l.slice(-14), { id: `${m.id}${Date.now()}${Math.random()}`, face, x: 6 + Math.random() * 88 }]);
+      }
+      if (m.type === "people") {
+        // Only from the host.
+        const d = m.data || {};
+        if (m.id !== host.current?.id || !d.id) return;
+        const done = d.do === "swap" ? invoke("game_swap", { player: d.with, watcher: d.id }) : d.do === "remove" ? invoke("game_remove", { id: d.id }) : invoke("game_role", { id: d.id, watch: d.do === "watch" });
+        setHands((x) => ({ ...x, [d.id]: false, ...(d.with ? { [d.with]: false } : {}) }));
+        done.then(look, () => {});
+        return;
+      }
       if (m.type === "join") {
         sound("join");
         look();
-      } else if (m.type === "leave") look();
+      } else if (m.type === "leave" || m.type === "back") look();
       if (!held.current) for (const f of [...ears.current]) f(m);
     });
     const id = setInterval(look, 1500);
@@ -76,7 +110,19 @@ function useParty(paused) {
       invoke("game_close").catch(() => {});
     };
   }, []);
-  return useMemo(() => ({ door, players, push, tell, on }), [door, players, push, tell, on]);
+
+  const chief = players.find((p) => p.here !== false) || null;
+  // busy: a game is on, so someone new can also take a player's place.
+  const lead = useCallback((busy) => {
+    const people = chief && [...players.map((p) => ({ ...p })), ...watchers].map(({ id, name, face, color, watch, here }) => ({ id, name, face, color, watch, here, hand: !!hands[id] }));
+    const now = chief ? { id: chief.id, people: { busy, list: people } } : null;
+    if (JSON.stringify(now) === JSON.stringify(host.current)) return;
+    host.current = now;
+    send();
+  }, [chief, players, watchers, hands, send]);
+  const landed = useCallback((id) => setFlying((l) => l.filter((f) => f.id !== id)), []);
+  const looking = everyone.some((p) => p.looks && p.here !== false);
+  return useMemo(() => ({ door, players, watchers, chief, lead, looking, flying, landed, push, tell, on }), [door, players, watchers, chief, lead, looking, flying, landed, push, tell, on]);
 }
 
 function Code({ door }) {
@@ -101,8 +147,8 @@ function Code({ door }) {
   );
 }
 
-function Lobby({ party, host, onStart }) {
-  const { t } = useI18n();
+function Lobby({ party, host, first, onStart }) {
+  const { t, lang } = useI18n();
   const here = party.players.filter((p) => p.here !== false);
   const start = (id) => {
     const g = PLAY.find((x) => x.id === id);
@@ -117,18 +163,19 @@ function Lobby({ party, host, onStart }) {
     <div className="flex h-full items-center gap-[6rem]">
       <Code door={party.door} />
       <div className="min-w-0 flex-1">
-        <div className="flex min-h-[8.6rem] flex-wrap items-center gap-x-[2rem] gap-y-[1rem]">
-          {here.length ? here.map((p) => (
-            <div key={p.id} data-player={p.name} className="fade-up flex items-center gap-[0.8rem] text-[1.6rem] font-semibold"><Face p={p} size={4.4} /><span dir="auto">{p.name}</span>{p.id === host?.id && <Crown className="h-[1.6rem] w-[1.6rem] text-accent" />}</div>
+        <div className={`flex min-h-[8.6rem] flex-wrap items-center gap-y-[0.8rem] ${here.length > 14 ? "max-h-[13rem] overflow-hidden gap-x-[1rem]" : here.length > 8 ? "gap-x-[1.3rem]" : "gap-x-[2rem]"}`}>
+          {here.length ? here.slice(0, here.length > 14 ? 18 : 24).map((p) => (
+            <div key={p.id} data-player={p.name} className="party-pop flex items-center gap-[0.8rem] font-semibold" style={{ fontSize: here.length > 8 ? "1.25rem" : "1.6rem" }}><Face p={p} size={here.length > 8 ? 3.2 : 4.4} /><span dir="auto">{p.name}</span>{p.id === host?.id && <Crown className="h-[1.6rem] w-[1.6rem] text-accent" />}</div>
           )) : <div className="flex items-center gap-[1.2rem] text-[1.9rem] text-white/70"><Smartphone className="h-[2.6rem] w-[2.6rem]" />{t("Waiting for the first phone…")}</div>}
+          {party.watchers.length > 0 && <div className="flex items-center gap-[0.7rem] rounded-full bg-white/10 px-[1.4rem] py-[0.6rem] text-[1.3rem] font-semibold text-white/80"><Eye className="h-[1.6rem] w-[1.6rem]" />{t("{n} watching", { n: party.watchers.length })}</div>}
         </div>
-        <div className="mt-[2rem] grid grid-cols-2 gap-[1.6rem]">
+        <div className="mt-[1.6rem] grid grid-cols-4 gap-[1.2rem]">
           {PLAY.map((g, i) => {
             const can = here.length >= g.least;
             return (
-              <button key={g.id} data-nav data-play={g.id} data-nav-default={i === 0 || undefined} onClick={() => start(g.id)} className="flex min-h-[13rem] flex-col justify-between rounded-[1.6rem] p-[1.8rem] text-start transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-white" style={{ background: can ? g.color : "rgb(255 255 255 / .09)" }}>
+              <button key={g.id} data-nav data-play={g.id} data-nav-default={(first ? g.id === first : i === 0) || undefined} onClick={() => start(g.id)} className="flex min-h-[17rem] flex-col justify-between rounded-[1.6rem] p-[1.5rem] text-start transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-white" style={{ background: can ? g.color : "rgb(255 255 255 / .09)" }}>
                 <g.Icon className="h-[3rem] w-[3rem]" />
-                <span><span className="block text-[2rem] font-bold leading-tight">{t(g.en)}</span><span className="mt-[0.3rem] block text-[1.2rem] leading-snug text-white/80">{can || !here.length ? t(g.hint) : t("Needs {n} phones", { n: g.least })}</span></span>
+                <span><span className="block text-[1.75rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.3rem] block text-[1.1rem] leading-snug text-white/80">{can || !here.length ? t(g.hint) : t("Needs {n} phones", { n: g.least })}</span></span>
               </button>
             );
           })}
@@ -138,14 +185,15 @@ function Lobby({ party, host, onStart }) {
   );
 }
 
-function Over({ party, host, list, game, onAgain, onLobby }) {
-  const { t } = useI18n();
+function Over({ party, host, list, game, team, onAgain, onLobby }) {
+  const { t, lang } = useI18n();
+  const scored = PLAY.find((g) => g.id === game)?.points;
   useInput(party, ({ id, type }) => {
     if (id !== host?.id) return;
     if (type === "again") onAgain();
     if (type === "lobby") onLobby();
   });
-  usePush(party, { view: "over", key: "over", host: host?.id, list: list.map(({ id, name, face, color, points }) => ({ id, name, face, color, points })), counts: game === "trivia" || game === "draw" }, {});
+  usePush(party, { view: "over", key: "over", host: host?.id, list: list.map(({ id, name, face, color, points }) => ({ id, name, face, color, points })), counts: scored, team }, {});
   useEffect(() => {
     sound("win");
     focusDefault();
@@ -153,11 +201,11 @@ function Over({ party, host, list, game, onAgain, onLobby }) {
   return (
     <div className="flex h-full flex-col items-center justify-center">
       <Confetti />
-      <Face p={{ ...list[0], here: true }} size={11} />
-      <div className="mt-[1.4rem] text-[1.8rem] text-white/75">{t("The winner")}</div>
-      <div dir="auto" data-winner className="text-[5rem] font-extrabold leading-tight">{list[0].name}</div>
+      <div className="flex">{(team ? list.filter((p) => p.points === list[0].points) : [list[0]]).map((p) => <Face key={p.id} p={{ ...p, here: true }} size={team ? 8 : 11} className={team ? "-mx-[0.6rem] ring-[0.3rem] ring-white" : ""} />)}</div>
+      {!team && <div className="mt-[1.4rem] text-[1.8rem] text-white/75">{t("The winner")}</div>}
+      <div dir="auto" data-winner className="mt-[0.4rem] text-[5rem] font-extrabold leading-tight">{team ? say(team, lang) : list[0].name}</div>
       <div className="mt-[2rem] flex max-w-[110rem] flex-wrap justify-center gap-[1.2rem]">
-        {list.slice(1).map((p, i) => <div key={p.id} className="flex items-center gap-[1rem] rounded-full bg-white/10 py-[0.5rem] pe-[1.8rem] ps-[0.6rem] text-[1.6rem] font-semibold"><Face p={{ ...p, here: true }} size={3.6} />{["🥈", "🥉"][i]} <span dir="auto">{p.name}</span>{(game === "trivia" || game === "draw") && <span className="tabular text-white/70">{p.points}</span>}</div>)}
+        {!team && list.slice(1).map((p, i) => <div key={p.id} className="flex items-center gap-[1rem] rounded-full bg-white/10 py-[0.5rem] pe-[1.8rem] ps-[0.6rem] text-[1.6rem] font-semibold"><Face p={{ ...p, here: true }} size={3.6} />{["🥈", "🥉"][i]} <span dir="auto">{p.name}</span>{scored && <span className="tabular text-white/70">{p.points}</span>}</div>)}
       </div>
       <div className="mt-[3.4rem] flex gap-[1.4rem]">
         {[[t("Again"), RotateCcw, onAgain], [t("Another game"), Play, onLobby]].map(([label, Icon, on], i) => (
@@ -168,28 +216,35 @@ function Over({ party, host, list, game, onAgain, onLobby }) {
   );
 }
 
-export default function Party({ paused, onExit }) {
+export default function Party({ paused, first, onExit }) {
   const { t } = useI18n();
   const party = useParty(paused);
   const [on, setOn] = useState({ step: "lobby", n: 0 });
   const [sure, setSure] = useState(false);
-  const host = party.players.find((p) => p.here !== false) || null;
+  const host = party.chief;
+  const { lead, looking } = party;
+  useEffect(() => lead(on.step === "game"), [lead, on.step]);
+  const root = useRef(null);
+  const shown = useCallback(() => root.current, []);
+  useMirror(shown, looking);
   const lobby = () => setOn((o) => ({ step: "lobby", n: o.n + 1 }));
-  const start = (game) => setOn((o) => ({ step: "game", game, n: o.n + 1 }));
-  const over = (points, bots = []) => {
-    const list = ranked([...party.players.filter((p) => points[p.id] != null || on.game === "trivia" || on.game === "draw"), ...bots], points);
+  const start = (game) => setOn((o) => ({ step: "intro", game, n: o.n + 1 }));
+  const begin = () => setOn((o) => (o.step === "intro" ? { ...o, step: "game", n: o.n + 1 } : o));
+  const over = (points, bots = [], team = null) => {
+    const list = ranked([...party.players.filter((p) => points[p.id] != null || PLAY.find((g) => g.id === on.game)?.points), ...bots], points);
     if (!list.length) return lobby();
     did("game");
-    if (!list[0].bot && list.length > 1 && list[0].points > 0) did("win", list[0].name);
-    setOn({ ...on, step: "over", list });
+    if (!team && !list[0].bot && list.length > 1 && list[0].points > 0) did("win", list[0].name);
+    setOn({ ...on, step: "over", list, team });
   };
   // Nobody left: back to the code.
-  const empty = on.step === "game" && !party.players.length;
+  const empty = on.step === "game" && !host;
   const back = useRef(null);
   useLayoutEffect(() => {
     // During the Adhan, Back belongs to the Adhan.
     back.current = paused ? null : () => {
       if (on.step === "lobby") return onExit();
+      if (on.step === "intro") return lobby();
       if (on.step === "game" && !sure && !empty) return setSure(true);
       setSure(false);
       lobby();
@@ -211,13 +266,17 @@ export default function Party({ paused, onExit }) {
     return () => window.removeEventListener("keydown", key, true);
   }, []);
   const game = PLAY.find((g) => g.id === on.game);
+  const Screen = SCREENS[on.game];
   return createPortal(
-    <div data-nav-scope data-party={on.step} className="fixed inset-0 z-[72] text-white" style={{ background: `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${on.step === "lobby" ? "#28407a" : game.color} 42%, #0d1020), #0a0c16)` }}>
-      <div className="absolute inset-x-[5rem] bottom-[3.5rem] top-[3.5rem]">
-        {on.step === "lobby" && <Lobby party={party} host={host} onStart={start} />}
-        {on.step === "game" && <game.C key={on.n} party={party} paused={paused} onOver={over} />}
-        {on.step === "over" && <Over party={party} host={host} list={on.list} game={on.game} onAgain={() => start(on.game)} onLobby={lobby} />}
+    <div ref={root} data-nav-scope data-party={on.step} className="fixed inset-0 z-[72] overflow-hidden text-white" style={{ background: `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${on.step === "lobby" ? "#28407a" : game.color} 42%, #0d1020), #0a0c16)` }}>
+      <div key={`${on.step}${on.n}`} className="party-in absolute inset-x-[5rem] bottom-[3.5rem] top-[3.5rem]">
+        {on.step === "lobby" && <Lobby party={party} host={host} first={first} onStart={start} />}
+        {on.step === "intro" && <Intro party={party} paused={paused} game={game} onDone={begin} />}
+        {on.step === "game" && <Screen key={on.n} party={party} paused={paused} onOver={over} />}
+        {on.step === "over" && <Over party={party} host={host} list={on.list} game={on.game} team={on.team} onAgain={() => start(on.game)} onLobby={lobby} />}
       </div>
+      {party.flying.map((f) => <span key={f.id} onAnimationEnd={() => party.landed(f.id)} className="party-fly pointer-events-none absolute bottom-[1rem] text-[4.4rem]" style={{ left: `${f.x}%` }}>{f.face}</span>)}
+      {on.step === "game" && party.watchers.length > 0 && <div className="absolute bottom-[0.7rem] start-[5rem] flex items-center gap-[0.6rem] text-[1.2rem] font-semibold text-white/55"><Eye className="h-[1.4rem] w-[1.4rem]" />{party.watchers.length}</div>}
       {(sure || empty) && <div className="glass-strong absolute bottom-[3rem] left-1/2 -translate-x-1/2 rounded-full px-[2.4rem] py-[1rem] text-[1.5rem] font-semibold">{empty ? t("Everyone has left. Back: another game") : t("Press Back again to stop the game")}</div>}
     </div>,
     document.body,

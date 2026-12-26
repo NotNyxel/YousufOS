@@ -8,16 +8,20 @@ export function Face({ p, size = 4, className = "" }) {
   );
 }
 
-/** Everyone's points down the side. */
-export function Scores({ list, mark }) {
+/** Everyone's points down the side. The rows slide past each other as places change. */
+export function Scores({ list: all, mark }) {
+  const list = all.filter((p) => p.here !== false || p.points > 0); // not those who left with nothing
+  const tall = Math.min(5.4, 60 / Math.max(1, list.length));
+  const k = tall / 5.4;
+  const place = new Map(list.map((p, i) => [p.id, i]));
   return (
-    <div className="flex w-[25rem] shrink-0 flex-col gap-[0.7rem]">
-      {list.map((p) => (
-        <div key={p.id} className="flex items-center gap-[1rem] rounded-full bg-white/10 py-[0.5rem] pe-[1.6rem] ps-[0.6rem]">
-          <Face p={p} size={3.6} />
-          <span className="min-w-0 flex-1 truncate text-start text-[1.6rem] font-semibold"><bdi>{p.name}</bdi></span>
-          {mark?.[p.id] && <span className="text-[1.5rem]">{mark[p.id]}</span>}
-          <span className="tabular text-[1.7rem] font-bold">{p.points}</span>
+    <div className="relative w-[25rem] shrink-0" style={{ height: `${tall * list.length}rem` }}>
+      {[...list].sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => (
+        <div key={p.id} className="absolute inset-x-0 top-0 flex items-center gap-[1rem] rounded-full bg-white/10 pe-[1.6rem]" style={{ height: `${tall * 0.88}rem`, paddingInlineStart: `${0.6 * k}rem`, transform: `translateY(${place.get(p.id) * tall}rem)`, transition: "transform 620ms cubic-bezier(0.3,1.25,0.4,1)" }}>
+          <Face p={p} size={3.7 * k} />
+          <span className="min-w-0 flex-1 truncate text-start font-semibold" style={{ fontSize: `${Math.max(1.1, 1.6 * k)}rem` }}><bdi>{p.name}</bdi></span>
+          {mark?.[p.id] && <span key={mark[p.id]} className="party-pop" style={{ fontSize: `${Math.max(1, 1.5 * k)}rem` }}>{mark[p.id]}</span>}
+          <span className="tabular font-bold" style={{ fontSize: `${Math.max(1.1, 1.7 * k)}rem` }}>{p.points}</span>
         </div>
       ))}
     </div>

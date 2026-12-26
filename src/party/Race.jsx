@@ -10,14 +10,16 @@ export default function Race({ party, paused, onOver }) {
   const { t, lang } = useI18n();
   // With one phone, two camels of the TV run too.
   const [bots] = useState(() => (party.players.length > 1 ? [] : BOTS.map(([en, ar], i) => ({ id: `bot${i}`, name: lang === "ar" ? ar : en, face: "🤖", color: 4 + i, bot: 5.6 + Math.random() * 2.4 }))));
-  const [riders] = useState(() => [...party.players, ...bots]);
+  const [grid] = useState(() => [...party.players, ...bots]);
+  const riders = grid.map((r) => party.players.find((p) => p.id === r.id) || r);
   const [go, setGo] = useState(false);
   const [places, setPlaces] = useState([]);
   const [steps, setSteps] = useState({});
   const run = useRef({ steps: {}, at: {}, done: [] });
 
-  const ready = useClock("ready", 4, paused, () => {
+  const ready = useClock("ready", 1, paused, () => {
     sound("go");
+    run.current.start = performance.now();
     setGo(true);
   });
   const count = Math.ceil(ready) - 1;
@@ -37,11 +39,13 @@ export default function Race({ party, paused, onOver }) {
   };
   useInput(party, ({ id, type, data }) => {
     if (type !== "run" || !go || paused || !riders.some((p) => p.id === id)) return;
-    // Nobody's thumbs do more than 15 a second.
-    const now = performance.now();
-    const most = Math.ceil(((now - (run.current.at[id] || now - 250)) / 1000) * 15) + 1;
-    run.current.at[id] = now;
-    add(id, Math.max(0, Math.min(+data || 0, most)));
+    // The phone says how many steps it has taken altogether, so it doesn't matter
+    // if some of its messages are late, together or lost. Nobody's thumbs do more than 15 a second.
+    const r = run.current;
+    r.start ??= performance.now();
+    const most = Math.ceil(((performance.now() - r.start) / 1000 + 0.6) * 15);
+    const total = Math.max(0, Math.min(+data || 0, most));
+    add(id, Math.max(0, total - (r.steps[id] || 0)));
   });
   const adding = useRef(add);
   useEffect(() => {
@@ -63,7 +67,7 @@ export default function Race({ party, paused, onOver }) {
   useClock(`end${places.length > 0}${finished}`, finished ? 2.5 : places.length ? 9 : go ? 90 : 0, paused, end);
 
   usePush(party, { view: "run", key: "run", go, count: go ? 0 : Math.max(0, count) }, Object.fromEntries(party.players.map((p) => [p.id, riders.some((r) => r.id === p.id) ? { place: places.indexOf(p.id) + 1 } : { view: "wait", en: "A race is on. You're in the next one.", ar: "السباق جارٍ. ستشارك في السباق القادم." }])));
-  const tall = Math.min(12, 66 / riders.length);
+  const tall = Math.min(12, 54 / riders.length);
   return (
     <div dir="ltr" className="relative flex h-full flex-col justify-center">
       <div className="overflow-hidden rounded-[1.6rem]" style={{ background: "linear-gradient(#e9c48d,#d3a263)" }}>

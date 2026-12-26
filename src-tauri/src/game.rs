@@ -18,11 +18,15 @@ use std::{
 use serde_json::{json, Value};
 
 pub const PORT: u16 = 8687;
-const MOST: usize = 8;
+/// Everyone who comes can join; this is only so a program can't fill the TV's memory.
+const MOST: usize = 120;
+const COLORS: usize = 16;
 
 const PAGE: &str = include_str!("../play/index.html");
-const JS: &str = include_str!("../play/play.js");
+const JS: &str = concat!(include_str!("../play/screen.js"), "\n", include_str!("../play/play.js"));
 const CSS: &str = include_str!("../play/play.css");
+const LATIN: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/manrope.ttf");
+const ARABIC: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/kufi.ttf");
 const ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
 
 type Emit = Arc<dyn Fn(Value) + Send + Sync>;
@@ -34,6 +38,14 @@ struct Player {
     face: String,
     color: usize,
     seen: Instant,
+    /// The phone itself (a number it keeps), so joining again is never a second player.
+    device: String,
+    /// Only looking on.
+    watch: bool,
+    /// When it last asked for the TV's picture.
+    looks: Option<Instant>,
+    /// The last press taken from it: what arrives twice counts once.
+    last: u64,
     /// How many of its requests are waiting for news right now.
     waiting: usize,
     /// Presses allowed at this moment (refills with time).
@@ -48,6 +60,11 @@ struct Game {
     shared: Value,
     each: HashMap<String, Value>,
     wrong: Vec<Instant>,
+    /// What the TV shows, for phones that show it too: a version, the page, its styles.
+    screen: (u64, String),
+    css: String,
+    /// Phones that were sent away.
+    away: Vec<(String, Instant)>,
 }
 
 struct Open {
@@ -60,14 +77,46 @@ fn open() -> &'static Mutex<Option<Open>> {
     O.get_or_init(|| Mutex::new(None))
 }
 
+/// The same numbers all evening: closing the games and opening them again
+/// doesn't send everyone back to the QR code.
+fn code_now() -> String {
+    static C: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+    let mut c = C.lock().unwrap();
+    match c.as_mut() {
+        Some((code, at)) if at.elapsed() < Duration::from_secs(4 * 3600) => {
+            *at = Instant::now();
+            code.clone()
+        }
+        _ => {
+            let code = new_code();
+            *c = Some((code.clone(), Instant::now()));
+            code
+        }
+    }
+}
+
+/// The TV's clock, for the phones to set theirs by.
+fn clock() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
 fn new_code() -> String {
     let n = u32::from_str_radix(&crate::admin::random_hex(4), 16).unwrap_or(4321);
     format!("{}", 1000 + n % 9000)
 }
 
 fn start(port: u16, emit: Emit) -> Result<Open, String> {
-    let server = Arc::new(tiny_http::Server::http(("0.0.0.0", port)).map_err(|e| format!("port {port}: {e}"))?);
-    let game = Arc::new((Mutex::new(Game { code: new_code(), players: Vec::new(), version: 1, shared: json!({ "view": "lobby" }), each: HashMap::new(), wrong: Vec::new() }), Condvar::new()));
+    // Opened again right after closing, the port can still be on its way out.
+    let mut tries = 0;
+    let server = loop {
+        match tiny_http::Server::http(("0.0.0.0", port)) {
+            Ok(s) => break Arc::new(s),
+            Err(e) if tries >= 15 => return Err(format!("port {port}: {e}")),
+            Err(_) => thread::sleep(Duration::from_millis(150)),
+        }
+        tries += 1;
+    };
+    let game = Arc::new((Mutex::new(Game { code: code_now(), players: Vec::new(), version: 1, shared: json!({ "view": "lobby" }), each: HashMap::new(), wrong: Vec::new(), screen: (1, String::new()), css: String::new(), away: Vec::new() }), Condvar::new()));
     let (s, g) = (server.clone(), game.clone());
     thread::spawn(move || {
         for req in s.incoming_requests() {
@@ -81,7 +130,7 @@ fn start(port: u16, emit: Emit) -> Result<Open, String> {
 // ------------------------------------------------------------- commands
 
 /// Opens the door for phones (or gives the code again when it's open).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn game_open(app: tauri::AppHandle) -> Result<Value, String> {
     use tauri::Emitter;
     let mut o = open().lock().unwrap();
@@ -115,7 +164,64 @@ pub fn game_players() -> Value {
     }
 }
 fn players(g: &Game) -> Value {
-    g.players.iter().map(|p| json!({ "id": p.id, "name": p.name, "face": p.face, "color": p.color, "here": p.waiting > 0 || p.seen.elapsed() < Duration::from_secs(5) })).collect()
+    g.players.iter().map(|p| json!({ "id": p.id, "name": p.name, "face": p.face, "color": p.color, "watch": p.watch, "looks": p.looks.is_some_and(|t| t.elapsed() < Duration::from_secs(24)), "here": p.waiting > 0 || p.seen.elapsed() < Duration::from_secs(5) })).collect()
+}
+
+/// Something done with a player while the games are open.
+fn with(f: impl FnOnce(&mut Game)) {
+    if let Some(o) = open().lock().unwrap().as_ref() {
+        let mut g = o.game.0.lock().unwrap();
+        f(&mut g);
+        g.version += 1;
+        o.game.1.notify_all();
+    }
+}
+#[tauri::command]
+pub fn game_role(id: String, watch: bool) {
+    with(|g| role(g, &id, watch));
+}
+fn role(g: &mut Game, id: &str, watch: bool) {
+    if let Some(p) = g.players.iter_mut().find(|p| p.id == id) {
+        p.watch = watch;
+    }
+}
+/// Someone looking on takes a player's place: the seat, colour and points stay, the person changes.
+#[tauri::command]
+pub fn game_swap(player: String, watcher: String) {
+    with(|g| swap(g, &player, &watcher));
+}
+fn swap(g: &mut Game, player: &str, watcher: &str) {
+    let at = |g: &Game, id: &str, w: bool| g.players.iter().position(|p| p.id == id && p.watch == w);
+    let (Some(a), Some(b)) = (at(g, player, false), at(g, watcher, true)) else { return };
+    let (seat, color) = (g.players[a].id.clone(), g.players[a].color);
+    g.players[a].id = std::mem::replace(&mut g.players[b].id, seat);
+    g.players[a].color = std::mem::replace(&mut g.players[b].color, color);
+    g.players[a].watch = true;
+    g.players[b].watch = false;
+    // The place in the row as well: the first one is the host.
+    g.players.swap(a, b);
+}
+#[tauri::command]
+pub fn game_remove(id: String) {
+    with(|g| remove(g, &id));
+}
+fn remove(g: &mut Game, id: &str) {
+    if let Some(i) = g.players.iter().position(|p| p.id == id) {
+        let p = g.players.remove(i);
+        g.away.push((p.device, Instant::now()));
+    }
+}
+/// The TV's screen, for the phones showing it.
+#[tauri::command]
+pub fn game_screen(html: String, css: Option<String>) {
+    if let Some(o) = open().lock().unwrap().as_ref() {
+        let mut g = o.game.0.lock().unwrap();
+        g.screen = (g.screen.0 + 1, html);
+        if let Some(c) = css {
+            g.css = c;
+        }
+        o.game.1.notify_all();
+    }
 }
 
 #[tauri::command]
@@ -157,6 +263,8 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
         "/" => return respond(req, 200, "text/html; charset=utf-8", PAGE.as_bytes().to_vec()),
         "/play.js" => return respond(req, 200, "text/javascript; charset=utf-8", JS.as_bytes().to_vec()),
         "/play.css" => return respond(req, 200, "text/css; charset=utf-8", CSS.as_bytes().to_vec()),
+        "/latin.ttf" => return respond(req, 200, "font/ttf", LATIN.to_vec()),
+        "/arabic.ttf" => return respond(req, 200, "font/ttf", ARABIC.to_vec()),
         "/icon.png" => return respond(req, 200, "image/png", ICON.to_vec()),
         _ => {}
     }
@@ -170,6 +278,7 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
     let args: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
 
     match path {
+        "/game/time" => reply(req, 200, json!({ "now": clock() })),
         "/game/join" if post => {
             let mut g = game.0.lock().unwrap();
             g.wrong.retain(|t| t.elapsed() < Duration::from_secs(60));
@@ -187,6 +296,24 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
             if name.is_empty() {
                 return reply(req, 400, json!({ "error": "name" }));
             }
+            let device = tidy(args["device"].as_str().unwrap_or(""), 40);
+            let watch = args["watch"].as_bool().unwrap_or(false);
+            g.away.retain(|(_, t)| t.elapsed() < Duration::from_secs(180));
+            if !device.is_empty() && g.away.iter().any(|(d, _)| *d == device) {
+                return reply(req, 403, json!({ "error": "away" }));
+            }
+            // The same phone again (Join tapped twice, the answer lost on the way): the
+            // same player. Not by name: two guests can both be called Mohammed.
+            if let Some(p) = g.players.iter_mut().find(|p| !device.is_empty() && p.device == device) {
+                p.name = name;
+                p.face = face;
+                p.seen = Instant::now();
+                let out = json!({ "id": p.id, "key": p.key, "color": p.color, "watch": p.watch, "last": p.last, "now": clock() });
+                let id = p.id.clone();
+                drop(g);
+                emit(json!({ "id": id, "type": "back" }));
+                return reply(req, 200, out);
+            }
             // Full: someone who left makes room.
             if g.players.len() >= MOST {
                 match g.players.iter().position(|p| p.waiting == 0 && p.seen.elapsed() > Duration::from_secs(20)) {
@@ -194,12 +321,42 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
                     None => return reply(req, 409, json!({ "error": "full" })),
                 }
             }
-            let color = (0..MOST).find(|c| !g.players.iter().any(|p| p.color == *c)).unwrap_or(0);
+            let color = (0..COLORS).find(|c| !g.players.iter().any(|p| p.color == *c)).unwrap_or(g.players.len() % COLORS);
             let (id, key) = (crate::admin::random_hex(4), crate::admin::random_hex(16));
-            g.players.push(Player { id: id.clone(), key: key.clone(), name, face, color, seen: Instant::now(), waiting: 0, left: 30.0, filled: Instant::now() });
+            g.players.push(Player { id: id.clone(), key: key.clone(), name, face, color, seen: Instant::now(), device, watch, looks: None, last: 0, waiting: 0, left: 40.0, filled: Instant::now() });
             drop(g);
             emit(json!({ "id": id, "type": "join" }));
-            reply(req, 200, json!({ "id": id, "key": key, "color": color }))
+            reply(req, 200, json!({ "id": id, "key": key, "color": color, "watch": watch, "last": 0, "now": clock() }))
+        }
+        "/game/screen.css" => {
+            let g = game.0.lock().unwrap();
+            if !g.players.iter().any(|p| p.key == key) {
+                return reply(req, 401, json!({ "error": "gone" }));
+            }
+            let css = g.css.clone();
+            drop(g);
+            respond(req, 200, "text/css; charset=utf-8", css.into_bytes())
+        }
+        // The TV's picture, whenever there's a newer one.
+        "/game/screen" => {
+            let from: u64 = query.strip_prefix("v=").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let mut g = game.0.lock().unwrap();
+            let until = Instant::now() + Duration::from_secs(20);
+            loop {
+                let Some(p) = g.players.iter_mut().find(|p| p.key == key) else {
+                    return reply(req, 401, json!({ "error": "gone" }));
+                };
+                p.looks = Some(Instant::now());
+                p.seen = Instant::now();
+                let left = until.saturating_duration_since(Instant::now());
+                if g.screen.0 != from || left.is_zero() {
+                    break;
+                }
+                g = game.1.wait_timeout(g, left).unwrap().0;
+            }
+            let out = json!({ "v": g.screen.0, "html": g.screen.1 });
+            drop(g);
+            reply(req, 200, out)
         }
         // Waits up to 20 seconds for something newer than what the phone shows.
         "/game/state" => {
@@ -208,7 +365,6 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
             let Some(p) = g.players.iter_mut().find(|p| p.key == key) else {
                 return reply(req, 401, json!({ "error": "gone" }));
             };
-            let id = p.id.clone();
             if p.waiting > 3 {
                 return reply(req, 429, json!({ "error": "wait" }));
             }
@@ -221,7 +377,14 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
                 }
                 g = game.1.wait_timeout(g, left).unwrap().0;
             }
-            let out = json!({ "v": g.version, "s": g.shared, "me": g.each.get(&id) });
+            let out = json!({ "v": g.version, "s": g.shared, "now": clock() });
+            let mut out = out;
+            // Who this phone is can change: it may have taken someone's place.
+            if let Some(p) = g.players.iter().find(|p| p.key == key) {
+                out["last"] = json!(p.last);
+                out["you"] = json!({ "id": p.id, "color": p.color, "watch": p.watch });
+                out["me"] = json!(g.each.get(&p.id));
+            }
             if let Some(p) = g.players.iter_mut().find(|p| p.key == key) {
                 p.waiting = p.waiting.saturating_sub(1);
                 p.seen = Instant::now();
@@ -229,6 +392,9 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
             drop(g);
             reply(req, 200, out)
         }
+        // Presses in a numbered row: {n: number of the first, list: [{type, data}]}.
+        // The phone sends them again until they're confirmed, so none is lost on
+        // the way, and the numbers make sure none counts twice.
         "/game/input" if post => {
             let mut g = game.0.lock().unwrap();
             let Some(i) = g.players.iter().position(|p| p.key == key) else {
@@ -236,22 +402,42 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
             };
             let p = &mut g.players[i];
             p.seen = Instant::now();
-            p.left = (p.left + p.filled.elapsed().as_secs_f32() * 20.0).min(30.0);
+            p.left = (p.left + p.filled.elapsed().as_secs_f32() * 25.0).min(40.0);
             p.filled = Instant::now();
-            if p.left < 1.0 {
-                return reply(req, 429, json!({ "error": "wait" }));
-            }
-            p.left -= 1.0;
+            let first = args["n"].as_u64().unwrap_or(0);
             let id = p.id.clone();
-            let kind = tidy(args["type"].as_str().unwrap_or(""), 12);
-            if kind == "leave" {
+            let mut out = Vec::new();
+            let mut left_game = false;
+            for (k, e) in args["list"].as_array().map(|l| l.as_slice()).unwrap_or(&[]).iter().take(60).enumerate() {
+                let n = first + k as u64;
+                if n <= p.last {
+                    continue;
+                }
+                if p.left < 1.0 {
+                    break; // the rest when there's room: it's told how far it got
+                }
+                p.left -= 1.0;
+                p.last = n;
+                let kind = tidy(e["type"].as_str().unwrap_or(""), 12);
+                left_game |= kind == "leave";
+                // Those looking on can't play: only raise a hand or send a little picture.
+                if p.watch && !["leave", "hand", "wow"].contains(&kind.as_str()) {
+                    continue;
+                }
+                if !kind.is_empty() && kind != "join" && kind != "back" {
+                    out.push(json!({ "id": id, "type": kind, "data": e["data"] }));
+                }
+            }
+            let last = p.last;
+            if left_game {
                 g.players.remove(i);
             }
-            drop(g);
-            if kind != "join" {
-                emit(json!({ "id": id, "type": kind, "data": args["data"] }));
+            // Told to the launcher while the door is held, so two requests can't swap places.
+            for m in out {
+                emit(m);
             }
-            reply(req, 200, json!({ "ok": true }))
+            drop(g);
+            reply(req, 200, json!({ "last": last, "now": clock() }))
         }
         _ => respond(req, 404, "text/plain", b"Not found".to_vec()),
     }
@@ -298,19 +484,56 @@ mod tests {
         assert_eq!((st["s"]["view"].as_str(), st["me"].as_i64()), (Some("a"), Some(1)));
         assert!(!st.to_string().contains("secret"));
         assert_eq!(ask(18687, "GET", "/game/state?v=1", Some("wrong"), "").0, 401);
-        assert_eq!(ask(18687, "POST", "/game/input", Some(&key), r#"{"type":"tap","data":3}"#).0, 200);
-        let flood = (0..60).filter(|_| ask(18687, "POST", "/game/input", Some(&key), r#"{"type":"tap"}"#).0 == 429).count();
-        assert!(flood > 5, "{flood}");
-        for n in 0..7 {
+        // Sent twice (the answer got lost): counts once. In order, and all of it.
+        let press = r#"{"n":1,"list":[{"type":"tap","data":3},{"type":"tap","data":4}]}"#;
+        for _ in 0..3 {
+            assert_eq!(ask(18687, "POST", "/game/input", Some(&key), press).1["last"], 2);
+        }
+        assert_eq!(ask(18687, "POST", "/game/input", Some(&key), r#"{"n":2,"list":[{"type":"tap","data":4},{"type":"tap","data":5}]}"#).1["last"], 3);
+        let many: Vec<Value> = (0..60).map(|_| json!({ "type": "x" })).collect();
+        let got = ask(18687, "POST", "/game/input", Some(&key), &json!({ "n": 4, "list": many }).to_string()).1["last"].as_u64().unwrap();
+        assert!(got > 20 && got < 63, "a flood is slowed down: {got}");
+        // The same phone tapping Join four times is one player.
+        let tap = |d: &str, n: &str| ask(18687, "POST", "/game/join", Some("-"), &json!({ "code": code, "name": n, "face": "x", "device": d }).to_string()).1;
+        let one = tap("phone-1", "Omar");
+        for _ in 0..3 {
+            assert_eq!(tap("phone-1", "Omar")["key"], one["key"]);
+        }
+        assert_eq!(players(&o.game.0.lock().unwrap()).as_array().unwrap().len(), 2);
+        for n in 0..MOST - 2 {
             assert_eq!(join(&code, &format!("P{n}")).0, 200);
         }
         assert_eq!(join(&code, "Late").0, 409);
+        // Someone looking on takes Omar's place: his seat and colour, not his key.
+        {
+            let mut g = o.game.0.lock().unwrap();
+            let w = g.players.last_mut().unwrap();
+            w.watch = true;
+            let (wid, wkey, wcolor) = (w.id.clone(), w.key.clone(), w.color);
+            let seat = one["id"].as_str().unwrap().to_string();
+            let at = g.players.iter().position(|p| p.id == seat).unwrap();
+            swap(&mut g, &seat, &wid);
+            assert_eq!((g.players[at].id.clone(), g.players[at].key.clone(), g.players[at].watch), (seat.clone(), wkey, false));
+            let out = g.players.iter().find(|p| p.id == wid).unwrap();
+            assert_eq!((out.name.as_str(), out.watch, out.color), ("Omar", true, wcolor));
+            // Sent away: that phone can't walk straight back in.
+            let gone = g.players.iter().position(|p| p.name == "Omar").map(|i| g.players[i].id.clone()).unwrap();
+            remove(&mut g, &gone);
+        }
+        assert_eq!(tap("phone-1", "Omar")["error"], "away");
+        assert_eq!(join(&code, "Last").0, 200);
         thread::sleep(Duration::from_millis(200));
-        assert_eq!(ask(18687, "POST", "/game/input", Some(&key), r#"{"type":"leave"}"#).0, 200);
+        assert_eq!(ask(18687, "POST", "/game/input", Some(&key), r#"{"n":900,"list":[{"type":"leave"}]}"#).0, 200);
         assert_eq!(join(&code, "Late").0, 200);
         let l = heard.lock().unwrap();
-        assert_eq!((l[0]["type"].as_str(), l[1]["data"].as_i64()), (Some("join"), Some(3)));
+        let taps: Vec<_> = l.iter().filter(|m| m["type"] == "tap").map(|m| m["data"].as_i64().unwrap()).collect();
+        assert_eq!((l[0]["type"].as_str(), taps), (Some("join"), vec![3, 4, 5]));
         o.server.unblock();
+    }
+
+    fn poke(g: &(Mutex<Game>, Condvar)) {
+        g.0.lock().unwrap().version += 1;
+        g.1.notify_all();
     }
 
     /// For trying it in browsers: the real server, with the launcher's side over HTTP too.
@@ -329,6 +552,16 @@ mod tests {
                 "/open" => json!({ "code": o.game.0.lock().unwrap().code, "port": PORT, "addresses": ["127.0.0.1"] }),
                 "/push" => {
                     push(&o.game, v["shared"].clone(), serde_json::from_value(v["each"].clone()).unwrap());
+                    Value::Null
+                }
+                "/role" => { role(&mut o.game.0.lock().unwrap(), v["id"].as_str().unwrap(), v["watch"].as_bool().unwrap()); poke(&o.game); Value::Null }
+                "/swap" => { swap(&mut o.game.0.lock().unwrap(), v["player"].as_str().unwrap(), v["watcher"].as_str().unwrap()); poke(&o.game); Value::Null }
+                "/remove" => { remove(&mut o.game.0.lock().unwrap(), v["id"].as_str().unwrap()); poke(&o.game); Value::Null }
+                "/screen" => {
+                    let mut g = o.game.0.lock().unwrap();
+                    g.screen = (g.screen.0 + 1, v["html"].as_str().unwrap().into());
+                    if let Some(c) = v["css"].as_str() { g.css = c.into(); }
+                    o.game.1.notify_all();
                     Value::Null
                 }
                 "/players" => players(&o.game.0.lock().unwrap()),

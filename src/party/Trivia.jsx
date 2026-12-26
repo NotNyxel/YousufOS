@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
-import { ranked, say, sound, useClock, useInput, usePush } from "./kit";
+import { GRACE, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { KINDS, pickQuestions } from "./questions";
 
 const [MANY, ASK, SHOW] = [10, 18, 6];
@@ -25,10 +25,11 @@ export default function Trivia({ party, paused, onOver }) {
     }
     return list;
   });
-  const [s, setS] = useState({ i: 0, show: false, answers: {}, points: {} });
+  const [s, setS, get] = useLive({ i: 0, show: false, answers: {}, points: {} });
   const q = questions[s.i];
   const kind = KINDS[q.kind];
   const reveal = () => {
+    const s = get();
     if (s.show) return;
     const points = { ...s.points };
     let good = 0;
@@ -40,14 +41,19 @@ export default function Trivia({ party, paused, onOver }) {
     sound(good ? "yes" : "no");
     setS({ ...s, show: true, points });
   };
-  const left = useClock(`${s.i}${s.show}`, s.show ? SHOW : ASK, paused, () => {
+  const clock = useClock(`${s.i}${s.show}`, s.show ? SHOW : ASK + GRACE, paused, () => {
+    const s = get();
     if (!s.show) return reveal();
     if (s.i + 1 >= questions.length) return onOver(s.points);
     setS({ ...s, i: s.i + 1, show: false, answers: {} });
   });
+  const left = s.show ? clock : Math.max(0, clock - GRACE);
   useInput(party, ({ id, type, data }) => {
+    const s = get();
     if (type !== "answer" || s.show || data?.i !== s.i || s.answers[id] || !(data.n >= 0 && data.n < 4)) return;
-    const answers = { ...s.answers, [id]: { n: data.n, left } };
+    // The phone knows when it was pressed; the way here takes a while (never more than it can have taken).
+    const at = Number.isFinite(data.left) ? Math.max(left, Math.min(data.left, left + 2.5, ASK)) : left;
+    const answers = { ...s.answers, [id]: { n: data.n, left: at } };
     setS({ ...s, answers });
   });
   // Everyone has answered: no need to wait for the clock.
@@ -66,14 +72,14 @@ export default function Trivia({ party, paused, onOver }) {
           <span className="text-[2.2rem]">{kind[2]}</span>{kind[lang === "ar" ? 1 : 0]}<span className="ms-auto tabular">{t("{n} of {all}", { n: s.i + 1, all: questions.length })}</span>
         </div>
         <div className="mt-[1rem] h-[0.7rem] overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-accent" style={{ width: s.show ? "0%" : `${(left / ASK) * 100}%`, transition: "width 200ms linear" }} /></div>
-        <div className="flex flex-1 items-center text-[4.2rem] font-bold leading-[1.2]">{say(q.q, lang)}</div>
+        <div key={s.i} className="party-rise flex flex-1 items-center text-[4.2rem] font-bold leading-[1.2]">{say(q.q, lang)}</div>
         <div className="grid grid-cols-2 gap-[1.4rem]">
           {q.options.map((o, n) => {
             const who = s.show ? party.players.filter((p) => s.answers[p.id]?.n === n) : [];
             return (
-              <div key={n} data-right={(s.show && n === q.right) || undefined} className="flex min-h-[9rem] items-center gap-[1.4rem] rounded-[1.4rem] px-[2rem] py-[1rem] text-[2.3rem] font-bold leading-tight" style={{ background: SHAPES[n], opacity: s.show && n !== q.right ? 0.28 : 1, transition: "opacity 300ms" }}>
+              <div key={`${s.i}-${n}`} data-right={(s.show && n === q.right) || undefined} className={`${s.show ? (n === q.right ? "party-right" : "") : "party-rise"} flex min-h-[9rem] items-center gap-[1.4rem] rounded-[1.4rem] px-[2rem] py-[1rem] text-[2.3rem] font-bold leading-tight`} style={{ animationDelay: s.show ? undefined : `${120 + n * 90}ms`, background: SHAPES[n], opacity: s.show && n !== q.right ? 0.28 : 1, transition: "opacity 300ms" }}>
                 <span dir="auto" className="flex-1">{say(o, lang)}</span>
-                <span className="flex">{who.map((p) => <Face key={p.id} p={p} size={3.4} className="-ms-[0.8rem] ring-[0.2rem] ring-white" />)}</span>
+                <span className="flex">{who.map((p) => <Face key={p.id} p={p} size={3.4} className="party-pop -ms-[0.8rem] ring-[0.2rem] ring-white" />)}</span>
               </div>
             );
           })}

@@ -437,6 +437,7 @@ class TunerActivity : ComponentActivity() {
   private fun gone() {
     if (Bridge.tuner !== this) return
     Bridge.tuner = null
+    if (browse != null) Trail.step("native Live TV: closed ($pageTo)")
     Watch.where = ""
     if (browse != null) Bridge.emit("browse-closed", JSONObject().put("to", pageTo).toString())
     Bridge.emit("player-closed", JSONObject().put("error", false).put("index", index).put("tuner", true).toString())

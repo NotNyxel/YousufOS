@@ -6,6 +6,21 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.4.0
+
+**Live TV**
+- The fast Live TV page could open itself again and again when the TV closed it, which most likely is what froze the TV. It now opens once; if it closes by itself twice, the older page is used. If you had switched it off: Settings → Live TV → Fast Live TV.
+
+**Games**
+- The Games page is now only the games for everyone, played with phones. The games for the remote are gone.
+- Four new ones: Out of the loop (برا السالفة), Bluff, Tug of war and Quick tap.
+- As many phones as you like. A phone that taps Join several times, or whose Wi-Fi drops, stays one player with its points.
+- Everything is in step: countdowns end together on the TV and all phones, and a press that gets lost on the way is sent again.
+- "Just watch": look on, send a 👏 or 😂 to the TV, and ask to play. The first phone decides who plays: let someone in, swap them for a player (seat and points stay), or take someone off.
+- 📺 shows the TV's screen on the phone.
+- Tablets and computers have a layout of their own, and a keyboard works too.
+- 3, 2, 1 before every game, and more movement everywhere.
+
 ## 3.3.2 · 26 December 2026
 
 - **Opening Live TV leaves a trail** (Android TV). The TV can still stop when Live TV opens, with the older page too, and it isn't known yet why; the small live picture, which starts the dish tuner by itself, is the likely part. Every step is now written to the disk before it's taken. If the TV stops and the plug has to be pulled, YousufOS says at the next start which step it was, switches the live preview off and uses the older page. The steps go along with bug reports.

@@ -4,3 +4,21 @@
 @keyframes die-roll { 25% { transform: rotate(14deg) translateY(-8%); } 75% { transform: rotate(-14deg) translateY(4%); } }
 .ludo-can { animation: ludo-can 700ms ease-in-out infinite alternate; }
 @keyframes ludo-can { to { transform: scale(1.28); } }
+
+/* Movement: only sliding, growing and fading, which a TV's graphics chip does by itself. */
+.party-in { animation: party-in 420ms cubic-bezier(0.2, 1.2, 0.35, 1) backwards; }
+@keyframes party-in { from { opacity: 0; transform: scale(0.94) translateY(2.5rem); } }
+.party-rise { animation: party-rise 460ms cubic-bezier(0.2, 1.1, 0.3, 1) backwards; }
+@keyframes party-rise { from { opacity: 0; transform: translateY(3rem); } }
+.party-pop { animation: party-pop 420ms cubic-bezier(0.3, 1.9, 0.5, 1) backwards; }
+@keyframes party-pop { from { opacity: 0; transform: scale(0.2); } }
+.party-right { animation: party-right 620ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes party-right { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.party-count { animation: party-count 900ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes party-count { 0% { opacity: 0; transform: scale(2.6) rotate(-8deg); } 35% { opacity: 1; transform: scale(1) rotate(0); } 78% { opacity: 1; transform: scale(0.94); } 100% { opacity: 0; transform: scale(0.5); } }
+.party-icon { animation: party-icon 700ms cubic-bezier(0.3, 1.7, 0.45, 1) backwards; }
+@keyframes party-icon { from { opacity: 0; transform: scale(0.1) rotate(-140deg); } }
+.party-hop { animation: party-hop 640ms ease-in-out infinite alternate; }
+@keyframes party-hop { to { transform: translateY(-1.1rem); } }
+.party-fly { animation: party-fly 2600ms ease-out forwards; }
+@keyframes party-fly { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 12% { opacity: 1; transform: translateY(-4rem) scale(1.15); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34rem) scale(1); } }

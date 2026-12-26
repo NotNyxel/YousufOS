@@ -1470,7 +1470,7 @@ pub fn run() {
             game::game_open,
             game::game_push,
             game::game_players,
-            game::game_close,
+            game::game_role, game::game_swap, game::game_remove, game::game_screen, game::game_close,
             share::share_info,
             share::share_stop,
             reports::report_add,

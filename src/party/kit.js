@@ -1,7 +1,7 @@
 // What the phone games share: colours, the clock, presses and small sounds.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export const COLORS = ["#e5484d", "#2f7de1", "#2f9e6e", "#dc9a1c", "#9b5de5", "#e8702a", "#12a5a5", "#d6457f"];
+export const COLORS = ["#e5484d", "#2f7de1", "#2f9e6e", "#dc9a1c", "#9b5de5", "#e8702a", "#12a5a5", "#d6457f", "#7a8b1f", "#5b6ee1", "#a0522d", "#3aa0d8", "#b0409c", "#5f7a8a", "#c23b22", "#1f8a4c"];
 /** A name inside a sentence of the other language keeps its place. */
 export const own = (name) => `\u2068${name || ""}\u2069`;
 export const colorOf = (p) => COLORS[(p?.color ?? 0) % COLORS.length];
@@ -32,6 +32,24 @@ export function useClock(id, seconds, paused, onEnd) {
   }, [id, seconds, paused]);
   return Math.max(0, seconds - (at.id === id ? at.ms / 1000 : 0));
 }
+
+/**
+ * A game's state, with get(): what it is right now. Two phones can press before
+ * the TV has drawn once; each press has to build on the one before it, not on
+ * what was last drawn, or one of them is lost.
+ */
+export function useLive(init) {
+  const [s, show] = useState(init);
+  const now = useRef(s);
+  const set = useCallback((v) => {
+    now.current = typeof v === "function" ? v(now.current) : v;
+    show(now.current);
+  }, []);
+  const get = useCallback(() => now.current, []);
+  return [s, set, get];
+}
+/** For what was pressed in time but arrived late. */
+export const GRACE = 0.8;
 
 /** Presses from phones, always with the newest function. */
 export function useInput(party, fn) {
@@ -77,4 +95,6 @@ export function sound(name) {
 }
 
 export const say = (x, lang) => (lang === "ar" ? x.ar : x.en);
+/** Everyone here, or who has something to show for it. */
+export const present = (party) => party.players.filter((p) => p.here !== false);
 export const ranked = (players, points) => [...players].map((p) => ({ ...p, points: points[p.id] || 0 })).sort((a, b) => b.points - a.points);

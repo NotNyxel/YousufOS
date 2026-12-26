@@ -486,9 +486,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           ],
     [native, query, sources, t],
   );
+  // When it opened last, and how often it closed again at once without anyone
+  // asking. Opening it over and over keeps a TV so busy that nothing works.
+  const tries = useRef({ at: 0, failed: 0 });
   const openNative = () => {
+    if (tries.current.failed >= 2 || Date.now() - tries.current.at < 1500) return;
     if (upNow.current || paused || typing || document.querySelector("[data-nav-scope], [data-speed]")) return;
     upNow.current = true;
+    tries.current.at = Date.now();
     onPlayingChange?.(true);
     const at = measure(dir === "rtl");
     setUp(true);
@@ -511,7 +516,11 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     if (!native || up) return;
     let front = true;
     const offs = [listen("android-pause", () => (front = false)), listen("android-resume", () => (front = true))];
-    const id = setInterval(() => front && !document.hidden && document.activeElement?.matches("[data-open-live]") && onEnter(), 700);
+    // Once: after that it takes a press.
+    const id = setInterval(() => {
+      if (!front || document.hidden || tries.current.at || !document.activeElement?.matches("[data-open-live]")) return;
+      onEnter();
+    }, 700);
     return () => {
       clearInterval(id);
       offs.forEach((o) => o.then((f) => f()));
@@ -571,6 +580,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         upNow.current = false;
         setUp(false);
         onPlayingChange?.(false);
+        // Into the menu: coming back opens it again. Closed by itself: that takes a press.
+        if (to === "menu") tries.current.at = 0;
+        if (to !== "gone") tries.current.failed = 0;
+        else if (Date.now() - tries.current.at < 6000 && ++tries.current.failed >= 2) {
+          // This TV won't have it: the older page from here on, in this version.
+          android().trail?.("native Live TV: given up");
+          update({ iptv: { nativeOff: __APP_VERSION__ } });
+        }
         if (to === "search") setTyping(true);
         else if (to === "allow") android().tvPermission();
         else if (to === "scan") android().tvSetup();
