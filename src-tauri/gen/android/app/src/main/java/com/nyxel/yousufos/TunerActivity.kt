@@ -69,6 +69,7 @@ class TunerActivity : ComponentActivity() {
   private lateinit var stage: FrameLayout // the picture, on the whole screen or drawn small
   private lateinit var cover: View // black over the picture until there is one
   private var hush: View? = null // the page itself, over the small picture until there's something to see
+  private var corners: View? = null // the page around the small picture's round corners
   private var settling = false // the TV is still making the picture small
   private lateinit var slotNote: TextView // what's wrong, in the small picture
   private var browse: Browse? = null
@@ -265,6 +266,15 @@ class TunerActivity : ComponentActivity() {
     hush = Backdrop.Piece(this, s.left.toInt() - m, s.top.toInt() - m).also {
       root.addView(it, root.indexOfChild(slotNote), FrameLayout.LayoutParams(s.width().toInt() + 2 * m, s.height().toInt() + 2 * m, Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt() - m; topMargin = s.top.toInt() - m })
     }
+    corners = Backdrop.Piece(this, s.left.toInt() - m, s.top.toInt() - m).also {
+      val k = s.width() * 0.045f
+      it.around = android.graphics.Path().apply {
+        fillType = android.graphics.Path.FillType.EVEN_ODD
+        addRect(0f, 0f, s.width() + 2 * m, s.height() + 2 * m, android.graphics.Path.Direction.CW)
+        addRoundRect(m.toFloat(), m.toFloat(), m + s.width(), m + s.height(), k, k, android.graphics.Path.Direction.CW)
+      }
+      root.addView(it, root.indexOfChild(hush), FrameLayout.LayoutParams(s.width().toInt() + 2 * m, s.height().toInt() + 2 * m, Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt() - m; topMargin = s.top.toInt() - m })
+    }
     slotNote.typeface = Fonts.get(this, true)[0]
     slotNote.layoutParams = FrameLayout.LayoutParams(s.width().toInt(), s.height().toInt(), Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt(); topMargin = s.top.toInt() }
     slotNote.setTextSize(TypedValue.COMPLEX_UNIT_PX, s.height() * 0.075f)
@@ -386,6 +396,7 @@ class TunerActivity : ComponentActivity() {
         h.animate().alpha(0f).setDuration(180).withEndAction { if (h.alpha == 0f) h.visibility = View.GONE }.start()
       }
     }
+    corners?.let { val v = if (browsing && stage.visibility == View.VISIBLE) View.VISIBLE else View.GONE; if (it.visibility != v) it.visibility = v }
     val say = if (browsing && !covered && stage.visibility == View.VISIBLE) said else ""
     if (slotNote.text.toString() != say) slotNote.text = say
     val v = if (say.isEmpty()) View.GONE else View.VISIBLE

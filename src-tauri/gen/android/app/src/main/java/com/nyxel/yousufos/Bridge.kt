@@ -568,6 +568,15 @@ class JsApi(private val act: MainActivity) {
     }
   }
 
+  // ---- Falcon Mode (Falcon.kt, lib/falcon.js)
+  private fun falcon(f: Falcon.() -> Unit) = act.runOnUiThread { Falcon.view?.f() }
+  @JavascriptInterface fun falconShow(page: Boolean, menu: Boolean) = falcon { show(page, menu) }
+  @JavascriptInterface fun falconAt(where: String, i: Int) = falcon { at(where, i) }
+  @JavascriptInterface fun falconPage(json: String) = falcon { page(json) }
+  @JavascriptInterface fun falconMenu(json: String) = falcon { menu(json) }
+  @JavascriptInterface fun falconGround(key: String, data: String) = falcon { ground(key, data) }
+  @JavascriptInterface fun falconPicture(id: String, data: String) = falcon { picture(id, data) }
+
   /** The wallpaper behind native screens is here already. */
   @JavascriptInterface
   fun hasGround(key: String): Boolean = key.isNotEmpty() && Backdrop.key == key

@@ -1,4 +1,5 @@
 manrope.ttf
+Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
 Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -6,6 +6,22 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.6.1 · 26 December 2026
+
+**Falcon Mode (experimental, Android TV)**
+- Settings has a new section, Experimental, for things that are still being tried out.
+- "Fast Live TV" moved there and is now called Falcon Mode. Besides Live TV, the TV now also draws the side menu and the home screen itself, in Kotlin (Android's own language), instead of the web engine: the highlight no longer waits for it. For the Classic, Guide, Mosaic and Calm layouts; the other pages follow one by one.
+- If Fast Live TV was on, Falcon Mode is on. If the TV stops while the home screen is drawn this way, that part switches itself off until the next update.
+
+**Home screen: Guide**
+- Guide no longer repeats the Live TV channel list. The channel you watched last is one large card with what's on now and next, your own channels are cards below it, and "All channels" opens Live TV.
+
+**Live TV**
+- The small picture has round corners, and the line beside the channel's details is gone.
+
+**Fixed**
+- Closing the sleep timer menu left nothing highlighted.
+
 ## 3.6.0 · 26 December 2026
 
 **The game on your own phone, live**

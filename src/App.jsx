@@ -61,6 +61,7 @@ import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
+import { falconHome, useFalcon } from "./lib/falcon";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -472,7 +473,7 @@ export default function App() {
       const el = e.target.closest?.("[data-nav]");
       if (el && el !== document.activeElement && document.body.classList.contains("show-cursor")) el.focus({ preventScroll: true });
     };
-    const evs = ["keydown", "mousemove", "pointerdown", "wheel"];
+    const evs = ["keydown", "mousemove", "pointerdown", "wheel", "yos-active"]; // (yos-active: the remote, in Falcon Mode)
     evs.forEach((ev) => window.addEventListener(ev, activity, true));
     window.addEventListener("mouseover", hover);
     return () => {
@@ -1184,10 +1185,11 @@ export default function App() {
     const trail = android().lastTrail?.() || "";
     const hung = h?.at > (settings.hangSeen || 0);
     if (!hung && !trail) return;
-    const live = trail || h?.where === "livetv";
-    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}) });
+    const falcon = /Falcon/.test(trail);
+    const live = (trail && !falcon) || h?.where === "livetv";
+    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}), ...(falcon ? { experimental: { homeOff: __APP_VERSION__ } } : {}) });
     const where = trail.trim().split("\n").pop().replace(/^\d+ ms: /, "");
-    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : t("YousufOS stopped responding and was started again.")), 2500);
+    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : falcon ? t("The TV stopped in Falcon Mode, so it's off for the home screen until the next update.") : t("YousufOS stopped responding and was started again.")), 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
@@ -1455,6 +1457,7 @@ export default function App() {
     },
   };
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
+  useFalcon({ on: loaded && !simpleOn && layout.nav !== "top" && falconHome(settings), home: shownPage === "home" && !!layout.falcon && !settings.fun?.sky });
   const pages = {
     home: simpleOn ? (
       <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onReport={report} />
@@ -1597,7 +1600,10 @@ export default function App() {
           action={sleepAction}
           onSet={setSleepTimer}
           onAction={(a) => update("sleepAction", a)}
-          onClose={() => setSleepMenu(false)}
+          onClose={() => {
+            setSleepMenu(false);
+            requestAnimationFrame(() => restoreMain());
+          }}
         />
       )}
       {sleep?.until && sleepLeft <= 60000 && !sleepMenu && (

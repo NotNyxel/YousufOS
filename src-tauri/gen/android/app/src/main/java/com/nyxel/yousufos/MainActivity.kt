@@ -62,6 +62,9 @@ class MainActivity : TauriActivity() {
     webView.isFocusable = true
     webView.isFocusableInTouchMode = true
     webView.requestFocus()
+    webView.post {
+      if (Falcon.view == null || Falcon.view?.context !== this) Falcon.view = Falcon(this) { web }.also { addContentView(it, android.view.ViewGroup.LayoutParams(-1, -1)) }
+    }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -125,6 +128,7 @@ class MainActivity : TauriActivity() {
     } catch (_: Exception) {
     }
     if (Bridge.main === this) Bridge.main = null
+    if (Falcon.view?.context === this) Falcon.view = null
     super.onDestroy()
   }
 
@@ -227,6 +231,7 @@ class MainActivity : TauriActivity() {
       if (first) Bridge.emit("remote-action", org.json.JSONObject.quote(action))
       return true
     }
+    if (Falcon.view?.key(event) == true) return true
     if (Keys.isOk(event.keyCode)) {
       when (event.action) {
         KeyEvent.ACTION_DOWN -> {

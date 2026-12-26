@@ -1,6 +1,7 @@
 // The TV's own tuner (satellite dish, cable, aerial) on Android TV: the
 // channels it scanned, played full screen by YousufOS (TunerActivity).
 import { android, isAndroid } from "./platform";
+import { falconOn } from "./falcon";
 
 /** This TV has a tuner YousufOS can use. */
 export const hasTuner = () => isAndroid() && typeof android().tvChannels === "function";
@@ -71,7 +72,7 @@ const words = (t) => ({
 const menuOf = (groups) => groups.map((g) => ({ label: g.label, ids: g.channels.filter((c) => c.tuner).map((c) => c.tuner.id) })).filter((g) => g.ids.length);
 
 /** Live TV as a native screen (Browse.kt): there on Android TV, unless switched off in Settings (nativeOff: it got stuck in that version). */
-export const nativeLive = (settings) => isAndroid() && typeof android().tvBrowse === "function" && settings.iptv?.native !== false && settings.iptv?.nativeOff !== __APP_VERSION__;
+export const nativeLive = (settings) => isAndroid() && typeof android().tvBrowse === "function" && falconOn(settings) && settings.iptv?.nativeOff !== __APP_VERSION__;
 
 const hex = (rgb) => "#" + rgb.trim().split(/[\s,]+/).slice(0, 3).map((n) => (+n || 0).toString(16).padStart(2, "0")).join("");
 /** A channel as the native list wants it. */

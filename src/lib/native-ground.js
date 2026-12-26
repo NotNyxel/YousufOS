@@ -5,7 +5,7 @@ import { backdropNow } from "./backdrop";
 
 /** A computed colour as #aarrggbb ("" when nothing would show). */
 const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-function argb(css) {
+export function argb(css) {
   if (!css || css === "none" || css === "transparent") return "";
   ink.clearRect(0, 0, 1, 1);
   ink.fillStyle = "#000";
@@ -33,7 +33,7 @@ function spelled(d) {
 
 const num = (e, k) => +e.getAttribute(k) || 0;
 /** Any simple SVG shape as path data. */
-function pathOf(e) {
+export function pathOf(e) {
   const round = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0z`;
   switch (e.tagName) {
     case "path": return spelled(e.getAttribute("d") || "");

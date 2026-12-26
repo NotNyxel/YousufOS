@@ -31,7 +31,7 @@ Settings → Appearance → *Layout*. Shown in Arabic; every layout works in bot
 |---|---|
 | ![Cinema: a big slide and the apps in a dock](docs/screenshots/layout-cinema.jpg) | ![Discover: rows of apps, channels and prayer times](docs/screenshots/layout-discover.jpg) |
 | **Guide** | **Mosaic** |
-| ![Guide: channels in a list](docs/screenshots/layout-guide.jpg) | ![Mosaic: big tiles](docs/screenshots/layout-mosaic.jpg) |
+| ![Guide: the last channel large, and your own channels](docs/screenshots/layout-guide.jpg) | ![Mosaic: big tiles](docs/screenshots/layout-mosaic.jpg) |
 
 **Calm**
 
@@ -68,6 +68,7 @@ Settings → Appearance → *Layout*. Shown in Arabic; every layout works in bot
 | **Ask the TV** | Write (or say, with the phone keyboard's microphone) what you want, in English or Arabic: "Al Jazeera", "remind grandma at 8 to take her medicine", "when is Maghrib", "add milk to the list", "turn off the TV in 30 minutes", "surah Al-Kahf". On the TV under *Ask & search*, on phones above the remote. It's understood on the TV itself; no AI service, nothing is sent anywhere |
 | **For fun** | A living sky that follows the real sun, moon and weather, a little falcon or oryx on the home screen, a welcome when the TV turns on (all off until you want them), emoji from phones floating over the TV, badges, your family's year as a story, and a few secret codes. What's counted stays on the TV |
 | **Sidebar** | Collapsed icon rail that expands on focus: Home, Live TV, Apps, Games, Prayer, News, Settings. Up/Down stay in the rail, Right/OK opens the page |
+| **Falcon Mode** | *Settings → Experimental*, on Android TV: Live TV, the side menu and the home screen (Classic, Guide, Mosaic, Calm) are drawn by the TV itself in Kotlin instead of the web engine. More pages follow. If the TV stops in it, it switches itself off until the next update |
 | **Apps** | 30 apps with their real logos. **Free to watch:** YouTube (TV interface), tabii (TRT), Dubai+ (Awaan), Al Jazeera 360, Weyyak, Plex Free Movies, Viki, NASA+, Red Bull TV, TED, Classic Films (Internet Archive). Also Netflix, Prime Video, Shahid, Disney+, OSN+, STARZPLAY, Apple TV, TOD, Twitch, Crunchyroll, YouTube Kids, Spotify, Anghami, YouTube Music, Quran.com, Plex, Jellyfin, Google Photos, Home Assistant. Apps open **inside YousufOS** (no extra windows, cookie pop-ups accepted automatically, links stay on screen); services with protected video open in a full-screen Chrome window |
 | **Prayer** | Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha with the current prayer highlighted and a countdown to the next. Countdowns to Ramadan, Eid al-Fitr, Arafah, Eid al-Adha, Islamic New Year and Ashura |
 | **Qur'an** | The whole Qur'an (Uthmani text built in) by surah, juz or mushaf page, translations and tafsir, verse-by-verse recitation from 16 reciters with highlighting, bookmarks, downloads for offline. Ramadan mode with suhoor / iftar countdowns, alarms, Taraweeh and khatm trackers |

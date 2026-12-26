@@ -53,29 +53,17 @@ export function restoreMain() {
   else focusDefault(main);
 }
 
-export function moveFocus(dir) {
-  let items = candidates();
-  if (!items.length) return false;
-  const cur = document.activeElement;
-  if (!items.includes(cur) || !visible(cur)) {
-    focusDefault();
-    return true;
-  }
+/** Where an arrow leads from cur: a button, "click" (the menu opens its page), or null. */
+function lead(dir, cur, items = candidates()) {
   // A menu along the top: Down enters the page, Left/Right stay in the menu.
   const bar = document.querySelector('[data-sidebar][data-bar="top"]');
   if (bar?.contains(cur)) {
-    if (dir === "down") {
-      cur.click();
-      return true;
-    }
-    if (dir === "up") return false;
+    if (dir === "down") return "click";
+    if (dir === "up") return null;
     items = items.filter((el) => bar.contains(el));
   } else if (bar) items = items.filter((el) => !bar.contains(el));
   // Sidebar: Right enters the page; Up/Down never leave the rail.
-  else if (cur.closest("[data-sidebar]") && dir === (document.documentElement.dir === "rtl" ? "left" : "right")) {
-    cur.click();
-    return true;
-  }
+  else if (cur.closest("[data-sidebar]") && dir === (document.documentElement.dir === "rtl" ? "left" : "right")) return "click";
   const trap = cur.closest('[data-nav-trap="y"]');
   if (trap && (dir === "up" || dir === "down")) items = items.filter((el) => trap.contains(el));
   // Up/Down inside a page stay in the page: at the top or bottom nothing
@@ -124,24 +112,44 @@ export function moveFocus(dir) {
     // Entering the sidebar lands on the current page, not the nearest icon.
     if (best.el.closest("[data-sidebar]") && !cur.closest("[data-sidebar]")) {
       const active = document.querySelector("[data-sidebar] [data-active]");
-      if (active) return focusEl(active), true;
+      if (active) return active;
     }
     // Entering a panel marked data-nav-enter starts at its first setting.
     const panel = best.el.closest("[data-nav-enter]");
     if (panel && !panel.contains(cur)) {
       const first = panel.querySelector("[data-nav-default]") || panel.querySelector("[data-nav]");
-      if (first) return focusEl(first), true;
+      if (first) return first;
     }
-    focusEl(best.el);
-    return true;
+    return best.el;
   }
   // Nothing further up: the menu along the top.
   if (bar && dir === "up" && !bar.contains(cur) && !document.querySelector("[data-nav-scope]")) {
     const active = bar.querySelector("[data-active]") || bar.querySelector("[data-nav]");
-    if (active) return focusEl(active), true;
+    if (active) return active;
   }
-  return false;
+  return null;
 }
+/** The button an arrow leads to from this one (Falcon Mode asks for all of them beforehand). */
+export const nextFocus = (dir, cur) => {
+  const to = lead(dir, cur);
+  return to === "click" ? null : to;
+};
+
+export function moveFocus(dir) {
+  const items = candidates();
+  if (!items.length) return false;
+  const cur = document.activeElement;
+  if (!items.includes(cur) || !visible(cur)) {
+    focusDefault();
+    return true;
+  }
+  const to = lead(dir, cur, items);
+  if (!to) return false;
+  if (to === "click") cur.click();
+  else focusEl(to);
+  return true;
+}
+
 
 // A short scroll animation. On a TV (Chromium) the engine's own is used: it
 // runs on the graphics side, so it stays even while the page is busy, and a

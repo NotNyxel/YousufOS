@@ -98,11 +98,14 @@ object Backdrop {
 
   /** The part of it under this view, wherever the view is on the screen. */
   class Piece(ctx: android.content.Context, private val x: Int, private val y: Int) : View(ctx) {
+    /** Only what's outside this: round corners for a picture that can't have its own (a tuner's). */
+    var around: Path? = null
     private val p = Paint(Paint.FILTER_BITMAP_FLAG)
     private val whole = RectF(0f, 0f, resources.displayMetrics.widthPixels.toFloat(), resources.displayMetrics.heightPixels.toFloat())
     override fun onDraw(c: Canvas) {
       c.save()
       c.clipRect(0, 0, width, height)
+      around?.let { c.clipPath(it) }
       c.translate(-x.toFloat(), -y.toFloat())
       c.drawColor(plain)
       picture?.let { c.drawBitmap(it, null, whole, p) }

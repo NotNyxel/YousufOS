@@ -686,7 +686,6 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     }, listX + r(1.3f), top, (listW - r(2.6f)).toInt(), ri(3.4f))
     place(list, listX, below, listW.toInt(), whole(row))
     place(note.apply { setLineSpacing(r(0.4f), 1f) }, listX + r(1.3f), below + r(0.6f), (listW - r(2.6f)).toInt(), WRAP)
-    place(View(context).apply { setBackgroundColor(fade(ink, 0.12f)) }, infoX - r(2.4f), top, maxOf(1, ri(0.08f)), (H - top - r(2.4f)).toInt())
 
     val names = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL

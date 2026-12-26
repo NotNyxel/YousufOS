@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PartyPopper, Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search } from "lucide-react";
+import { PartyPopper, Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search, FlaskConical } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LockRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -25,7 +25,8 @@ import { focusEl } from "../lib/nav";
 import { BUILTIN_VOICES, deviceVoices, speakDua } from "../lib/dua-voice";
 import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalog";
 import { SAT_CATEGORIES } from "../lib/satellite";
-import { hasTuner, nativeLive } from "../lib/tuner";
+import { hasTuner } from "../lib/tuner";
+import { canFalcon, falconOn } from "../lib/falcon";
 import { keyLabel } from "../lib/remote";
 import FunSection from "./SettingsFun";
 import RemoteButtons from "./RemoteButtons";
@@ -83,6 +84,7 @@ const GROUPS = [
     label: "This device",
     items: [
       { id: "system", label: "System", Icon: Cpu },
+      { id: "experimental", label: "Experimental", Icon: FlaskConical },
     ],
   },
 ];
@@ -504,9 +506,6 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               options={[{ value: "smart", label: "Sorted" }, { value: "tv", label: "The TV's own" }]} />
           </>
         )}
-        {isAndroid() && typeof android().tvBrowse === "function" && (
-          <ToggleRow label="Fast Live TV" hint="The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page." value={nativeLive(settings)} onChange={(v) => update({ iptv: { native: v, nativeOff: "" } })} />
-        )}
         {isAndroid() && (
           <OptionRow label="Live preview in Live TV" value={settings.iptv.preview || "picture"} onChange={(v) => update("iptv.preview", v)}
             hint="A small live picture of the highlighted channel, next to the list"
@@ -553,6 +552,20 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     phone: <PhoneSection settings={settings} update={update} setStatus={setStatus} />,
     cameras: <CamerasSection settings={settings} update={update} actions={actions} />,
     kids: <KidsSection settings={settings} update={update} setStatus={setStatus} actions={actions} />,
+    ...(canFalcon() && {
+      experimental: (
+        <>
+          <p className="px-[1.5rem] pb-[1rem] text-[1.1rem] leading-relaxed text-ink-dim">{t("New things that are still being tried out. They come in the small updates (3.6.1, 3.6.2…); if one misbehaves, switch it off here.")}</p>
+          <ToggleRow label="Falcon Mode" hint="The TV draws these pages itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
+            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "" }, iptv: { nativeOff: "" } })} />
+          <div className="px-[1.5rem] pt-[0.8rem] text-[1.05rem] leading-relaxed text-ink-dim">
+            <div>{t("Rebuilt so far: Live TV, the side menu, and the home screen (Classic, Guide, Mosaic and Calm layouts).")}</div>
+            <div>{t("Everything else works as before, until its turn comes.")}</div>
+            {falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__ && <div className="mt-[0.6rem] text-accent">{t("The home screen is on the older version for now, because the TV stopped. Switch Falcon Mode off and on to try again.")}</div>}
+          </div>
+        </>
+      ),
+    }),
     system: (
       <>
         {isAndroid() ? (<><StartupRow settings={settings} update={update} /><AndroidRows /><RemoteButtons settings={settings} update={update} /></>) : (<>
@@ -610,7 +623,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           {GROUPS.map((g) => (
             <div key={g.label}>
               <div className="px-[1.2rem] pb-[0.2rem] pt-[0.8rem] text-[0.85rem] font-bold uppercase tracking-[0.14em] text-ink-faint">{t(g.label)}</div>
-              {g.items.filter((s) => s.id !== "tv" || isAndroid()).map(({ id, label, Icon }) => (
+              {g.items.filter((s) => (s.id !== "tv" || isAndroid()) && (s.id !== "experimental" || canFalcon())).map(({ id, label, Icon }) => (
             <button
               key={id}
               data-nav

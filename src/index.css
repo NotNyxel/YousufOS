@@ -323,3 +323,12 @@ nav[data-sidebar]:focus-within .side-label {
 .calm-veil { position: fixed; inset: 0; z-index: -1; background: linear-gradient(to top, color-mix(in srgb, var(--canvas) 74%, transparent), color-mix(in srgb, var(--canvas) 18%, transparent) 70%); }
 [data-scheme="light"] .calm-veil { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
 [data-bar="none"] .page-body [class*="ps-[8.5rem]"] { padding-inline-start: 5rem; }
+
+/* Falcon Mode (lib/falcon.js): the TV draws the menu, this one only listens. */
+.falcon nav[data-sidebar] { opacity: 0 !important; }
+/* While the page is described: as it is at rest. */
+.falcon-flat *, .falcon-flat *::before, .falcon-flat *::after { animation: none !important; transition: none !important; }
+.falcon-open nav[data-sidebar] { opacity: 1 !important; }
+.falcon-open .side-label { opacity: 1 !important; transform: none !important; }
+.falcon-open [data-sidebar] [data-page] { width: 100% !important; }
+.falcon-open .side-panel, .falcon-open .side-dim, .falcon-open [data-sidebar] > .absolute { display: none !important; }

@@ -126,7 +126,7 @@ const Still = memo(function Still({ title, sources, active, label, total, channe
           ))}
         </span>
       </span>
-      <span className="flex w-[31rem] shrink-0 flex-col border-s border-line ps-[2.4rem] pt-[0.4rem]">
+      <span className="flex w-[31rem] shrink-0 flex-col ps-[2.4rem] pt-[0.4rem]">
         <span data-at-info className="block">
           {ch && <span className="block text-[1.4rem] font-semibold text-accent">{ch.number || (ch.tuner ? "" : room)}</span>}
           {ch && <span className="mt-[0.1rem] block truncate text-[2.2rem] font-bold leading-[1.3] tracking-tight"><bdi>{ch.name}</bdi></span>}
@@ -758,7 +758,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
         </div>
       </div>
 
-      <div className={`order-3 w-[31rem] shrink-0 border-s ps-[2.4rem] pt-[0.4rem] ${empty ? "border-transparent" : "border-line"}`}>
+      <div className="order-3 w-[31rem] shrink-0 ps-[2.4rem] pt-[0.4rem]">
         {status === "ok" && channels.length > 0 && (
           <ChannelInfo infoRef={infoCtl} preview={kids ? "off" : iptv.preview || "picture"} paused={paused} clock24={settings.clock24}
             okLabel={`${keyLabel("ok", t)}: ${t("Watch")}`} holdLabel={`${keyLabel("y", t)}: ${holdMenu ? t("Options") : t("Favourite")}`} />

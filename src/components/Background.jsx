@@ -170,11 +170,11 @@ function Background({ images: given, fallback, interval = 60, onChange, scrim = 
   }, [current]);
 
   return (
-    <div className="absolute inset-0 isolate overflow-hidden bg-canvas">
-      <div ref={slotA} className="absolute inset-0 overflow-hidden" style={LAYER}>
+    <div data-falcon-ground className="absolute inset-0 isolate overflow-hidden bg-canvas">
+      <div ref={slotA} data-falcon-skip className="absolute inset-0 overflow-hidden" style={LAYER}>
         <img alt="" draggable={false} decoding="async" className="h-full w-full object-cover" style={IMG} />
       </div>
-      <div ref={slotB} className="absolute inset-0 overflow-hidden" style={LAYER}>
+      <div ref={slotB} data-falcon-skip className="absolute inset-0 overflow-hidden" style={LAYER}>
         <img alt="" draggable={false} decoding="async" className="h-full w-full object-cover" style={IMG} />
       </div>
       <div className="pointer-events-none absolute inset-0 z-[3]" style={{ background: "var(--wall-tint)" }} />

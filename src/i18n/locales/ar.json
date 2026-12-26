@@ -1760,8 +1760,6 @@
   "A small live picture of the highlighted channel, next to the list": "صورة مباشرة صغيرة للقناة المحددة بجانب القائمة",
   "Picture only": "صورة فقط",
   "With sound": "مع الصوت",
-  "Fast Live TV": "البث المباشر السريع",
-  "The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page.": "تعمل قائمة القنوات كتطبيق تلفاز مستقل، وتكبر الصورة الصغيرة لتصبح القناة. عند الإيقاف: الصفحة القديمة.",
   "YousufOS stopped responding and was started again.": "توقف YousufOS عن الاستجابة وأُعيد تشغيله.",
   "The TV stopped while opening Live TV. The live preview is off now, and the older page is used.": "توقف التلفاز أثناء فتح البث المباشر. أُوقفت المعاينة المباشرة وتُستخدم الصفحة القديمة الآن.",
   "Everyone knows the word but one. Find out who": "الجميع يعرف الكلمة إلا واحداً. اكتشفوه",
@@ -1808,5 +1806,13 @@
   "Count them before they're gone": "عُدّها قبل أن تختفي",
   "Point at someone and see if the others agree": "أشر إلى شخص وانظر هل يوافقك الآخرون",
   "Scan this first": "امسح هذا الرمز أولاً",
-  "{name} can go on from their phone": "يمكن لـ {name} المتابعة من هاتفه"
+  "{name} can go on from their phone": "يمكن لـ {name} المتابعة من هاتفه",
+  "The TV stopped in Falcon Mode, so it's off for the home screen until the next update.": "توقف التلفاز في وضع الصقر، لذلك أُوقف للشاشة الرئيسية حتى التحديث القادم.",
+  "New things that are still being tried out. They come in the small updates (3.6.1, 3.6.2…); if one misbehaves, switch it off here.": "أشياء جديدة ما زالت قيد التجربة. تأتي مع التحديثات الصغيرة (3.6.1 و3.6.2…)، وإذا سبّب أحدها مشكلة فأوقفه من هنا.",
+  "Rebuilt so far: Live TV, the side menu, and the home screen (Classic, Guide, Mosaic and Calm layouts).": "ما أُعيد بناؤه حتى الآن: البث المباشر والقائمة الجانبية والشاشة الرئيسية (تصاميم الكلاسيكي والدليل والفسيفساء والهادئ).",
+  "Everything else works as before, until its turn comes.": "كل ما عداها يعمل كما كان حتى يأتي دوره.",
+  "The home screen is on the older version for now, because the TV stopped. Switch Falcon Mode off and on to try again.": "الشاشة الرئيسية على النسخة القديمة حالياً لأن التلفاز توقف. أوقف وضع الصقر وشغّله من جديد للمحاولة مرة أخرى.",
+  "Falcon Mode": "وضع الصقر",
+  "Experimental": "تجريبي",
+  "The TV draws these pages itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote.": "يرسم التلفاز هذه الصفحات بنفسه بلغة Kotlin (لغة أندرويد نفسه) بدلاً من محرك الويب: أسرع بكثير مع جهاز التحكم."
 }
