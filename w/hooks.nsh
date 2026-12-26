@@ -3,6 +3,7 @@
 
 !define MUI_BGCOLOR "FFFFFF"
 !define MUI_TEXTCOLOR "14161C"
+!define MUI_HEADERIMAGE_RIGHT
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to YousufOS"
 !define MUI_WELCOMEPAGE_TEXT "Prayer times, the Qur'an, live TV, films and games: a TV screen for the family, on this PC.$\r$\n$\r$\nIt takes about a minute. Your settings stay as they are if you're updating.$\r$\n$\r$\nPress Next to start."
@@ -11,8 +12,7 @@
 !define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
 
 !define MUI_FINISHPAGE_TITLE "YousufOS is ready"
-!define MUI_FINISHPAGE_TITLE_3LINES
-!define MUI_FINISHPAGE_TEXT "It fills the screen when it opens. A game controller, a keyboard or your phone all work as the remote.$\r$\n$\r$\nLater versions install themselves from Settings, System, Updates."
+!define MUI_FINISHPAGE_TEXT "It fills the screen when it opens. A game controller, a keyboard or your phone all work as the remote.$\r$\n$\r$\nNew versions are in Settings, System, Updates."
 !define MUI_FINISHPAGE_RUN_TEXT "Open YousufOS now"
 
 ; On screens set to 125 % and more, the larger pictures: the small ones would be blurred.
