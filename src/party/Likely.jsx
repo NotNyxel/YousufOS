@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
-import { GRACE, fresh, present, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
+import { GRACE, fresh, own, present, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { LIKELY } from "./likely-list";
 
 const [ROUNDS, VOTE, SHOW] = [8, 22, 7];
@@ -40,7 +40,7 @@ export default function Likely({ party, paused, onOver }) {
   useClock(`all${s.i}${all}`, all ? 1.2 : 0, paused, score);
   const list = ranked(party.players, s.points);
   const people = here.map(({ id, name, face, color }) => ({ id, name, face, color }));
-  usePush(party, { view: s.step === "vote" ? "vote" : "note", key: `m${s.i}`, i: s.i, q: text, seconds: VOTE, players: people, self: true, en: "", ar: "" },
+  usePush(party, { view: s.step === "vote" ? "vote" : "note", key: `m${s.i}`, i: s.i, q: text, seconds: VOTE, players: people, self: true, en: "", ar: "", ...(s.step === "show" ? { sub: Object.fromEntries(["en", "ar"].map((l) => [l, here.filter((p) => count[p.id]).sort((a, b) => count[b.id] - count[a.id]).slice(0, 4).map((p) => `${own(p.name)} ${count[p.id]}`).join(l === "ar" ? "، " : ", ")])) } : {}) },
     Object.fromEntries(party.players.map((p) => {
       if (s.step === "vote") return [p.id, { picked: s.votes[p.id] || null }];
       const me = s.top.includes(p.id);

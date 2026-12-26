@@ -5525,7 +5525,7 @@ dependencies = [
 
 [[package]]
 name = "yousufos"
-version = "3.5.2"
+version = "3.6.0"
 dependencies = [
  "enigo",
  "gdk",
@@ -5537,6 +5537,7 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "socket2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

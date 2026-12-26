@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
-import { fresh, own, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
+import { fresh, live, own, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { shuffle } from "./questions";
 import { WORDS, judge } from "./words";
 import "../../src-tauri/play/ink.js";
@@ -45,6 +45,7 @@ export default function Draw({ party, paused, onOver }) {
     if (s.step !== "draw") return;
     Object.assign(ink.current, { list: [], gone: [], drawn: 0 });
     Ink.all(ink.current.c, []);
+    live.reset();
     // The hand: a few points each frame, more when it's behind.
     let raf = 0;
     const frame = () => {
@@ -121,6 +122,7 @@ export default function Draw({ party, paused, onOver }) {
       if (type === "pick") return data?.turn === s.turn ? choose(+data.n || 0) : undefined;
       const x = ink.current;
       if (s.step !== "draw" || !x.c) return;
+      if (["ink", "fill", "undo", "redo", "clear"].includes(type) && JSON.stringify(data ?? null).length < 9000) live.log([type, data ?? null]);
       const color = Math.max(0, Math.min(Ink.COLORS.length - 1, +data?.c || 0));
       if (type === "ink" && Array.isArray(data?.p) && data.p.length <= 400 && data.p.every((n) => Number.isFinite(n))) {
         const p = data.p.map((n, i) => Math.max(0, Math.min(i % 2 ? Ink.H : Ink.W, n)));

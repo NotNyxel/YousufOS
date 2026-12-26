@@ -23,8 +23,8 @@ const MOST: usize = 120;
 const COLORS: usize = 16;
 
 const PAGE: &str = include_str!("../play/index.html");
-const JS: &str = concat!(include_str!("../play/ink.js"), "\n", include_str!("../play/screen.js"), "\n", include_str!("../play/play.js"));
-const CSS: &str = include_str!("../play/play.css");
+const JS: &str = concat!(include_str!("../play/ink.js"), "\n", include_str!("../play/live.js"), "\n", include_str!("../play/screen.js"), "\n", include_str!("../play/play.js"));
+const CSS: &str = concat!(include_str!("../../src/party/dice.css"), "\n", include_str!("../play/play.css"));
 const LATIN: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/manrope.ttf");
 const ARABIC: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/kufi.ttf");
 const ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
@@ -105,11 +105,110 @@ fn new_code() -> String {
     format!("{}", 1000 + n % 9000)
 }
 
+/// Small answers leave at once instead of waiting to be sent together (that costs
+/// up to 40 ms each): connections take this over from the door they come in by.
+fn listen(port: u16) -> Result<tiny_http::Server, String> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let s = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP)).map_err(|e| e.to_string())?;
+    let _ = s.set_tcp_nodelay(true);
+    #[cfg(not(windows))]
+    let _ = s.set_reuse_address(true);
+    let at: std::net::SocketAddr = ([0, 0, 0, 0], port).into();
+    s.bind(&at.into()).and_then(|_| s.listen(128)).map_err(|e| e.to_string())?;
+    let l: std::net::TcpListener = s.into();
+    tiny_http::Server::from_listener(l, None).map_err(|e| e.to_string())
+}
+
+/// What moves right now (where everyone is on the pitch, the lines being drawn):
+/// sent to every phone the moment the TV says it, over a connection that stays open.
+#[derive(Default)]
+struct Live {
+    /// A new game or round: what came before doesn't count any more.
+    round: u64,
+    /// Only the newest one matters.
+    frame: (u64, String),
+    /// All of these, in order.
+    log: Vec<String>,
+    open: usize,
+}
+fn live() -> &'static (Mutex<Live>, Condvar) {
+    static L: OnceLock<(Mutex<Live>, Condvar)> = OnceLock::new();
+    L.get_or_init(Default::default)
+}
+#[tauri::command]
+pub fn game_live(frame: Option<String>, log: Option<String>, reset: Option<bool>) {
+    let mut l = live().0.lock().unwrap();
+    if reset.unwrap_or(false) {
+        l.round += 1;
+        l.log.clear();
+        l.frame = (l.frame.0 + 1, String::new());
+    }
+    if let Some(f) = frame {
+        l.frame = (l.frame.0 + 1, f);
+    }
+    if let Some(x) = log {
+        if l.log.len() < 20_000 {
+            l.log.push(x);
+        }
+    }
+    live().1.notify_all();
+}
+/// Keeps writing to one phone until it's gone.
+fn stream(req: tiny_http::Request, key: String, game: &(Mutex<Game>, Condvar)) {
+    use std::io::Write;
+    {
+        let mut l = live().0.lock().unwrap();
+        if l.open >= MOST + 20 {
+            return reply(req, 429, json!({ "error": "wait" }));
+        }
+        l.open += 1;
+    }
+    let mut w = req.into_writer();
+    // Some browsers hold back the first bit of an answer: something to fill it.
+    let mut out = format!("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{}\n", " ".repeat(2048));
+    let (mut round, mut frame, mut at) = (0u64, 0u64, 0usize);
+    let mut first = true;
+    while w.write_all(out.as_bytes()).and_then(|_| w.flush()).is_ok() {
+        out.clear();
+        let mut l = live().0.lock().unwrap();
+        if !first && l.round == round && l.frame.0 == frame && l.log.len() == at {
+            l = live().1.wait_timeout(l, Duration::from_secs(4)).unwrap().0;
+        }
+        if first || l.round != round {
+            (round, at, first) = (l.round, 0, false);
+            out.push_str("N\n");
+        }
+        for x in &l.log[at..] {
+            out.push('L');
+            out.push_str(x);
+            out.push('\n');
+        }
+        at = l.log.len();
+        if l.frame.0 != frame {
+            frame = l.frame.0;
+            if !l.frame.1.is_empty() {
+                out.push('F');
+                out.push_str(&l.frame.1);
+                out.push('\n');
+            }
+        }
+        drop(l);
+        if out.is_empty() {
+            // Quiet: is it still there, and still one of ours?
+            out.push('\n');
+            if !game.0.lock().unwrap().players.iter().any(|p| p.key == key) {
+                break;
+            }
+        }
+    }
+    live().0.lock().unwrap().open -= 1;
+}
+
 fn start(port: u16, emit: Emit) -> Result<Open, String> {
     // Opened again right after closing, the port can still be on its way out.
     let mut tries = 0;
     let server = loop {
-        match tiny_http::Server::http(("0.0.0.0", port)) {
+        match listen(port) {
             Ok(s) => break Arc::new(s),
             Err(e) if tries >= 15 => return Err(format!("port {port}: {e}")),
             Err(_) => thread::sleep(Duration::from_millis(150)),
@@ -327,6 +426,13 @@ fn handle(mut req: tiny_http::Request, game: &(Mutex<Game>, Condvar), emit: &Emi
             drop(g);
             emit(json!({ "id": id, "type": "join" }));
             reply(req, 200, json!({ "id": id, "key": key, "color": color, "watch": watch, "last": 0, "now": clock() }))
+        }
+        "/game/live" => {
+            if !game.0.lock().unwrap().players.iter().any(|p| p.key == key) {
+                return reply(req, 401, json!({ "error": "gone" }));
+            }
+            let key = key.to_string();
+            stream(req, key, game)
         }
         "/game/screen.css" => {
             let g = game.0.lock().unwrap();
@@ -564,6 +670,7 @@ mod tests {
                     o.game.1.notify_all();
                     Value::Null
                 }
+                "/live" => { game_live(v["frame"].as_str().map(Into::into), v["log"].as_str().map(Into::into), v["reset"].as_bool()); Value::Null }
                 "/players" => players(&o.game.0.lock().unwrap()),
                 "/heard" => json!(std::mem::take(&mut *heard.lock().unwrap())),
                 _ => break,

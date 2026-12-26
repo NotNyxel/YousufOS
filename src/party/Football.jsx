@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, sizeFor, useArena, useSeats, walls } from "./engine";
+import { H, W, aim, fieldOf, sizeFor, useArena, useSeats, walls } from "./engine";
 import { say, sound, useClock, useLive, usePush } from "./kit";
 import { shuffle } from "./questions";
 
@@ -39,6 +39,7 @@ export default function Football({ party, paused, onOver }) {
   const { put, refs } = useArena({
     party, paused, on: s.step === "go", seats, place, r, speed: 20, grip: 7, bounce: 0.3,
     onAct: kick,
+    onFrame: (w) => ({ ball: w.ball ? [w.ball.x, w.ball.y, w.ball.vx, w.ball.vy].map((n) => Math.round(n * 100) / 100) : null }),
     think: (b, w) => {
       const { ball } = w;
       const to = b.team ? 0 : W;
@@ -109,7 +110,7 @@ export default function Football({ party, paused, onOver }) {
     setS({ ...now, step: "go", n: now.n + 1 });
   });
   useEffect(() => sound("go"), []);
-  usePush(party, { view: "wait", key: "football", en: "A match is on. You're in the next one.", ar: "المباراة جارية. ستشارك في القادمة." },
+  usePush(party, { view: "wait", key: "football", field: fieldOf("football", seats.map((p) => ({ ...p, tint: TEAMS[p.team].color })), r, { speed: 20, goal: GOAL, ball: BALL, goals: s.goals, teams: TEAMS.map((x) => x.color) }), seconds: s.half === 1 ? LONG : EXTRA, en: "A match is on. You're in the next one.", ar: "المباراة جارية. ستشارك في القادمة." },
     Object.fromEntries(seats.filter((p) => !p.bot).map((p) => [p.id, { view: "joy", key: "f", color: TEAMS[p.team].color, act: { en: "Kick!", ar: "سدّد!" }, wait: 0.35, en: s.step === "goal" ? (s.last === p.team ? "GOAL!" : "They scored") : `${TEAMS[p.team].en} team: score ${p.team ? "on the left" : "on the right"}`, ar: s.step === "goal" ? (s.last === p.team ? "هدف!" : "سجّلوا هدفاً") : `الفريق ${TEAMS[p.team].ar}: سجّل ${p.team ? "في اليسار" : "في اليمين"}` }])));
   const line = { border: "0.25rem solid rgb(255 255 255 / .5)" };
   const mouth = (k) => <div className="absolute" style={{ [k ? "right" : "left"]: "-2.6rem", top: `${(H - GOAL) / 2}rem`, width: "2.8rem", height: `${GOAL}rem`, border: `.5rem solid ${TEAMS[k].color}`, [k ? "borderLeft" : "borderRight"]: 0, borderRadius: k ? "0 .8rem .8rem 0" : ".8rem 0 0 .8rem", background: "repeating-linear-gradient(45deg,#ffffff2e 0 .2rem,transparent .2rem .8rem)" }} />;

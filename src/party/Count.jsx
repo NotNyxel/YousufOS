@@ -51,7 +51,7 @@ export default function Count({ party, paused, onOver }) {
   const all = s.step === "guess" && here.length > 0 && here.every((p) => s.said[p.id] != null);
   useClock(`all${s.i}${all}`, all ? 0.6 : 0, paused, score);
   const list = ranked(party.players, s.points);
-  usePush(party, { view: { look: "wait", guess: "number", show: "note" }[s.step], key: `n${s.i}${s.step}`, i: s.i, seconds: s.step === "guess" ? GUESS : 0, q: { en: `How many ${what.en}?`, ar: `كم ${what.ar}؟` }, en: `Look at the TV! Count the ${s.what[0]}`, ar: `انظر إلى التلفاز! عُدّ ${s.what[0]}` },
+  usePush(party, { view: { look: "herd", guess: "number", show: "note" }[s.step], key: `n${s.i}${s.step}`, i: s.i, seconds: { look: LOOK, guess: GUESS }[s.step] || 0, all: s.step === "look" ? s.all.map((a) => [a.e, a.x, a.y, a.dx, a.dy, a.s].map((v) => (typeof v === "number" ? Math.round(v * 10) / 10 : v))) : undefined, q: { en: `How many ${what.en}?`, ar: `كم ${what.ar}؟` }, en: `Look at the TV! Count the ${s.what[0]}`, ar: `انظر إلى التلفاز! عُدّ ${s.what[0]}` },
     Object.fromEntries(party.players.map((p) => {
       const v = s.said[p.id];
       if (s.step !== "show") return [p.id, { said: v ?? null }];

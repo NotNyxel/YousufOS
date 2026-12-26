@@ -2,11 +2,12 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats } from "./engine";
+import { H, W, aim, fieldOf, ring, sizeFor, useArena, useSeats } from "./engine";
 import { Scores } from "./Face";
 import { ranked, sound, useClock, useInput, useLive, usePush } from "./kit";
 
 const [ROUNDS, BIG, SMALL, SHRINK] = [3, 25.5, 8, 45];
+const dare = () => Math.random() < 0.015;
 export default function Bumpers({ party, paused, onOver }) {
   const { t, lang } = useI18n();
   const seats = useSeats(party, lang);
@@ -31,6 +32,7 @@ export default function Bumpers({ party, paused, onOver }) {
   };
   const { put, body, refs } = useArena({
     party, paused, on: s.step === "go", seats, place, r, speed: 19, grip: 2.6, bounce: 1.1,
+    onFrame: () => ({ floor: Math.round(wide.current * 100) / 100 }),
     onAct: (b, w) => {
       if (b.out || w.t < (b.next || 0)) return;
       const d = Math.hypot(b.jx, b.jy);
@@ -45,7 +47,7 @@ export default function Bumpers({ party, paused, onOver }) {
       const near = Object.values(w.bodies).filter((o) => o !== b && !o.out).sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y))[0];
       if (!near) return;
       aim(b, near.x, near.y, 0.8);
-      if (Math.hypot(near.x - b.x, near.y - b.y) < 9 && Math.random() < 0.015 && w.t > (b.next || 0)) {
+      if (Math.hypot(near.x - b.x, near.y - b.y) < 9 && dare() && w.t > (b.next || 0)) {
         b.next = w.t + 2;
         b.vx += b.jx * 30;
         b.vy += b.jy * 30;
@@ -79,7 +81,7 @@ export default function Bumpers({ party, paused, onOver }) {
   useEffect(() => sound("go"), []);
 
   const list = ranked(seats, s.points);
-  usePush(party, { view: "wait", key: "bumpers", en: "They're pushing each other off! You're in the next game.", ar: "يدفعون بعضهم! ستشارك في اللعبة القادمة." },
+  usePush(party, { view: "wait", key: "bumpers", field: fieldOf("bumpers", seats, r, { speed: 19, grip: 2.6 }), en: "They're pushing each other off! You're in the next game.", ar: "يدفعون بعضهم! ستشارك في اللعبة القادمة." },
     Object.fromEntries(seats.filter((p) => !p.bot).map((p) => [p.id, { view: "joy", key: `p${s.i}`, act: { en: "Charge!", ar: "اندفع!" }, wait: 1.6, out: s.out.includes(p.id) || s.step === "won", en: s.last === p.id ? "You won the round!" : s.out.includes(p.id) ? "You're off! Next round soon." : "Push the others off", ar: s.last === p.id ? "فزت بالجولة!" : s.out.includes(p.id) ? "سقطت! الجولة التالية قريباً." : "ادفع الآخرين خارج الحلبة" }])));
   return (
     <div className="flex h-full items-center gap-[2rem]">

@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
+import Dice from "./Dice";
 import { Face } from "./Face";
 import { COLORS, colorOf, own, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { HOME, PATH, SAFE, START, choose, movable, move, placeOf, progress } from "./ludo-rules";
 
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-function Die({ n, rolling, size = 9 }) {
-  return (
-    <span data-die={n || 0} className={`grid grid-cols-3 rounded-[22%] bg-white p-[1rem] shadow-xl ${rolling ? "die-roll" : ""}`} style={{ width: `${size}rem`, height: `${size}rem` }}>
-      {Array.from({ length: 9 }, (_, i) => <i key={i} className="m-auto rounded-full" style={{ width: "62%", height: "62%", background: n && PIPS[n].includes(i) ? "#1b1b1f" : "transparent" }} />)}
-    </span>
-  );
-}
 const LANES = [[1, 7, 1, 0], [7, 1, 0, 1], [13, 7, -1, 0], [7, 13, 0, -1]];
 
 export default function Ludo({ party, paused, onOver }) {
@@ -25,7 +18,7 @@ export default function Ludo({ party, paused, onOver }) {
     return list.map((p, i) => ({ ...p, seat: at[i] }));
   });
   const seats = places.map((m) => ({ ...m, ...party.players.find((p) => p.id === m.id) }));
-  const [s, setS, get] = useLive(() => ({ turn: 0, step: "roll", die: null, sixes: 0, n: 0, note: null, pieces: Object.fromEntries(seats.map((p) => [p.seat, [-1, -1]])) }));
+  const [s, setS, get] = useLive(() => ({ turn: 0, step: "roll", die: null, sixes: 0, n: 0, rolls: 0, note: null, pieces: Object.fromEntries(seats.map((p) => [p.seat, [-1, -1]])) }));
   const who = seats[s.turn];
   const live = party.players.find((p) => p.id === who.id);
   const auto = who.bot || !live || live.here === false;
@@ -42,7 +35,7 @@ export default function Ludo({ party, paused, onOver }) {
     const b = new Uint32Array(1);
     crypto.getRandomValues(b);
     const die = 1 + (b[0] % 6);
-    setS({ ...s, step: "rolling", die, sixes: die === 6 ? s.sixes + 1 : 0, note: null, n: s.n + 1 });
+    setS({ ...s, step: "rolling", rolls: s.rolls + 1, die, sixes: die === 6 ? s.sixes + 1 : 0, note: null, n: s.n + 1 });
   };
   const play = (n) => {
     const s = get();
@@ -64,7 +57,7 @@ export default function Ludo({ party, paused, onOver }) {
     pass(next, r.again);
   };
   // What each step waits for.
-  const wait = { roll: auto ? 1 : 30, rolling: 0.75, choose: auto || options.length < 2 ? 0.45 : 25, stuck: 1.1, over: 1.5 }[s.step] || 0;
+  const wait = { roll: auto ? 1 : 30, rolling: 1.3, choose: auto || options.length < 2 ? 0.45 : 25, stuck: 1.1, over: 1.5 }[s.step] || 0;
   const left = useClock(`${s.n}${s.step}${auto}`, wait, paused, () => {
     if (s.step === "roll") return roll();
     if (s.step === "rolling") return s.sixes === 3 || !movable(s.pieces[who.seat], s.die).length ? setS({ ...s, step: "stuck" }) : setS({ ...s, step: "choose" });
@@ -101,8 +94,9 @@ export default function Ludo({ party, paused, onOver }) {
     if (type === "roll") roll();
     if (type === "piece") play(+data.piece);
   });
-  const mine = !who.bot && (s.step === "roll" ? { view: "roll" } : s.step === "choose" && options.length > 1 ? { view: "piece", die: s.die, options, pieces: s.pieces[who.seat] } : { view: "die", die: s.die });
-  usePush(party, { view: "wait", key: `l${s.turn}`, en: `${own(who.name)}'s turn`, ar: `دور ${own(who.name)}` }, mine ? { [who.id]: { key: `l${s.n}`, n: s.n, ...mine } } : {});
+  const mine = !who.bot && (s.step === "roll" ? { view: "roll" } : s.step === "choose" && options.length > 1 ? { view: "piece", die: s.die, options, pieces: s.pieces[who.seat] } : { view: "die" });
+  const board = { path: PATH, safe: SAFE, seats: seats.map((p) => ({ seat: p.seat, color: colorOf(p), face: p.face })), pieces: seats.flatMap((p) => s.pieces[p.seat].map((at, n) => [...placeOf(p.seat, at, n), colorOf(p), n + 1, p.id === who.id && s.step === "choose" && options.includes(n) ? 1 : 0])) };
+  usePush(party, { view: "wait", board, rolls: s.rolls, idle: s.step === "roll", die: s.die, key: `l${s.turn}`, en: `${own(who.name)}'s turn`, ar: `دور ${own(who.name)}` }, mine ? { [who.id]: { key: `l${s.n}`, n: s.n, ...mine } } : {});
 
   // Pieces on the same square stand a little apart.
   const all = seats.flatMap((p) => s.pieces[p.seat].map((at, n) => ({ p, n, at: walk?.seat === p.seat && walk.n === n ? walk.p : at })));
@@ -150,8 +144,8 @@ export default function Ludo({ party, paused, onOver }) {
         })}
       </svg>
       <div className="flex w-[34rem] flex-col gap-[2rem]" dir={lang === "ar" ? "rtl" : "ltr"}>
-        <div className="flex items-center gap-[2rem]">
-          <Die n={s.step === "roll" ? null : s.die} rolling={s.step === "rolling"} />
+        <div className="flex items-center gap-[3rem]">
+          <Dice n={s.die} roll={s.rolls} idle={s.step === "roll"} />
           <div>
             <div className="text-[2.6rem] font-bold leading-tight">{t("{name}'s turn", { name: own(who.name) })}</div>
             <div className="mt-[0.4rem] text-[1.5rem] text-white/70">{s.sixes === 3 ? t("Three sixes: turn lost") : s.step === "roll" ? (auto ? "" : t("Roll on your phone")) : s.step === "stuck" ? t("No move") : s.step === "choose" && options.length > 1 ? t("Choose a piece on your phone") : ""}{!auto && wait > 10 && left < 10 ? ` · ${Math.ceil(left)}` : ""}</div>

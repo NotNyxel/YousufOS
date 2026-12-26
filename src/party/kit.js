@@ -1,10 +1,26 @@
 // What the phone games share: colours, the clock, presses and small sounds.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { invoke } from "../lib/platform";
 
 export const COLORS = ["#e5484d", "#2f7de1", "#2f9e6e", "#dc9a1c", "#9b5de5", "#e8702a", "#12a5a5", "#d6457f", "#7a8b1f", "#5b6ee1", "#a0522d", "#3aa0d8", "#b0409c", "#5f7a8a", "#c23b22", "#1f8a4c"];
 /** A name inside a sentence of the other language keeps its place. */
 export const own = (name) => `\u2068${name || ""}\u2069`;
 export const colorOf = (p) => COLORS[(p?.color ?? 0) % COLORS.length];
+
+/**
+ * What moves, straight to every phone (game.rs, /game/live): the phones draw it
+ * themselves. frame: only the newest matters; log: all of them, in order.
+ */
+const tellLive = (x) => invoke("game_live", x).catch(() => {});
+export const live = { frame: (x) => tellLive({ frame: JSON.stringify(x) }), log: (x) => tellLive({ log: JSON.stringify(x) }), reset: () => tellLive({ reset: true }) };
+
+// The clocks that are running, so the leader can skip ahead.
+const running = new Set();
+/** Ends what everyone is waiting for: the round, the question, the turn. */
+export function skipAhead() {
+  const c = [...running].sort((a, b) => b.seconds - a.seconds)[0];
+  c?.skip();
+}
 
 /** Seconds left of a stretch of time. It stops for the Adhan, and calls onEnd once. */
 export function useClock(id, seconds, paused, onEnd) {
@@ -18,6 +34,8 @@ export function useClock(id, seconds, paused, onEnd) {
     if (spent.current.id !== id) spent.current = { id, ms: 0 };
     if (paused || !seconds) return;
     let last = performance.now();
+    const me = { seconds, skip: () => (spent.current.ms = seconds * 1000) };
+    running.add(me);
     const timer = setInterval(() => {
       const now = performance.now();
       spent.current.ms += now - last;
@@ -28,7 +46,10 @@ export function useClock(id, seconds, paused, onEnd) {
         end.current?.();
       }
     }, 200);
-    return () => clearInterval(timer);
+    return () => {
+      running.delete(me);
+      clearInterval(timer);
+    };
   }, [id, seconds, paused]);
   return Math.max(0, seconds - (at.id === id ? at.ms / 1000 : 0));
 }

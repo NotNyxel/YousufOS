@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Scores } from "./Face";
-import { GRACE, present, ranked, sound, useClock, useInput, useLive, usePush } from "./kit";
+import { GRACE, live, present, ranked, sound, useClock, useInput, useLive, usePush } from "./kit";
 
 const [FIRST, ROUNDS, SHOW] = [3, 6, 4.5];
 const PADS = ["#e5484d", "#2f7de1", "#23a26a", "#e3a51c"];
@@ -20,8 +20,8 @@ export default function Recall({ party, paused, onOver }) {
   useEffect(() => {
     if (s.step !== "look" || paused) return;
     const ids = s.row.flatMap((c, n) => [
-      setTimeout(() => { setLit(n); sound(`c${c}`); }, 1000 + n * beat * 1000),
-      setTimeout(() => setLit(-1), 1000 + (n + 0.72) * beat * 1000),
+      setTimeout(() => { setLit(n); sound(`c${c}`); live.frame({ lit: c }); }, 1000 + n * beat * 1000),
+      setTimeout(() => { setLit(-1); live.frame({ lit: -1 }); }, 1000 + (n + 0.72) * beat * 1000),
     ]);
     return () => {
       ids.forEach(clearTimeout);
@@ -62,7 +62,7 @@ export default function Recall({ party, paused, onOver }) {
   const all = s.step === "play" && here.length > 0 && here.every((p) => s.done[p.id]);
   useClock(`all${s.i}${all}`, all ? 0.6 : 0, paused, score);
   const list = ranked(party.players, s.points);
-  usePush(party, { view: s.step === "show" ? "note" : "pads", key: `r${s.i}`, i: s.i, colors: PADS, row: s.step === "look" ? null : s.row, go: s.step === "play", en: "", ar: "" },
+  usePush(party, { view: s.step === "show" ? "note" : "pads", key: `r${s.i}`, i: s.i, colors: PADS, row: s.step === "look" ? null : s.row, many: s.row.length, go: s.step === "play", en: "", ar: "" },
     Object.fromEntries(party.players.map((p) => {
       const d = s.done[p.id];
       if (s.step !== "show") return [p.id, { done: !!d }];

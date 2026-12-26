@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./engine";
-import { colorOf, say, sound, useClock, useLive, usePush } from "./kit";
+import { H, W, aim, fieldOf, ring, sizeFor, useArena, useSeats, walls } from "./engine";
+import { colorOf, live, say, sound, useClock, useLive, usePush } from "./kit";
 
 const [LONG, K] = [70, 3]; // seconds; dots to a rem
 const [CW, CH] = [W * K, H * K];
@@ -47,6 +47,7 @@ export default function Paint({ party, paused, onOver }) {
       b.next = w.t + 6;
       sound("hit");
       splash(b, 7.5);
+      live.log({ i: seats.findIndex((p) => p.id === b.id), x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, r: 7.5 });
     },
     think: (b, w) => {
       if (w.t > (b.turn || 0)) {
@@ -67,7 +68,12 @@ export default function Paint({ party, paused, onOver }) {
   useEffect(() => {
     sound("go");
     const id = setInterval(() => setS({ share: floor.current.n.map((n) => (n / (CW * CH)) * 100) }), 400);
-    return () => clearInterval(id);
+    // The whole floor now and then, for a phone that came late or missed a bit.
+    const all = setInterval(() => canvas.current && live.log({ map: canvas.current.toDataURL("image/png") }), 5000);
+    return () => {
+      clearInterval(id);
+      clearInterval(all);
+    };
   }, [setS]);
   const left = useClock("paint", LONG, paused, () => {
     const { n } = floor.current;
@@ -80,7 +86,7 @@ export default function Paint({ party, paused, onOver }) {
     if (soon) sound("tick");
   }, [soon]);
   const order = s.share.map((v, i) => ({ v, g: groups[i] })).sort((a, b) => b.v - a.v);
-  usePush(party, { view: "wait", key: "paint", en: "They're painting the floor. You're in the next game.", ar: "يلوّنون الأرض. ستشارك في اللعبة القادمة." },
+  usePush(party, { view: "wait", key: "paint", seconds: LONG, field: fieldOf("paint", teams ? seats.map((p) => ({ ...p, tint: TEAMS[p.team].color })) : seats, r, { speed: 25, grip: 8 }), en: "They're painting the floor. You're in the next game.", ar: "يلوّنون الأرض. ستشارك في اللعبة القادمة." },
     Object.fromEntries(seats.filter((p) => !p.bot).map((p) => [p.id, { view: "joy", key: "p", color: teams ? TEAMS[p.team].color : null, act: { en: "Splash!", ar: "رشّة!" }, wait: 6, en: teams ? `${TEAMS[p.team].en} team: paint everything!` : "Paint everything your colour!", ar: teams ? `الفريق ${TEAMS[p.team].ar}: لوّنوا كل شيء!` : "لوّن كل شيء بلونك!" }])));
   return (
     <div className="flex h-full flex-col items-center justify-center">

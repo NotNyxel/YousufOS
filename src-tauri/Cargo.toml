@@ -1,6 +1,6 @@
 [package]
 name = "yousufos"
-version = "3.5.2"
+version = "3.6.0"
 description = "YousufOS - Islamic-focused Smart TV launcher for Linux"
 authors = ["Yousuf"]
 edition = "2021"
@@ -21,6 +21,7 @@ percent-encoding = "2"
 tungstenite = "0.24"
 # Admin panel: a small web server on the home network.
 tiny_http = "0.12"
+socket2 = "0.6"
 getrandom = "0.2"
 
 # Desktop only (the Android version uses the TV's own launcher, keys and remote).

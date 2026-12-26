@@ -1,7 +1,5 @@
 .race-run { animation: race-run 320ms ease-in-out infinite alternate; transform-origin: 50% 90%; }
 @keyframes race-run { from { transform: rotate(-3deg) translateY(2%); } to { transform: rotate(3deg) translateY(-5%); } }
-.die-roll { animation: die-roll 240ms linear infinite; }
-@keyframes die-roll { 25% { transform: rotate(14deg) translateY(-8%); } 75% { transform: rotate(-14deg) translateY(4%); } }
 .ludo-can { animation: ludo-can 700ms ease-in-out infinite alternate; }
 @keyframes ludo-can { to { transform: scale(1.28); } }
 

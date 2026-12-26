@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./engine";
+import { H, W, aim, fieldOf, ring, sizeFor, useArena, useSeats, walls } from "./engine";
 import { present, sound, tune, useClock, useInput, useLive, usePush } from "./kit";
 
 const less = (n) => (n > 8 ? Math.ceil(n * 0.7) : n - 1); // a big party goes faster
@@ -94,7 +94,7 @@ export default function Chairs({ party, paused, onOver }) {
   }, [playing]);
 
   const used = Object.values(s.taken);
-  usePush(party, { view: "wait", key: "chairs", en: "Musical chairs! You're in the next game.", ar: "لعبة الكراسي! ستشارك في اللعبة القادمة." },
+  usePush(party, { view: "wait", key: "chairs", field: fieldOf("chairs", seats, r, { speed: 23, grip: 9, chairs: s.chairs.map((c) => [Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10]), taken: Object.values(s.taken), inside: s.step !== "music" }), en: "Musical chairs! You're in the next game.", ar: "لعبة الكراسي! ستشارك في اللعبة القادمة." },
     Object.fromEntries(seats.filter((p) => !p.bot).map((p) => {
       const out = s.out.includes(p.id);
       const sat = s.taken[p.id] != null;

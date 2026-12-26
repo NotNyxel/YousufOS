@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.6.0 · 26 December 2026
+
+**The game on your own phone, live**
+- Phones no longer show a copy of the TV's screen. They draw the game themselves and only what you need: the pitch around your own player (with an arrow to the ball, the bomb or a free chair), your own lane in the camel race, the rope, the Ludo board, the drawing as it's drawn.
+- Your player moves the moment your thumb does, also on slow Wi-Fi.
+
+**The leader's phone** (👑) runs the games
+- Pause, skip, start again, choose another game, or make someone else the leader, at any time.
+- When the leader does nothing after a game, anyone can go on. Nobody has to look for the remote.
+
+**Ludo** has a 3D dice that's really thrown.
+
 ## 3.5.2 · 26 December 2026
 
 - The Games page shows the code to scan straight away, beside the games. There's no second page in between any more; choosing a game starts it.

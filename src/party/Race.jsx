@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
-import { present, sound, useClock, useInput, usePush } from "./kit";
+import { colorOf, live, present, sound, useClock, useInput, usePush } from "./kit";
 
 const [LONG, SPEED, AIR] = [560, 13.5, 0.72]; // rem to the finish, rem a second, seconds in the air
 const LATE = 0.3; // a press may still be on its way when the bush is reached
@@ -45,6 +45,7 @@ export default function Race({ party, paused, onOver }) {
     if (paused) return;
     let raf = 0;
     let last = performance.now();
+    let sent = 0;
     const done = Object.entries(run.current).filter(([, c]) => c.end).sort((a, b) => a[1].end - b[1].end).map(([id]) => id);
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
@@ -83,6 +84,10 @@ export default function Race({ party, paused, onOver }) {
           setPlaces([...done]);
         }
       }
+      if (now - sent >= 45) {
+        sent = now;
+        live.frame({ t: Date.now(), r: all.map(([, c]) => [Math.round(c.x * 100) / 100, c.end ? 0 : SPEED * (c.t < c.down ? 0.3 : c.t < c.fast ? 1.32 : 1), c.t < c.down ? 1 : c.t < c.fast ? 2 : 0]) });
+      }
       const first = Math.max(...all.map(([, c]) => c.x));
       for (const [id, c] of all) {
         const el = els.current[id];
@@ -98,14 +103,17 @@ export default function Race({ party, paused, onOver }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [grid, bushes, paused]);
-  useEffect(() => sound("go"), []);
+  useEffect(() => {
+    live.reset();
+    sound("go");
+  }, []);
   const finished = places.length >= Math.max(1, riders.length - 1);
   const end = () => {
     const rest = riders.map((p) => p.id).filter((id) => !places.includes(id)).sort((a, b) => run.current[b].x - run.current[a].x);
     onOver(Object.fromEntries([...places, ...rest].map((id, i) => [id, riders.length - i])), grid.filter((p) => p.bot));
   };
   useClock(`end${places.length > 0}${finished}`, finished ? 2.5 : places.length ? 9 : 100, paused, end);
-  usePush(party, { view: "wait", key: "race", en: "A race is on. You're in the next one.", ar: "السباق جارٍ. ستشارك في السباق القادم." },
+  usePush(party, { view: "wait", key: "race", race: { long: LONG, air: AIR, bushes: bushes.map((b) => [Math.round(b.at * 10) / 10, b.e]), who: riders.map((p) => ({ id: p.id, face: p.face, color: colorOf(p) })) }, en: "A race is on. You're in the next one.", ar: "السباق جارٍ. ستشارك في السباق القادم." },
     Object.fromEntries(riders.filter((p) => !p.bot).map((p) => [p.id, { view: "jump", key: "race", fell: falls[p.id] || 0, place: places.indexOf(p.id) + 1 }])));
   const tall = Math.min(13, 54 / riders.length);
   return (

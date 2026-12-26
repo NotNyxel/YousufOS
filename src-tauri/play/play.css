@@ -68,9 +68,6 @@ canvas { background: #fff; border-radius: 16px; touch-action: none; max-width: 1
 .tools i { border-radius: 50%; background: #fff; display: block; }
 .tools button:disabled { opacity: 0.3; }
 .two { display: flex; gap: 12px; width: 100%; }
-.die { display: grid; grid-template-columns: repeat(3, 1fr); width: 150px; height: 150px; padding: 18px; border-radius: 30px; background: #fff; }
-.die i { width: 26px; height: 26px; border-radius: 50%; margin: auto; }
-.die .p { background: #14182b; }
 .roll { width: 230px; height: 230px; border-radius: 50%; background: var(--me); font-size: 32px; font-weight: 900; box-shadow: 0 0 0 12px rgb(255 255 255 / 0.14); }
 .roll:active { transform: scale(0.95); }
 .list { width: 100%; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
@@ -227,7 +224,6 @@ kbd { display: none; }
 @media (min-width: 700px) and (min-height: 480px) {
   .drawing #tv { display: none; }
   .drawing.tv #app, .drawing #app { flex: 1; max-width: 1150px; height: 100dvh; margin: 0 auto; padding: 24px 28px; }
-  .drawing [data-tv] { display: none; }
 }
 @media (orientation: landscape) and (min-width: 1000px) and (min-height: 480px) {
   .easel { flex-direction: row; gap: 24px; } .easel .pad { flex: 1; }
@@ -244,3 +240,57 @@ kbd { display: none; }
 .games small { font-size: 11.5px !important; }
 @media (min-width: 700px) and (min-height: 480px) { .games button { min-height: 92px; font-size: 16px; } }
 @media (orientation: landscape) and (max-height: 480px) { body:not(.tv) .games { grid-template-columns: repeat(6, 1fr); } .games button { min-height: 66px; } }
+
+/* ---- The game drawn on this phone ---- */
+.field { display: block; width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; border-radius: 26px; background: #0a0c16; touch-action: none; }
+.stick.on { background: none; box-shadow: none; border-radius: 26px; }
+.stick.on .field { position: absolute; inset: 0; }
+.stick.on.off { opacity: 1; }
+.stick.on .base { opacity: 0; transition: opacity 0.15s; }
+.stick.on.held .base { opacity: 0.55; }
+.stick.on .hint { text-shadow: 0 1px 6px #000; opacity: 0.9; }
+.live > .field { flex: 1; min-height: 0; }
+.live .act { height: 17%; min-height: 72px; max-height: 120px; }
+.live.run > .field { flex: 3; } .live.run .tug { flex: 1.1; font-size: 34px; }
+.watch #app > .field { flex: 1; min-height: 0; margin-bottom: 14px; }
+.watch:not(.tv) .seat { margin: 0; }
+.see { flex: 1; min-height: 110px; container-type: size; display: flex; align-items: center; justify-content: center; }
+.see canvas { width: min(100cqw, 133.33cqh); height: auto; max-width: none; max-height: none; touch-action: auto; }
+.guess { flex: none; gap: 8px; margin-top: 8px; }
+.guess form { flex-direction: row; } .guess form .wide { width: auto; flex: none; padding: 10px 20px; } .guess form input { min-width: 0; }
+.guess .blanks { font-size: 24px !important; }
+.guess .big { min-height: 28px !important; font-size: 18px; }
+.pit { overflow: hidden; border-radius: 20px; background: linear-gradient(#e9c48d, #cf9d5b); height: 92px; margin-bottom: 14px; flex: none; position: relative; direction: ltr; }
+.pit::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgb(255 255 255 / 0.85); }
+.rope { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transition: transform 130ms linear; }
+.rope::before { content: ""; position: absolute; left: -30%; right: -30%; top: 50%; height: 9px; margin-top: -4px; border-radius: 9px; background: repeating-linear-gradient(60deg, #8a5a2b 0 8px, #a9743d 8px 16px); }
+.rope b { position: relative; width: 22px; height: 40px; background: #d8434c; margin: 26px 34px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); flex: none; }
+.rope span { position: relative; display: flex; gap: 4px; flex: 1; } .rope .side0 { justify-content: flex-end; }
+.rope i { font-style: normal; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 0 0 2px #fff; flex: none; }
+.simon.off { opacity: 1; } .simon.off button { opacity: 0.3; transition: opacity 90ms, transform 90ms; } .simon.off .show { opacity: 1; transform: scale(1.03); box-shadow: inset 0 0 0 6px #fff; }
+.herd { --u: 9px; flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 26px; background: linear-gradient(#6fc3e8, #bfe3c2 62%, #e9cf97); direction: ltr; }
+.herd span { position: absolute; line-height: 1; animation: herd 1500ms ease-in-out infinite alternate; }
+@keyframes herd { to { transform: translate(var(--dx), var(--dy)); } }
+.board { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.board svg { width: 100%; height: 100%; max-width: 640px; }
+.board .can { cursor: pointer; animation: can 600ms ease-in-out infinite alternate; }
+@keyframes can { to { transform: scale(1.35); } }
+.under { flex: none; height: 176px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.under .roll { width: 150px; height: 150px; font-size: 27px; }
+/* ---- The leader's page ---- */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.tile { min-height: 66px; border-radius: 20px; background: rgb(255 255 255 / 0.12); font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 10px; padding: 8px 16px; text-align: start; }
+.tile span { font-size: 24px; } .tile:active { transform: scale(0.97); }
+.tile.go, .small.go { background: #23a26a; }
+.who { border-radius: 26px; flex: none; } .who.on { background: rgb(255 255 255 / 0.07); }
+.who .row { background: rgb(255 255 255 / 0.08); }
+.who.gone { opacity: 0.5; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; }
+.acts .small { min-height: 46px; font-size: 15.5px; padding: 6px 16px; }
+@media (min-width: 700px) and (min-height: 480px) { .herd { --u: 12px; } .live .act { font-size: 34px; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  .live .act { height: auto; max-height: none; width: 24%; } .live.run { flex-direction: row; } .live.run .tug { flex: none; width: 24%; }
+  .see { min-height: 90px; } .pit { height: 74px; } .under { height: 100px; } .under .roll { width: 92px; height: 92px; font-size: 20px; }
+}
+.dice { --s: 124px; } .under { overflow: visible; }
+@media (orientation: landscape) and (max-height: 480px) { .dice { --s: 76px; } }

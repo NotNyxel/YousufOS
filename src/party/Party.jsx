@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
-import { Award, CalendarHeart, Crown, Eye, Play, RotateCcw, Smartphone } from "lucide-react";
+import { Award, CalendarHeart, Crown, Eye, Pause, Play, RotateCcw, Smartphone } from "lucide-react";
 import { did } from "../fun/stats";
 import Confetti from "../fun/Confetti";
 import { focusDefault } from "../lib/nav";
 import { invoke, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
-import { ranked, say, sound, useInput, usePush } from "./kit";
+import { own, ranked, say, skipAhead, sound, useInput, usePush } from "./kit";
 import Bluff from "./Bluff";
 import Bomb from "./Bomb";
 import Bumpers from "./Bumpers";
@@ -34,33 +34,51 @@ import "./party.css";
 
 const SCREENS = { trivia: Trivia, draw: Draw, race: Race, ludo: Ludo, spy: Spy, bluff: Bluff, tug: Tug, tap: Tap, football: Football, bumpers: Bumpers, bomb: Bomb, chairs: Chairs, paint: Paint, recall: Recall, count: Count, likely: Likely };
 
-function useParty(paused) {
+function useParty(paused, held) {
   const [door, setDoor] = useState(null); // {code, addresses, port} or {error}
   const [everyone, setPlayers] = useState([]);
   const players = useMemo(() => everyone.filter((p) => !p.watch), [everyone]);
   const watchers = useMemo(() => everyone.filter((p) => p.watch && p.here !== false), [everyone]);
+  const [chosen, setChosen] = useState(null); // the one the leader handed it to
   const [hands, setHands] = useState({}); // those looking on who'd like to play
   const [flying, setFlying] = useState([]); // little pictures sent by the ones looking on
   const ears = useRef(new Set());
   const last = useRef([{ view: "lobby" }, {}]);
   const told = useRef({});
-  const held = useRef(paused);
+  const halt = useRef(null); // "adhan" or "pause": everything waits
+  const manage = useRef(null); // what the leader's phone asks for
   const host = useRef(null); // {id, people, busy}
 
   // When the countdown on the screen ends, by the TV's clock: the phones have
   // the same clock, so theirs ends together with it.
   const ends = useRef({ key: "", at: 0, rest: null });
 
+  // One at a time, always the newest: two on their way at once could swap places.
+  const post = useRef({ busy: false, more: null });
+  const deliver = useCallback((x) => {
+    const p = post.current;
+    p.more = x;
+    if (p.busy) return;
+    p.busy = true;
+    (async () => {
+      while (p.more) {
+        const y = p.more;
+        p.more = null;
+        await invoke("game_push", y).catch(() => {});
+      }
+      p.busy = false;
+    })();
+  }, []);
   const send = useCallback(() => {
     const [shared, each] = last.current;
-    if (held.current) return invoke("game_push", { shared: { view: "wait", key: "adhan", en: "It's time for prayer. The game waits.", ar: "حان وقت الصلاة. اللعبة تنتظركم." }, each: {} }).catch(() => {});
-    const out = { ...each };
-    // The host's phone can say who plays.
+    // The leader's phone can say who plays, and what happens next.
     const h = host.current;
+    if (halt.current) return deliver({ shared: halt.current === "adhan" ? { view: "wait", key: "adhan", en: "It's time for prayer. The game waits.", ar: "حان وقت الصلاة. اللعبة تنتظركم." } : { view: "wait", key: "pause", en: "Paused", ar: "توقفت اللعبة مؤقتاً" }, each: h ? { [h.id]: { people: h.people } } : {} });
+    const out = { ...each };
     if (h) out[h.id] = { ...out[h.id], people: h.people };
     for (const [id, msg] of Object.entries(told.current)) out[id] = { ...out[id], msg };
-    invoke("game_push", { shared: { ...shared, ...(ends.current.at ? { ends: Math.round(ends.current.at) } : {}) }, each: out }).catch(() => {});
-  }, []);
+    deliver({ shared: { ...shared, ...(ends.current.at ? { ends: Math.round(ends.current.at) } : {}) }, each: out });
+  }, [deliver]);
   const push = useCallback((shared, each = {}) => {
     if (last.current[0].key !== shared.key) told.current = {};
     const key = `${shared.view}|${shared.key}`;
@@ -73,13 +91,14 @@ function useParty(paused) {
     send();
   }, [send]);
   useEffect(() => {
-    held.current = paused;
-    // The Adhan stops the clock; it goes on with what was left.
+    halt.current = paused ? "adhan" : held ? "pause" : null;
+    // It goes on with what was left.
     const e = ends.current;
-    if (paused && e.at) ends.current = { ...e, rest: e.at - Date.now() };
-    else if (!paused && e.rest != null) ends.current = { ...e, at: Date.now() + e.rest, rest: null };
+    const still = paused || held;
+    if (still && e.at && e.rest == null) ends.current = { ...e, rest: e.at - Date.now() };
+    else if (!still && e.rest != null) ends.current = { ...e, at: Date.now() + e.rest, rest: null };
     send();
-  }, [paused, send]);
+  }, [paused, held, send]);
   const on = useCallback((fn) => {
     ears.current.add(fn);
     return () => ears.current.delete(fn);
@@ -96,10 +115,12 @@ function useParty(paused) {
         const face = String(m.data || "").slice(0, 4);
         return setFlying((l) => [...l.slice(-14), { id: `${m.id}${Date.now()}${Math.random()}`, face, x: 6 + Math.random() * 88 }]);
       }
+      if (m.type === "manage") return manage.current?.(m.id, m.data);
       if (m.type === "people") {
         // Only from the host.
         const d = m.data || {};
         if (m.id !== host.current?.id || !d.id) return;
+        if (d.do === "lead") return setChosen(d.id);
         const done = d.do === "swap" ? invoke("game_swap", { player: d.with, watcher: d.id }) : d.do === "remove" ? invoke("game_remove", { id: d.id }) : invoke("game_role", { id: d.id, watch: d.do === "watch" });
         setHands((x) => ({ ...x, [d.id]: false, ...(d.with ? { [d.with]: false } : {}) }));
         done.then(look, () => {});
@@ -109,7 +130,7 @@ function useParty(paused) {
         sound("join");
         look();
       } else if (m.type === "leave" || m.type === "back") look();
-      if (!held.current) for (const f of [...ears.current]) f(m);
+      if (!halt.current) for (const f of [...ears.current]) f(m);
     });
     const id = setInterval(look, 1500);
     return () => {
@@ -121,18 +142,19 @@ function useParty(paused) {
     };
   }, []);
 
-  const chief = players.find((p) => p.here !== false) || null;
-  // busy: a game is on, so someone new can also take a player's place.
-  const lead = useCallback((busy) => {
+  const chief = players.find((p) => p.id === chosen && p.here !== false) || players.find((p) => p.here !== false) || null;
+  // state: what the leader can do right now.
+  const lead = useCallback((state) => {
     const people = chief && [...players.map((p) => ({ ...p })), ...watchers].map(({ id, name, face, color, watch, here }) => ({ id, name, face, color, watch, here, hand: !!hands[id] }));
-    const now = chief ? { id: chief.id, people: { busy, list: people } } : null;
+    const now = chief ? { id: chief.id, people: { ...state, list: people } } : null;
     if (JSON.stringify(now) === JSON.stringify(host.current)) return;
     host.current = now;
     send();
   }, [chief, players, watchers, hands, send]);
+  const onManage = useCallback((fn) => (manage.current = fn), []);
   const landed = useCallback((id) => setFlying((l) => l.filter((f) => f.id !== id)), []);
   const looking = everyone.some((p) => p.looks && p.here !== false);
-  return useMemo(() => ({ door, players, watchers, chief, lead, looking, flying, landed, push, tell, on }), [door, players, watchers, chief, lead, looking, flying, landed, push, tell, on]);
+  return useMemo(() => ({ onManage, door, players, watchers, chief, lead, looking, flying, landed, push, tell, on }), [door, players, watchers, chief, lead, looking, flying, landed, push, tell, on, onManage]);
 }
 
 function Code({ door, nudge }) {
@@ -157,6 +179,16 @@ function Code({ door, nudge }) {
   );
 }
 
+/** True after so many seconds of the same. */
+function useIdle(seconds, what) {
+  const [at, setAt] = useState(null);
+  useEffect(() => {
+    const id = setTimeout(() => setAt(what), seconds * 1000);
+    return () => clearTimeout(id);
+  }, [seconds, what]);
+  return at === what;
+}
+
 /** The Games page itself: the code, who's here, and the games. */
 function Lobby({ party, host, last, onStart }) {
   const { t, lang } = useI18n();
@@ -167,8 +199,9 @@ function Lobby({ party, host, last, onStart }) {
     if (g && here.length >= g.least) return onStart(id);
     setNudge((n) => n + 1);
   };
-  useInput(party, ({ id, type, data }) => type === "start" && id === host?.id && start(data));
-  usePush(party, { view: "lobby", key: "lobby", players: here.map(({ id, name, face, color }) => ({ id, name, face, color })), host: host?.id, games: PLAY.map(({ id, en, ar, least }) => ({ id, en, ar, least })) }, {});
+  const any = useIdle(20, `${here.length}${host?.id}`); // the leader isn't choosing: anyone can
+  useInput(party, ({ id, type, data }) => type === "start" && (any || id === host?.id) && here.some((p) => p.id === id) && start(data));
+  usePush(party, { view: "lobby", key: "lobby", any, players: here.map(({ id, name, face, color }) => ({ id, name, face, color })), host: host?.id, games: PLAY.map(({ id, en, ar, least }) => ({ id, en, ar, least })) }, {});
   useEffect(() => {
     // Back from a game: on that game. When the page is only opened, the menu keeps its place.
     if (last) focusDefault();
@@ -210,12 +243,13 @@ function Lobby({ party, host, last, onStart }) {
 function Over({ party, host, list, game, team, onAgain, onLobby }) {
   const { t, lang } = useI18n();
   const scored = PLAY.find((g) => g.id === game)?.points;
+  const any = useIdle(8, "over"); // nobody has to look for the remote
   useInput(party, ({ id, type }) => {
-    if (id !== host?.id) return;
+    if (!any && id !== host?.id) return;
     if (type === "again") onAgain();
     if (type === "lobby") onLobby();
   });
-  usePush(party, { view: "over", key: "over", host: host?.id, list: list.map(({ id, name, face, color, points }) => ({ id, name, face, color, points })), counts: scored, team }, {});
+  usePush(party, { view: "over", key: "over", any, host: host?.id, list: list.map(({ id, name, face, color, points }) => ({ id, name, face, color, points })), counts: scored, team }, {});
   useEffect(() => {
     sound("win");
     focusDefault();
@@ -240,12 +274,13 @@ function Over({ party, host, list, game, team, onAgain, onLobby }) {
 
 export default function Party({ paused, onPlayingChange }) {
   const { t } = useI18n();
-  const party = useParty(paused);
+  const [held, setHeld] = useState(false); // the leader has stopped it for a moment
+  const party = useParty(paused, held);
   const [on, setOn] = useState({ step: "lobby", n: 0 });
   const [sure, setSure] = useState(false);
   const host = party.chief;
-  const { lead, looking } = party;
-  useEffect(() => lead(on.step === "game"), [lead, on.step]);
+  const { lead, looking, onManage } = party;
+  useEffect(() => lead({ step: on.step, held, busy: on.step === "game" }), [lead, on.step, held]);
   const root = useRef(null);
   const shown = useCallback(() => root.current, []);
   // The lobby is a page like any other, with the menu beside it; a game takes the whole screen.
@@ -254,8 +289,14 @@ export default function Party({ paused, onPlayingChange }) {
   const busy = full || party.players.length > 0;
   useEffect(() => onPlayingChange?.(busy), [busy, onPlayingChange]);
   useEffect(() => () => onPlayingChange?.(false), [onPlayingChange]);
-  const lobby = () => setOn((o) => ({ step: "lobby", last: o.game, n: o.n + 1 }));
-  const start = (game) => setOn((o) => ({ step: "intro", game, n: o.n + 1 }));
+  const lobby = () => {
+    setHeld(false);
+    setOn((o) => ({ step: "lobby", last: o.game, n: o.n + 1 }));
+  };
+  const start = (game) => {
+    setHeld(false);
+    setOn((o) => ({ step: "intro", game, n: o.n + 1 }));
+  };
   const begin = () => setOn((o) => (o.step === "intro" ? { ...o, step: "game", n: o.n + 1 } : o));
   const over = (points, bots = [], team = null) => {
     const list = ranked([...party.players.filter((p) => points[p.id] != null || PLAY.find((g) => g.id === on.game)?.points), ...bots], points);
@@ -264,6 +305,16 @@ export default function Party({ paused, onPlayingChange }) {
     if (!team && !list[0].bot && list.length > 1 && list[0].points > 0) did("win", list[0].name);
     setOn({ ...on, step: "over", list, team });
   };
+  useLayoutEffect(() => {
+    onManage((id, d) => {
+      if (id !== host?.id || paused || !full) return;
+      if (d === "end") lobby();
+      else if (d === "again") start(on.game);
+      else if (d === "pause" && on.step === "game") setHeld(true);
+      else if (d === "resume") setHeld(false);
+      else if (d === "skip" && !held && on.step === "game") skipAhead();
+    });
+  });
   // Nobody left: back to the code.
   const empty = on.step === "game" && !host;
   const back = useRef(null);
@@ -304,12 +355,13 @@ export default function Party({ paused, onPlayingChange }) {
   return createPortal(
     <div ref={root} data-nav-scope data-party={on.step} className="fixed inset-0 z-[72] overflow-hidden text-white" style={{ background: `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${game.color} 42%, #0d1020), #0a0c16)` }}>
       <div key={`${on.step}${on.n}`} className="party-in absolute inset-x-[5rem] bottom-[3.5rem] top-[3.5rem]">
-        {on.step === "intro" && <Intro party={party} paused={paused} game={game} onDone={begin} />}
-        {on.step === "game" && <Screen key={on.n} party={party} paused={paused} onOver={over} />}
+        {on.step === "intro" && <Intro party={party} paused={paused || held} game={game} onDone={begin} />}
+        {on.step === "game" && <Screen key={on.n} party={party} paused={paused || held} onOver={over} />}
         {on.step === "over" && <Over party={party} host={host} list={on.list} game={on.game} team={on.team} onAgain={() => start(on.game)} onLobby={lobby} />}
       </div>
       {flying}
       {on.step === "game" && party.watchers.length > 0 && <div className="absolute bottom-[0.7rem] start-[5rem] flex items-center gap-[0.6rem] text-[1.2rem] font-semibold text-white/55"><Eye className="h-[1.4rem] w-[1.4rem]" />{party.watchers.length}</div>}
+      {held && !paused && <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 text-center"><Pause className="party-pop h-[12rem] w-[12rem]" /><div className="mt-[1rem] text-[5rem] font-black">{t("Paused")}</div><div className="mt-[0.4rem] text-[1.8rem] text-white/75">{t("{name} can go on from their phone", { name: own(host?.name) })}</div></div>}
       {(sure || empty) && <div className="glass-strong absolute bottom-[3rem] left-1/2 -translate-x-1/2 rounded-full px-[2.4rem] py-[1rem] text-[1.5rem] font-semibold">{empty ? t("Everyone has left. Back: another game") : t("Press Back again to stop the game")}</div>}
     </div>,
     document.body,

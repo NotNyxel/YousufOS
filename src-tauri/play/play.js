@@ -6,7 +6,7 @@
     "That's not the code on the TV.": "ليس هذا الرمز الظاهر على التلفاز.", "Too many tries. Wait a minute.": "محاولات كثيرة. انتظر دقيقة.", "That's more phones than the TV can take.": "هذا أكثر مما يتحمله التلفاز من الهواتف.", "The TV doesn't answer. Are you on the same Wi-Fi?": "التلفاز لا يجيب. هل أنت على شبكة الواي فاي نفسها؟",
     "You're in!": "أنت معنا!", "You choose the game": "أنت تختار اللعبة", "{} chooses the game": "{} يختار اللعبة", "Needs one more phone": "تحتاج هاتفاً آخر", "Needs {} phones": "تحتاج {} هواتف",
     "Correct!": "صحيح!", "Not this time": "ليس هذه المرة", "No answer": "لم تُجب", "{} points": "{} نقطة", "Place {}": "المركز {}", "Sent. Wait for the others…": "وصلت. انتظر الآخرين…",
-    "Choose what to draw": "اختر ما سترسمه", "Draw:": "ارسم:", "Drag to run": "اسحب لتجري", "Jump!": "اقفز!", "Look at the TV and jump!": "انظر إلى التلفاز واقفز!", "Look at the TV…": "انظر إلى التلفاز…", "Repeat the colours!": "أعد الألوان بالترتيب!", "Pen": "قلم", "Eraser": "ممحاة", "Fill": "تعبئة", "Redo": "إعادة", "Colour {}": "اللون {}", "Size {}": "الحجم {}",
+    "Choose what to draw": "اختر ما سترسمه", "Draw:": "ارسم:", "Drag to run": "اسحب لتجري", "Jump!": "اقفز!", "Repeat the colours!": "أعد الألوان بالترتيب!", "Pen": "قلم", "Eraser": "ممحاة", "Fill": "تعبئة", "Redo": "إعادة", "Colour {}": "اللون {}", "Size {}": "الحجم {}",
     "Undo": "تراجع", "Clear": "مسح", "{} is drawing. What is it?": "{} يرسم. ما هذا؟", "Your guess": "تخمينك", "Send": "أرسل", "So close!": "قريب جداً!", "No, try again": "لا، حاول مرة أخرى", "You got it!": "عرفتها!", "{} of {} got it": "عرفها {} من {}",
     "Get ready…": "استعد…", "You're there!": "وصلت!",
     "Roll": "ارمِ", "Your turn!": "دورك!", "Which piece?": "أي قطعة؟", "Piece {}": "القطعة {}", "at home base": "في البداية", "nearly home": "قريبة من النهاية", "{} to go": "بقي {}",
@@ -14,7 +14,7 @@
     "Pull!": "اسحب!", "Tap as fast as you can!": "اضغط بأسرع ما يمكن!", "Your team: {}": "فريقك: {}", "Hold to look": "اضغط مطولاً لترى", "Don't let anyone see your screen": "لا تدع أحداً يرى شاشتك",
     "You're out of the loop!": "أنت برا السالفة!", "Everyone else knows the word. Don't get caught.": "الجميع يعرف الكلمة. لا تنكشف.", "The word": "الكلمة", "Ready to vote": "جاهز للتصويت", "Waiting for the others ({}/{})": "بانتظار البقية ({}/{})", "Who is out of the loop?": "من برا السالفة؟", "What was the word?": "ما هي الكلمة؟",
     "Make up an answer that could be true": "اخترع إجابة تبدو صحيحة", "Your made-up answer": "إجابتك المخترعة", "That's too close to the truth! Write another.": "قريبة جداً من الحقيقة! اكتب غيرها.", "Which one is true?": "أي إجابة صحيحة؟",
-    "Just watch": "أشاهد فقط", "You're watching": "أنت تشاهد", "I want to play": "أريد أن ألعب", "Asked. The host can let you in.": "وصل طلبك. صاحب اللعبة يستطيع إدخالك.", "The TV's screen": "شاشة التلفاز", "People": "الأشخاص", "Playing": "يلعبون", "Watching": "يشاهدون", "Nobody is watching": "لا أحد يشاهد", "Move to watching": "إلى المشاهدين", "Remove": "إخراج", "Let in": "إدخال", "Swap": "تبديل", "Who makes room for {}?": "من يفسح المجال لـ {}؟", "They take over the seat and the points.": "يأخذ المكان والنقاط.", "Back": "رجوع", "Done": "تم", "wants to play": "يريد اللعب", "You're playing now!": "أنت تلعب الآن!", "The host took you off. You can join again in a few minutes.": "أخرجك صاحب اللعبة. يمكنك الانضمام بعد دقائق.", "Go!": "انطلق!", "Loading the TV's screen…": "جارٍ تحميل شاشة التلفاز…", "Take {} off?": "إخراج {}؟", "Quick tap: get ready": "استعد",
+    "Just watch": "أشاهد فقط", "You're watching": "أنت تشاهد", "I want to play": "أريد أن ألعب", "Asked. The host can let you in.": "وصل طلبك. صاحب اللعبة يستطيع إدخالك.", "Playing": "يلعبون", "Watching": "يشاهدون", "Nobody is watching": "لا أحد يشاهد", "Move to watching": "إلى المشاهدين", "Remove": "إخراج", "Let in": "إدخال", "Who makes room for {}?": "من يفسح المجال لـ {}؟", "They take over the seat and the points.": "يأخذ المكان والنقاط.", "Back": "رجوع", "Done": "تم", "wants to play": "يريد اللعب", "You're playing now!": "أنت تلعب الآن!", "The host took you off. You can join again in a few minutes.": "أخرجك صاحب اللعبة. يمكنك الانضمام بعد دقائق.", "Go!": "انطلق!", "Manage the game": "إدارة اللعبة", "This game": "هذه اللعبة", "Pause": "إيقاف مؤقت", "Go on": "متابعة", "Skip this": "تخطَّ هذه", "Start again": "من البداية", "Make leader": "اجعله القائد", "Swap with a player": "بدّله مع لاعب", "Yes, remove": "نعم، أخرجه", "Jump over everything!": "اقفز فوق كل شيء!", "Watch and remember": "شاهد وتذكّر",
     "Wait for the colour…": "انتظر اللون…", "NOW!": "الآن!", "Too early!": "مبكر جداً!", "{} ms": "{} ملّي ثانية",
   };
   const mem = { get: (k) => { try { return localStorage.getItem("yos." + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem("yos." + k, v); } catch { /* not kept */ } } };
@@ -134,7 +134,7 @@
     // Something new glides in; the same thing drawn again stays put.
     if (fresh) for (const [i, k] of list.filter((k) => !k.classList.contains("top") && !k.classList.contains("bar")).entries()) { k.classList.add("in"); k.style.setProperty("--i", i); }
     fresh = false;
-    document.body.classList.toggle("drawing", list.some((k) => k.classList.contains("easel")));
+    document.body.classList.toggle("drawing", list.some((k) => k.classList.contains("easel") || k.classList.contains("live")));
     app.replaceChildren(...list);
   };
   let fresh = true;
@@ -146,23 +146,20 @@
   }
 
   // ---- The TV's screen on this phone ---------------------------------------------
-  // Off on a phone until it's asked for; next to the game where there's room.
+  // For those looking on, when there's nothing to draw live here.
   const tv = document.getElementById("tv");
-  const roomy = matchMedia("(min-width: 700px) and (min-height: 480px)");
   let off_tv = null; // stops it
-  const wants = () => !!me?.key && (me.watch || (mem.get("tv") ?? (roomy.matches ? "1" : "0")) === "1");
+  const wants = () => !!me?.key && !!me.watch && !drawn;
+  let drawn = false; // the game is drawn on this phone
   function screen() {
     const on = wants();
     document.body.classList.toggle("tv", on);
     document.body.classList.toggle("watch", !!(me?.key && me.watch));
     if (on && !off_tv) off_tv = tvScreen(tv, () => me?.key || "-", () => { off_tv?.(); off_tv = null; });
     else if (!on && off_tv) { off_tv(); off_tv = null; }
-    app.querySelector("[data-tv]")?.setAttribute("aria-pressed", String(on));
   }
-  roomy.addEventListener("change", screen);
   const top = () => h("div", { class: "top" }, face(me), h("span", { class: "name" }, h("bdi", {}, me.name)),
-    people && h("button", { class: "icon", "aria-label": T("People"), title: T("People"), onclick: () => sheet() }, "👥", h("b", { class: "dot", hidden: !asking() }, String(asking()))),
-    !me.watch && h("button", { class: "icon", "data-tv": true, "aria-label": T("The TV's screen"), title: T("The TV's screen"), "aria-pressed": String(wants()), onclick: () => { mem.set("tv", wants() ? "0" : "1"); screen(); } }, "📺"),
+    people && h("button", { class: "icon", "aria-label": T("Manage the game"), title: T("Manage the game"), onclick: () => sheet() }, "👑", h("b", { class: "dot", hidden: !asking() }, String(asking()))),
     h("button", { onclick: leave }, T("Leave")));
 
   // ---- Who plays: the host's phone ------------------------------------------------
@@ -184,21 +181,33 @@
     if (open || !people) return;
     let swap = null; // the one coming in
     let sure = null; // the one being taken off
+    let picked = null; // whose buttons are open
     const body = h("div", { class: "rows" });
-    const act = (d) => { buzz(); send("people", d); swap = sure = null; draw(); };
+    const act = (d) => { buzz(); send("people", d); swap = sure = picked = null; draw(); };
     const small = (label, on, cls) => h("button", { class: "small " + (cls || ""), onclick: on }, T(label));
-    const row = (p, ...acts) => h("div", { class: "row" + (p.here === false ? " gone" : "") }, face(p), h("span", { class: "name", title: p.hand && p.watch ? T("wants to play") : null }, p.hand && p.watch && "✋ ", h("bdi", {}, p.name)), acts);
+    const manage = (what) => { buzz(); send("manage", what); if (what !== "pause") close(); };
+    const big = (icon, label, what, cls) => h("button", { class: "tile " + (cls || ""), onclick: () => manage(what) }, h("span", {}, icon), T(label));
     const draw = () => {
       const [play, look] = [people.list.filter((p) => !p.watch), people.list.filter((p) => p.watch)];
       if (swap && !look.some((p) => p.id === swap.id)) swap = null;
       if (swap) return body.replaceChildren(h("h2", {}, T("Who makes room for {}?", swap.name)), h("p", {}, T("They take over the seat and the points.")), ...play.map((p) => h("button", { class: "row", onclick: () => act({ do: "swap", id: swap.id, with: p.id }) }, face(p), h("span", { class: "name" }, h("bdi", {}, p.name)))), h("button", { class: "wide soft", onclick: () => { swap = null; draw(); } }, T("Back")));
-      const take = (p) => (sure === p.id ? small("Remove", () => act({ do: "remove", id: p.id }), "red") : small("✕", () => { sure = p.id; draw(); }, "x"));
-      body.replaceChildren(h("h2", {}, T("Playing")), ...play.map((p) => row(p, small("Move to watching", () => act({ do: "watch", id: p.id })), p.id !== me.id && take(p))),
-        h("h2", {}, T("Watching")), ...(look.length ? look.sort((a, b) => !!b.hand - !!a.hand).map((p) => row(p, small("Let in", () => act({ do: "play", id: p.id })), small("Swap", () => { swap = p; draw(); }), take(p))) : [h("p", {}, T("Nobody is watching"))]));
+      // A tap on someone shows what can be done; whoever wants to play is open already.
+      const row = (p, ...acts) => {
+        const on = picked === p.id || (p.watch && p.hand);
+        return h("div", { class: "who" + (p.here === false ? " gone" : "") + (on ? " on" : "") },
+          h("button", { class: "row", "aria-expanded": String(on), onclick: () => { picked = picked === p.id ? null : p.id; sure = null; draw(); } }, face(p), h("span", { class: "name" }, h("bdi", {}, p.name), p.hand && p.watch && h("small", {}, "✋ ", T("wants to play"))), h("span", {}, p.id === me.id ? "👑" : on ? "" : "⋯")),
+          on && h("div", { class: "acts" }, acts));
+      };
+      const take = (p) => (sure === p.id ? small("Yes, remove", () => act({ do: "remove", id: p.id }), "red") : small("Remove", () => { sure = p.id; draw(); }));
+      const game = people.step === "game" ? [people.held ? big("▶️", "Go on", "resume", "go") : big("⏸️", "Pause", "pause"), big("⏭️", "Skip this", "skip"), big("🔁", "Start again", "again"), big("🏠", "Another game", "end")]
+        : people.step === "over" ? [big("🔁", "Again", "again", "go"), big("🏠", "Another game", "end")] : people.step === "intro" ? [big("🏠", "Another game", "end")] : [];
+      body.replaceChildren(...(game.length ? [h("h2", {}, T("This game")), h("div", { class: "tiles" }, game)] : []),
+        h("h2", {}, T("Playing")), ...play.map((p) => row(p, p.id !== me.id && small("Make leader", () => { act({ do: "lead", id: p.id }); close(); }), small("Move to watching", () => act({ do: "watch", id: p.id })), p.id !== me.id && take(p))),
+        h("h2", {}, T("Watching")), ...(look.length ? look.sort((a, b) => !!b.hand - !!a.hand).map((p) => row(p, small("Let in", () => act({ do: "play", id: p.id }), "go"), small("Swap with a player", () => { swap = p; draw(); }), take(p))) : [h("p", {}, T("Nobody is watching"))]));
     };
     const close = () => { open = null; box.classList.add("bye"); setTimeout(() => box.remove(), 220); document.removeEventListener("keydown", esc); };
     const esc = (e) => e.key === "Escape" && close();
-    const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": T("People"), onclick: (e) => e.target === box && close() }, h("div", { class: "panel" }, body, h("button", { class: "wide", onclick: close }, T("Done"))));
+    const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": T("Manage the game"), onclick: (e) => e.target === box && close() }, h("div", { class: "panel" }, body, h("button", { class: "wide", onclick: close }, T("Done"))));
     open = { draw, close };
     draw();
     document.addEventListener("keydown", esc);
@@ -207,14 +216,21 @@
 
   // ---- Looking on --------------------------------------------------------------------
   let hand = false;
-  function looking() {
+  function looking(x) {
     const ask = h("button", { class: "wide", onclick: () => { hand = !hand; buzz(); send("hand", hand); paint(); } });
     const note = h("p", { style: "min-height:26px" });
     const paint = () => { ask.className = "wide" + (hand ? " soft" : ""); ask.textContent = hand ? "✋ " + T("Back") : "✋ " + T("I want to play"); note.textContent = hand ? T("Asked. The host can let you in.") : ""; };
     paint();
-    page(top(), h("div", { class: "seat" }, h("p", { class: "big", style: "opacity:1" }, "👀 ", T("You're watching")),
+    const live = x.field || x.race ? h("canvas", { class: "field" }) : null;
+    const v = live && (x.field ? yosField(live, x.field, clocked) : yosLane(live, x.race, clocked));
+    drawn = !!live;
+    screen();
+    const set = (y) => v && (y.field || y.race) && v.set(y.field || y.race);
+    page(top(), live, h("div", { class: "seat" }, h("p", { class: "big", style: "opacity:1" }, "👀 ", T("You're watching")),
       wows(), ask, note));
+    return set;
   }
+  const clocked = { me: () => me?.id, now: () => tvNow() };
   const wows = () => h("div", { class: "wows" }, ["👏", "😂", "😮", "❤️", "🔥", "🎉"].map((f) => h("button", { "aria-label": f, onclick: (e) => { buzz(8); send("wow", f); const b = e.currentTarget; b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, f)));
 
   // ---- Keys, for a computer -------------------------------------------------------------
@@ -243,6 +259,8 @@
     join();
   }
   function out() {
+    yosLive.end();
+    drawn = false;
     me = { ...me, key: null };
     mem.set("me", JSON.stringify(me));
     setPeople(null);
@@ -267,6 +285,7 @@
     hand = false;
     setClock(6);
     screen();
+    yosLive.start(me.key);
     listen();
   }
   /** The TV opened the games again, or this phone was away too long: back in without asking. */
@@ -326,7 +345,12 @@
         const x = { ...r.s, ...(r.me || {}) };
         setPeople(x.people);
         if (x.view === "closed") return closed();
-        if (me.watch) { if (now?.view !== "looking") { now = { view: "looking" }; fresh = true; looking(); } continue; }
+        if (me.watch) {
+          const what = x.field?.kind || (x.race ? "race" : "");
+          if (now?.view === "looking" && now.what === what) now.update(x);
+          else { fresh = now?.view !== "looking"; now = { view: "looking", what }; now.update = looking(x); }
+          continue;
+        }
         show(x);
       } catch (e) {
         if (mine !== run) return;
@@ -345,6 +369,7 @@
     mem.set("me", JSON.stringify(me));
     now = null;
     hand = false;
+    drawn = false;
     screen();
     if (plays) {
       buzz([40, 60, 40, 60, 120]);
@@ -356,6 +381,8 @@
   }
   function closed() {
     run++;
+    yosLive.end();
+    drawn = false;
     setPeople(null);
     off_tv?.();
     off_tv = null;
@@ -382,8 +409,8 @@
   function show(x) {
     const make = VIEWS[x.view] || VIEWS.wait;
     if (now && now.view === x.view && now.key === x.key && now.update) return now.update(x);
-    fresh = now?.view !== x.view || now?.key !== x.key;
-    now = { view: x.view, key: x.key };
+    fresh = (now?.view !== x.view || now?.key !== x.key) && !(x.board && now?.board); // the same board again
+    now = { view: x.view, key: x.key, board: !!x.board };
     now.update = make(x);
   }
   const message = (title, text, big) => page(top(), h("div", { class: "mid" }, big, h("h1", {}, title), text && h("p", {}, text)));
@@ -408,13 +435,25 @@
       return () => {};
     },
     wait(x) {
+      if (x.field || x.race) {
+        const c = h("canvas", { class: "field" });
+        const v = x.field ? yosField(c, x.field, clocked) : yosLane(c, x.race, clocked);
+        const line = h("div", { class: "big say" }, both(x));
+        page(top(), line, h("div", { class: "pads live" }, c));
+        return (y) => { line.textContent = both(y); if (y.field || y.race) v.set(y.field || y.race); };
+      }
+      if (x.board) {
+        const draw = (y) => page(top(), h("div", { class: "big say" }, both(y)), ludo(y.board), h("div", { class: "under" }, die(y)));
+        draw(x);
+        return draw;
+      }
       const draw = (y) => message(both(y), "", face(me, true));
       draw(x);
       return draw;
     },
     lobby(x) {
       const draw = (y) => {
-        const host = y.host === me.id;
+        const host = y.host === me.id || y.any;
         const n = (y.players || []).length;
         const boss = (y.players || []).find((p) => p.id === y.host);
         page(top(), h("div", { class: "mid" }, h("h1", {}, host ? T("You choose the game") : T("You're in!")),
@@ -508,7 +547,24 @@
       const say = h("p", { class: "big", style: "min-height:36px;opacity:1", role: "status" });
       const box = h("input", { placeholder: T("Your guess"), "aria-label": T("Your guess"), maxlength: 30, autocomplete: "off", autocapitalize: "off", enterkeyhint: "send", dir: "auto" });
       let last = x.msg?.n;
-      page(top(), bar(x), h("div", { class: "mid", style: "justify-content:flex-start;padding-top:4vh" }, h("h1", {}, T("{} is drawing. What is it?", x.by)), h("p", { style: "font-size:26px;letter-spacing:.3em;opacity:1", dir: lang === "ar" ? "rtl" : "ltr", class: "blanks" }, both(x.blanks)),
+      const paper = h("canvas", {});
+      const g = yosInk.page(paper);
+      let list = [];
+      let undone = [];
+      const off = yosLive.on((kind, d) => {
+        if (kind === "new") { list = []; undone = []; return yosInk.all(g, list); }
+        if (kind !== "log" || !Array.isArray(d)) return;
+        if (list.length > 1 && !paper.isConnected) return off();
+        const [type, v] = d;
+        const last = list[list.length - 1];
+        if (type === "ink") {
+          if (v.new || !last?.p) { undone = []; list.push({ c: v.c, w: v.w, p: [...v.p] }); yosInk.line(g, list[list.length - 1]); } else { const from = last.p.length / 2; last.p.push(...v.p); yosInk.line(g, last, from); }
+        } else if (type === "fill") { undone = []; list.push({ fill: v.at, c: v.c }); yosInk.one(g, list[list.length - 1]); }
+        else if (type === "undo") { const l = list.pop(); if (l) undone.push(l); yosInk.all(g, list); }
+        else if (type === "redo") { const l = undone.pop(); if (l) { list.push(l); yosInk.one(g, l); } }
+        else if (type === "clear") { undone = []; list.push({ clear: true }); yosInk.all(g, list); }
+      });
+      page(top(), bar(x), h("div", { class: "see" }, paper), h("div", { class: "mid guess" }, h("p", {}, T("{} is drawing. What is it?", x.by)), h("p", { style: "font-size:26px;letter-spacing:.3em;opacity:1", dir: lang === "ar" ? "rtl" : "ltr", class: "blanks" }, both(x.blanks)),
         h("form", { onsubmit: (e) => { e.preventDefault(); const v = box.value.trim(); if (!v) return; buzz(); send("guess", { turn: x.turn, text: v }); box.value = ""; say.textContent = ""; } }, box, h("button", { class: "wide" }, T("Send"))), say));
       return (y) => { const b = app.querySelector(".blanks"); if (b && b.textContent !== both(y.blanks)) b.textContent = both(y.blanks); if (y.msg && y.msg.n !== last) { last = y.msg.n; say.textContent = T(y.msg.said === "close" ? "So close!" : "No, try again"); buzz(40); } };
     },
@@ -522,15 +578,15 @@
     roll(x) {
       buzz([40, 60, 40]);
       const b = h("button", { class: "roll", "data-key": "Space Enter", onclick: () => { buzz(30); b.disabled = true; send("roll", { n: x.n }); } }, T("Roll"));
-      page(top(), h("div", { class: "mid", style: "gap:34px" }, h("h1", {}, T("Your turn!")), b));
+      page(top(), h("div", { class: "big say" }, T("Your turn!")), x.board && ludo(x.board), h("div", { class: "under" }, b));
       return () => {};
     },
     die(x) {
-      page(top(), h("div", { class: "mid" }, die(x.die)));
+      page(top(), h("div", { class: "big say" }, T("Your turn!")), x.board && ludo(x.board), h("div", { class: "under" }, die(x)));
       return () => {};
     },
     piece(x) {
-      page(top(), h("div", { class: "mid" }, die(x.die), h("h1", {}, T("Which piece?")), x.options.map((n) => {
+      page(top(), h("div", { class: "big say" }, T("Which piece?")), x.board && ludo(x.board, (n) => { if (x.options.includes(n - 1)) { buzz(); send("piece", { n: x.n, piece: n - 1 }); } }), h("div", { class: "under row2" }, x.options.map((n) => {
         const p = x.pieces[n];
         return h("button", { class: "wide", "data-key": `Digit${n + 1} Numpad${n + 1}`, style: "min-height:76px", onclick: () => { buzz(); send("piece", { n: x.n, piece: n }); } }, T("Piece {}", n + 1), h("small", { style: "display:block;font-weight:600;opacity:.7" }, p < 0 ? T("at home base") : p > 50 ? T("nearly home") : T("{} to go", 56 - p)));
       })));
@@ -553,7 +609,10 @@
       };
       team.textContent = T("Your team: {}", both(x.team));
       b.style.background = x.color;
-      page(top(), title, team, b);
+      const heads = (k) => h("span", { class: "side" + k }, (x.rope?.sides[k] || []).map((p) => h("i", { style: `background:${p.color}` }, p.face)));
+      const rope = h("div", { class: "rope" }, heads(0), h("b", {}), heads(1));
+      const off = yosLive.on((kind, f) => { if (kind === "frame" && f.p != null) { if (now?.view !== "pull" && !rope.isConnected) return off?.(); rope.style.transform = `translateX(${Math.max(-1, Math.min(1, f.p)) * 21}%)`; } });
+      page(top(), title, team, x.rope && h("div", { class: "pit" }, rope), b);
       set(x);
       return set;
     },
@@ -624,15 +683,19 @@
       let v = [0, 0];
       let id = null;
       let mid = [0, 0];
+      let at = 0;
       const R = 62;
       const knob = h("i", { class: "knob" });
       const base = h("div", { class: "base" }, knob);
-      const area = h("div", { class: "stick" }, base, h("span", { class: "hint" }, T("Drag to run")));
+      const live = x.field && h("canvas", { class: "field" });
+      const view = live && yosField(live, x.field, clocked);
+      const area = h("div", { class: "stick" + (live ? " on" : "") }, live, base, h("span", { class: "hint" }, T("Drag to run")));
       const title = h("div", { class: "big say", role: "status" });
       const tell = () => {
         const t = v.map((n) => Math.round(n * 20) / 20);
         if (t.join() === told) return;
         told = t.join();
+        at = performance.now();
         send("joy", { x: t[0], y: t[1] });
       };
       const set = (dx, dy) => {
@@ -642,6 +705,7 @@
         // The first bit does nothing, so a resting thumb doesn't walk.
         const f = d < 9 ? 0 : Math.min(1, (d - 9) / (R - 14)) / (d || 1);
         v = [dx * f, dy * f];
+        view?.stick(v[0], v[1]);
       };
       area.addEventListener("pointerdown", (e) => {
         e.preventDefault();
@@ -659,6 +723,7 @@
         if (e.pointerId !== id) return;
         const r = area.getBoundingClientRect();
         set(e.clientX - r.left - mid[0], e.clientY - r.top - mid[1]);
+        if (performance.now() - at > 45) tell(); // at once; the timer only tidies up
       });
       const up = (e) => { if (e.pointerId !== id) return; id = null; area.classList.remove("held"); set(0, 0); tell(); };
       area.addEventListener("pointerup", up);
@@ -679,7 +744,7 @@
       document.addEventListener("keydown", keys);
       document.addEventListener("keyup", keys);
       window.addEventListener("blur", lost);
-      const timer = setInterval(() => (title.isConnected ? tell() : stop()), 70);
+      const timer = setInterval(() => (title.isConnected ? tell() : stop()), 50);
       const stop = () => { clearInterval(timer); document.removeEventListener("keydown", keys); document.removeEventListener("keyup", keys); window.removeEventListener("blur", lost); };
       let free = 0;
       const act = x.act && h("button", { class: "act", "data-press": 1, "data-key": "Space", onpointerdown: (e) => {
@@ -696,12 +761,13 @@
         if (y.alarm && !state.alarm) buzz([80, 40, 80]);
         if (y.out && !state.out) buzz(200);
         state = y;
-        title.textContent = both(y);
+        if (y.field) view?.set(y.field);
+        title.textContent = (y.field?.goals ? `${y.field.goals[0]} : ${y.field.goals[1]}  ` : "") + both(y);
         title.classList.toggle("alarm", !!y.alarm);
         area.classList.toggle("off", !!y.out);
         act && (act.disabled = !!y.out);
       };
-      page(top(), title, h("div", { class: "pads" }, area, act));
+      page(top(), x.seconds && bar(x), title, h("div", { class: "pads" + (live ? " live" : "") }, area, act));
       if (x.color) document.documentElement.style.setProperty("--me", x.color); // the team's
       update(x);
       return update;
@@ -709,15 +775,17 @@
     // One button: the camel runs by itself.
     jump(x) {
       const title = h("div", { class: "big say", role: "status" });
-      const b = h("button", { class: "tug jump", "data-press": 1, "data-key": "Space ArrowUp", onpointerdown: (e) => { e.preventDefault(); buzz(10); send("jump", { at: Math.round(tvNow()) }); b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, h("span", { style: "font-size:70px;display:block" }, "🐪"), T("Jump!"), kbd("␣"));
+      const b = h("button", { class: "tug jump", "data-press": 1, "data-key": "Space ArrowUp", onpointerdown: (e) => { e.preventDefault(); buzz(10); lane?.jump(); send("jump", { at: Math.round(tvNow()) }); b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, T("Jump!"), kbd("␣"));
+      const c = x.race && h("canvas", { class: "field", onpointerdown: (e) => { e.preventDefault(); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })); } });
+      const lane = c && yosLane(c, x.race, clocked);
       b.style.background = "var(--me)";
       let fell = x.fell;
       const set = (y) => {
         if (y.fell !== fell) { fell = y.fell; buzz([60, 40, 60]); }
-        title.textContent = y.place ? `${T("You're there!")} ${["🥇", "🥈", "🥉"][y.place - 1] || T("Place {}", y.place)}` : T("Look at the TV and jump!");
+        title.textContent = y.place ? `${T("You're there!")} ${["🥇", "🥈", "🥉"][y.place - 1] || T("Place {}", y.place)}` : T("Jump over everything!");
         b.disabled = !!y.place;
       };
-      page(top(), title, b);
+      page(top(), title, h("div", { class: "pads live run" }, c, b));
       set(x);
       return set;
     },
@@ -744,14 +812,24 @@
         const was = state;
         state = { ...y, done: y.done || (was.done && was.go && y.go) };
         if (state.go && !was.go) buzz(60);
-        title.textContent = !state.go ? T("Look at the TV…") : state.done ? T("Sent. Wait for the others…") : T("Repeat the colours!");
+        btns.forEach((b) => state.go && b.classList.remove("show"));
+        title.textContent = !state.go ? T("Watch and remember") : state.done ? T("Sent. Wait for the others…") : T("Repeat the colours!");
         grid.classList.toggle("off", !state.go || !!state.done);
-        dots.replaceChildren(...(state.row || []).map((_, n) => h("i", { style: row[n] != null ? `background:${x.colors[row[n]]}` : "" })));
+        dots.replaceChildren(...(state.row || Array.from({ length: state.many || 0 })).map((_, n) => h("i", { style: row[n] != null ? `background:${x.colors[row[n]]}` : "" })));
       };
       const grid = h("div", { class: "simon" }, btns);
+      const off = yosLive.on((kind, f) => {
+        if (kind !== "frame" || f.lit == null) return;
+        if (state.go || (since && !grid.isConnected)) return;
+        btns.forEach((b, n) => b.classList.toggle("show", n === f.lit));
+      });
       page(top(), title, dots, grid);
       set(x);
       return set;
+    },
+    herd(x) {
+      page(top(), bar(x), h("div", { class: "ask", style: "text-align:center" }, both(x.q)), h("div", { class: "herd" }, x.all.map(([e, a, b, dx, dy, z], n) => h("span", { style: `left:${a}%;top:${b}%;font-size:calc(${z} * var(--u));--dx:calc(${dx} * var(--u));--dy:calc(${dy} * var(--u));animation-delay:${(n % 9) * -0.3}s` }, e))));
+      return () => {};
     },
     number(x) {
       let v = x.said != null ? String(x.said) : "";
@@ -785,15 +863,45 @@
       buzz(won ? [60, 60, 60, 60, 160] : 40);
       if (won) burst(60);
       const draw = (y) => page(top(), h("div", { class: "mid" }, face(first, true), h("h1", {}, x.team ? both(x.team) : won ? T("You won!") : T("{} won", first.name)), h("div", { class: "list" }, x.list.map((p, i) => h("div", { class: p.id === me.id && "me" }, face(p), h("span", { dir: "auto" }, p.name), h("b", {}, x.counts ? p.points : ["🥇", "🥈", "🥉"][i] || i + 1))))),
-        y.host === me.id && h("div", { class: "two", style: "margin-top:14px" }, h("button", { class: "wide", onclick: () => send("again") }, T("Again")), h("button", { class: "wide soft", onclick: () => send("lobby") }, T("Another game"))));
+        (y.host === me.id || y.any) && h("div", { class: "two", style: "margin-top:14px" }, h("button", { class: "wide", onclick: () => send("again") }, T("Again")), h("button", { class: "wide soft", onclick: () => send("lobby") }, T("Another game"))));
       draw(x);
       return draw;
     },
   };
+  /** The board, small. tap(n): one of my pieces. */
+  function ludo(b, tap) {
+    const S = (t, a, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(a)) if (v != null) k === "onclick" ? e.addEventListener("click", v) : e.setAttribute(k, v); e.append(...kids.flat(9)); return e; };
+    const color = (seat) => b.seats.find((p) => p.seat === seat)?.color || "#d9cdb4";
+    const spots = {};
+    for (const p of b.pieces) (spots[p[0] + "," + p[1]] ||= []).push(p);
+    return h("div", { class: "board" }, S("svg", { viewBox: "-0.1 -0.1 15.2 15.2" },
+      S("rect", { x: -0.1, y: -0.1, width: 15.2, height: 15.2, rx: 0.5, fill: "#fbf6ea" }),
+      [[0, 0], [9, 0], [9, 9], [0, 9]].map(([x, y], i) => [S("rect", { x: x + 0.15, y: y + 0.15, width: 5.7, height: 5.7, rx: 0.8, fill: color(i) }), S("rect", { x: x + 0.95, y: y + 0.95, width: 4.1, height: 4.1, rx: 0.6, fill: "#fff" }), S("text", { x: x + 3, y: y + 3.6, "font-size": 1.8, "text-anchor": "middle", opacity: 0.4 }, b.seats.find((p) => p.seat === i)?.face || "")]),
+      [[1, 7, 1, 0], [7, 1, 0, 1], [13, 7, -1, 0], [7, 13, 0, -1]].map(([x, y, dx, dy], i) => [0, 1, 2, 3, 4].map((n) => S("rect", { x: x + dx * n + 0.05, y: y + dy * n + 0.05, width: 0.9, height: 0.9, rx: 0.12, fill: color(i) }))),
+      b.path.map(([x, y], i) => [S("rect", { x: x + 0.04, y: y + 0.04, width: 0.92, height: 0.92, rx: 0.12, fill: "none", stroke: "#c9b48c", "stroke-width": 0.06 }), b.safe.includes(i) && S("text", { x: x + 0.5, y: y + 0.8, "font-size": 0.75, "text-anchor": "middle", fill: "#c9b48c" }, "★")].filter(Boolean)),
+      ["M6 6L7.5 7.5L6 9Z", "M6 6L7.5 7.5L9 6Z", "M9 6L7.5 7.5L9 9Z", "M6 9L7.5 7.5L9 9Z"].map((d, i) => S("path", { d, fill: color(i) })),
+      b.pieces.map((p) => {
+        const [x, y, fill, n, can] = p;
+        const same = spots[x + "," + y];
+        const o = same.length > 1 ? (same.indexOf(p) - (same.length - 1) / 2) * 0.32 : 0;
+        return S("g", { transform: `translate(${x + 0.5 + o} ${y + 0.5})`, onclick: can && tap ? () => tap(n) : null }, S("g", { class: can && tap ? "can" : null }, S("circle", { r: 0.44, fill, stroke: "#fff", "stroke-width": 0.1 }), S("text", { y: 0.2, "font-size": 0.55, "font-weight": 800, "text-anchor": "middle", fill: "#fff" }, String(n))));
+      })));
+  }
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  const die = (n) => h("div", { class: "die", role: "img", "aria-label": String(n || "") }, Array.from({ length: 9 }, (_, i) => h("i", { class: n && PIPS[n].includes(i) && "p" })));
+  // The same cube as on the TV (dice.css). A page drawn again in the middle of a
+  // throw goes on from where the throw was.
+  let thrown = { n: null, at: 0 };
+  const die = (x) => {
+    if (x.rolls !== thrown.n) thrown = { n: x.rolls, at: thrown.n == null ? -1e9 : performance.now() };
+    const ago = performance.now() - thrown.at;
+    const cls = x.idle ? "" : ago < 1200 ? " thrown" : "";
+    if (!x.idle && ago < 60) { buzz([20, 60, 15, 60, 10]); setTimeout(() => buzz(35), 660); }
+    return h("span", { class: "dice", role: "img", "aria-label": x.idle ? null : String(x.die || ""), style: `--ago:${-Math.round(ago)}ms` },
+      h("span", { class: "dice-shadow" + cls }),
+      h("span", { class: "dice-toss" + (x.idle ? " idle" : cls) }, h("span", { class: "dice-cube to-" + (x.die || 1) }, [1, 2, 3, 4, 5, 6].map((f) => h("span", { class: "dice-face f-" + f }, Array.from({ length: 9 }, (_, i) => h("i", { class: PIPS[f].includes(i) && (f === 1 ? "pip one" : "pip") })))))));
+  };
 
   // A phone that was playing goes on where it was (same game, page opened again).
-  if (me?.key) { setClock(6); screen(); listen(); }
+  if (me?.key) { setClock(6); screen(); yosLive.start(me.key); listen(); }
   else join();
 })();

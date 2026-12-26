@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
-import { say, sound, useClock, useInput, useLive, usePush } from "./kit";
+import { colorOf, live, say, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { shuffle } from "./questions";
 
 const TEAMS = [{ en: "Red", ar: "الأحمر", color: "#d8434c" }, { en: "Blue", ar: "الأزرق", color: "#2f74d0" }];
@@ -26,6 +26,7 @@ export default function Tug({ party, paused, onOver }) {
     sound("go");
     run.current = { taps: {}, start: performance.now() };
     setPull(0);
+    live.frame({ p: 0 });
     setS({ ...get(), step: "go" });
   });
   const count = Math.ceil(ready) - 1;
@@ -73,15 +74,16 @@ export default function Tug({ party, paused, onOver }) {
   useEffect(() => {
     if (s.step !== "go" || paused) return;
     const id = setInterval(() => {
-      for (const b of seats) if (b.bot) run.current.taps[b.id] = (run.current.taps[b.id] || 0) + (b.bot + Math.random() * 3 - 1.5) * 0.2;
+      for (const b of seats) if (b.bot) run.current.taps[b.id] = (run.current.taps[b.id] || 0) + (b.bot + Math.random() * 3 - 1.5) * 0.12;
       const d = leading.current();
       if (Math.abs(d) >= FAR) return ending.current(d);
       setPull(d / FAR);
-    }, 200);
+      live.frame({ p: Math.round((d / FAR) * 100) / 100 });
+    }, 120);
     return () => clearInterval(id);
   }, [s.step, s.i, paused, seats]);
 
-  usePush(party, { view: "wait", key: `t${s.i}`, en: "They're pulling! You're in the next one.", ar: "المنافسة جارية! ستشارك في القادمة." },
+  usePush(party, { view: "wait", key: `t${s.i}`, rope: { won: s.won, sides: [0, 1].map((k) => members.filter((p) => p.team === k).slice(0, 5).map((p) => ({ face: p.face, color: colorOf(p) }))) }, en: "They're pulling! You're in the next one.", ar: "المنافسة جارية! ستشارك في القادمة." },
     Object.fromEntries(members.filter((p) => !p.bot).map((p) => [p.id, s.step === "won" ? { view: "note", good: s.last === p.team, emoji: s.last === p.team ? "💪" : "😅", en: s.last === p.team ? "Your team won the round!" : "They won this round", ar: s.last === p.team ? "فاز فريقك بالجولة!" : "فازوا بهذه الجولة" } : { view: "pull", i: s.i, team: { en: TEAMS[p.team].en, ar: TEAMS[p.team].ar }, color: TEAMS[p.team].color, go: s.step === "go", count: s.step === "ready" ? Math.max(0, count) : 0 }])));
 
   const side = (k) => (

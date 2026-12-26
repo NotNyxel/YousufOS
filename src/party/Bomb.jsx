@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./engine";
+import { H, W, aim, fieldOf, ring, sizeFor, useArena, useSeats, walls } from "./engine";
 import { present, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { shuffle } from "./questions";
 
@@ -28,6 +28,7 @@ export default function Bomb({ party, paused, onOver }) {
       // Away from it, but not into a corner.
       aim(b, 2 * b.x - near.x + (W / 2 - b.x) * 0.7, 2 * b.y - near.y + (H / 2 - b.y) * 0.9, 0.85);
     },
+    onFrame: () => ({ bombs: get().step === "go" ? seats.flatMap((p, i) => (get().bombs.includes(p.id) ? [i] : [])) : [] }),
     onTick: (w) => {
       const { bombs } = get();
       for (const b of Object.values(w.bodies)) {
@@ -81,7 +82,7 @@ export default function Bomb({ party, paused, onOver }) {
     return () => clearInterval(beat.current);
   }, [quick, s.step, paused]);
 
-  usePush(party, { view: "wait", key: "bomb", en: "The bomb is going round! You're in the next game.", ar: "القنبلة تدور! ستشارك في اللعبة القادمة." },
+  usePush(party, { view: "wait", key: "bomb", field: fieldOf("bomb", seats, r, { speed: 21, grip: 8 }), en: "The bomb is going round! You're in the next game.", ar: "القنبلة تدور! ستشارك في اللعبة القادمة." },
     Object.fromEntries(seats.filter((p) => !p.bot).map((p) => {
       const has = s.bombs.includes(p.id) && s.step === "go";
       const out = s.out.includes(p.id);
