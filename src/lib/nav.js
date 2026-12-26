@@ -22,7 +22,10 @@ function visible(el) {
 function candidates(root = document) {
   const scopes = document.querySelectorAll("[data-nav-scope]");
   const scope = scopes.length ? scopes[scopes.length - 1] : root;
-  return [...scope.querySelectorAll("[data-nav]")].filter((el) => !el.disabled);
+  const found = [...scope.querySelectorAll("[data-nav]")];
+  // Pages kept ready in the background have hundreds of buttons; none of them count.
+  const main = scope === document && document.querySelector("[data-main]");
+  return found.filter((el) => !el.disabled && (!main || main.contains(el) || !el.closest("main")));
 }
 
 export function focusables(root = document) {

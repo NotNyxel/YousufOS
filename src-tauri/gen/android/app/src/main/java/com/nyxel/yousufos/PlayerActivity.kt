@@ -150,6 +150,7 @@ class PlayerActivity : ComponentActivity() {
     label = overlayText(26f, Gravity.TOP or Gravity.START)
     toast = overlayText(22f, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
     val root = FrameLayout(this).apply {
+      layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
       setBackgroundColor(Color.BLACK)
       addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       addView(label, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(60, 50, 60, 0) })

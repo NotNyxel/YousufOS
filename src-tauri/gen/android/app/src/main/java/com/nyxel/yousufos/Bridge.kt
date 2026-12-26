@@ -537,6 +537,57 @@ class JsApi(private val act: MainActivity) {
     Keys.testing = on
   }
 
+  /**
+   * The Live TV page as a native screen (TunerActivity + Browse). o: see Browse, and
+   * {all, groups} as in tunerPlay. Its answers: browse-source, browse-category,
+   * browse-hide, tuner-fav, player-fav, and browse-closed {to} at the end.
+   */
+  @JavascriptInterface
+  fun tvBrowse(json: String) {
+    val o = JSONObject(json)
+    val every = o.optJSONArray("all") ?: JSONArray()
+    val all = every.toString()
+    val groups = o.optJSONArray("groups")?.toString() ?: "[]"
+    o.remove("all"); o.remove("groups")
+    ui {
+      if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null) {
+        Bridge.emit("browse-closed", JSONObject().put("to", "gone").toString())
+        return@ui
+      }
+      TunerActivity.all = all
+      TunerActivity.groups = groups
+      TunerActivity.browseAll = every
+      TunerActivity.browseWith = o
+      Preview.then {
+        act.startActivity(Intent(act, TunerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        @Suppress("DEPRECATION")
+        act.overridePendingTransition(0, 0)
+      }
+    }
+  }
+
+  /** One category's channels for it: {id, channels: [...] | null (still loading), text, action}. */
+  @JavascriptInterface
+  fun tvBrowseList(json: String) {
+    val o = JSONObject(json)
+    val a = o.optJSONArray("channels")
+    val l = a?.let { x -> (0 until x.length()).map { x.getJSONObject(it) } }
+    ui { Bridge.tuner?.browsePut(o.optString("id"), l, o.optString("text"), o.optString("action")) }
+  }
+
+  /** More categories, or logos, than when it was opened: {sources, all}. */
+  @JavascriptInterface
+  fun tvBrowseSources(json: String) {
+    val o = JSONObject(json)
+    val all = o.optJSONArray("all") ?: JSONArray()
+    TunerActivity.all = all.toString()
+    ui { Bridge.tuner?.browseSources(o.optJSONArray("sources") ?: JSONArray(), all) }
+  }
+
+  /** The interface went to another page. */
+  @JavascriptInterface
+  fun tvBrowseClose() = ui { Bridge.tuner?.browseClose() }
+
   /** A short message over the satellite channel ("added to favourites"). */
   @JavascriptInterface
   fun tunerMessage(text: String) = ui { Bridge.tuner?.message(text) }

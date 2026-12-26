@@ -53,13 +53,14 @@ import { ADHAN_PRAYERS, prayerSchedule } from "./lib/prayer";
 import { pickWallpapers } from "./lib/wallpapers";
 import { loadWorldCatalog, mixedPhotos, worldPhotos } from "./lib/worldWallpapers";
 import { focusDefault, focusEl, pressKey, restoreMain, useGamepad, useSpatialNav } from "./lib/nav";
-import { android, closeApp, invoke, isAndroid, isTauri, launchApp, listImages, listen, playExternal, playedAt, playerCommand, system } from "./lib/platform";
+import { android, closeApp, invoke, isAndroid, isTauri, launchApp, listImages, listen, playExternal, playedAt, playedChannel, playerCommand, system } from "./lib/platform";
 import { androidAppList, openAndroidApp, useAndroidApps } from "./lib/android-apps";
 import { useLiveProxy } from "./lib/live-proxy";
 import { appOpensInside } from "./lib/apps";
 import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
+import { nativeLive } from "./lib/tuner";
 import { applyTheme } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
 import { ISTIGHFAR, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
@@ -159,8 +160,8 @@ export default function App() {
       listen("media-progress", (p) => {
         media.current = { pos: p.pos || 0, duration: p.duration || 0, paused: !!p.paused, at: Date.now() };
       }),
-      listen("player-channel", ({ index }) => {
-        live.current = playedAt(index) || null;
+      listen("player-channel", ({ index, url }) => {
+        live.current = (url ? playedChannel(url) : playedAt(index)) || null;
       }),
       listen("media-closed", over),
       listen("player-closed", over),
@@ -1548,7 +1549,7 @@ export default function App() {
       </Suspense>
       {speeding && !adhan && (
         <Suspense fallback={null}>
-          <SpeedRun go={go} onDone={(r) => {
+          <SpeedRun go={go} native={nativeLive(settings)} onDone={(r) => {
             // The last few versions, to compare.
             update("speed", (old = {}) => Object.fromEntries([...Object.entries(old).filter(([v]) => v !== __APP_VERSION__), [__APP_VERSION__, r]].slice(-6)));
             setSpeeding(false);

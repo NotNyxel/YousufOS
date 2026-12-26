@@ -6,6 +6,19 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.2.0 · 26 December 2026
+
+**Live TV is a native Android screen now** (Android TV). It looks the same, but it's built like a TV app instead of a web page:
+
+- **Up and down as fast as you can press.** The list paints itself, and a press only changes where the highlight is headed, so nothing piles up. Hold the button and a long list goes by faster.
+- **The small picture is the channel.** Press OK and it grows to the whole screen, the same picture still playing: a dish channel isn't tuned again. Back shrinks it to its corner. An internet channel can pause for a moment while it switches from the small stream to the full one.
+- Passing over channels doesn't touch the tuner. It tunes once the highlight rests, and coming back to the channel that's on shows it at once.
+- Internet and dish channels play in the same screen, so favourites can mix them.
+- After ten minutes without a button it goes back to the interface, so the screensaver can start.
+- *Settings → Live TV → Fast Live TV*: off brings back the older page, if anything is wrong on your TV.
+
+Also: moving the highlight on every other page no longer looks through the pages waiting in the background.
+
 ## 3.1.0 · 26 December 2026
 
 **A new Live TV page**, one for everyone, in place of the choice between cards and a list:

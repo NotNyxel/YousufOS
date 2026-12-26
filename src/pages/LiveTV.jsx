@@ -12,9 +12,9 @@ import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
 import { satLabel, satelliteChannels, satelliteGroups } from "../lib/satellite";
 import { addRecent, chKey, customChannels, visible } from "../lib/tv-tidy";
 import { formatTime } from "../lib/prayer";
-import { hasTuner, playTuner, playerWords, tunerChannels } from "../lib/tuner";
-import { focusDefault, focusEl } from "../lib/nav";
-import { android, invoke, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
+import { browseList, browseSources, hasTuner, nativeLive, openBrowse, playTuner, playerWords, tunerChannels } from "../lib/tuner";
+import { focusDefault, focusEl, pressKey } from "../lib/nav";
+import { android, currentStreamProxy, invoke, isAndroid, isTauri, listen, nowPlayable, playExternal } from "../lib/platform";
 import { keyLabel, useRemote } from "../lib/remote";
 import { useI18n } from "../lib/settings-store";
 
@@ -75,11 +75,43 @@ function ChannelMenu({ ch, isFav, custom, onPlay, onFav, onPip, onRecord, onHide
   );
 }
 
+/** One of your categories with a channel put in or taken out. */
+function inCategory(cat, ch, on) {
+  const key = chKey(ch);
+  const keep = { name: ch.name, url: ch.url, logo: ch.logo || "", ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.tuner ? { tuner: ch.tuner } : {}) };
+  return { ...cat, channels: [...(cat.channels || []).filter((y) => y.key !== key), ...(on ? [{ key, ch: keep }] : [])] };
+}
+
 // What hides a chip: "kids" for both the satellite's and the internet's Kids (null: always shown).
 const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
 
+// Live TV on Android TV is a native screen (Browse.kt). This is what's behind it:
+// the same look standing still, for passing by in the side menu. Going in opens it.
+const Still = memo(function Still({ title, sources, active, label, channels, onOpen }) {
+  const item = "truncate rounded-[0.9rem] px-[1.1rem] py-[0.72rem] text-[1.25rem] font-semibold";
+  return (
+    <button data-nav data-nav-default data-open-live onFocus={onOpen} onClick={onOpen} className="flex h-full w-full gap-[2.4rem] overflow-hidden pb-[2.4rem] ps-[9rem] pe-[3.4rem] pt-[3.5rem] text-start outline-none">
+      <span className="flex w-[18.5rem] shrink-0 flex-col">
+        <span className="h-[4rem] shrink-0 px-[1.1rem] text-[2.4rem] font-bold leading-[3.2rem] tracking-tight">{title}</span>
+        {sources.map((s) => <span key={s.id} className={`${item} ${s.id === active ? "bg-accent/20 text-accent" : "text-ink-dim"}`}>{s.label}</span>)}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col px-[1.7rem]">
+        <span className="h-[4rem] shrink-0 pt-[1rem] text-[1.15rem] text-ink-dim">{label}</span>
+        {channels.map((c, i) => (
+          <span key={c.url} className="flex h-[4.1rem] shrink-0 items-center gap-[1.2rem]">
+            <span className="tabular w-[3.4rem] shrink-0 text-end text-[1.2rem] opacity-55">{c.number || i + 1}</span>
+            <span className="truncate text-[1.4rem] font-semibold"><bdi>{c.name}</bdi></span>
+          </span>
+        ))}
+      </span>
+      <span className="flex w-[31rem] shrink-0 flex-col border-s border-line ps-[2.4rem]"><span className="mb-[2.5rem] mt-auto block aspect-video w-full bg-black" /></span>
+    </button>
+  );
+});
+
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
-  const { t, lang } = useI18n();
+  const { t, lang, dir, locale } = useI18n();
+  const native = !kids && nativeLive(settings);
   const iptv = settings.iptv;
   // The catalogue's chips: by type, country or language (Settings → Live TV).
   const groupBy = iptv.groupBy || "type";
@@ -277,13 +309,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   useEffect(() => {
     const off = listen("player-closed", ({ error }) => {
       onPlayingChange?.(false);
+      if (native) return;
       if (error) setNotice(t("This channel couldn't be played. It may be offline or not available in your country."));
       // Not while someone is in the side menu.
       if (document.activeElement?.closest("[data-sidebar]")) return;
       requestAnimationFrame(() => focusEl(document.querySelector("[data-main] [data-channel]:focus") || document.querySelector("[data-main] [data-channel]")));
     });
     return () => off.then((f) => f());
-  }, [onPlayingChange, t]);
+  }, [onPlayingChange, t, native]);
 
   // X: this channel in a small window on top of everything (X again: close).
   const togglePip = useCallback(
@@ -389,6 +422,111 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     [player, channels, playInMpv, t],
   );
 
+  // ------------------------------------------------------------- the native screen
+  const [up, setUp] = useState(false);
+  const upNow = useRef(false);
+  const sent = useRef(new Map()); // link -> channel, for what it says about one
+  const listKey = query ? "query" : key;
+  const nativeSources = useMemo(
+    () =>
+      !native
+        ? []
+        : [
+            ...(query ? [{ id: "query", label: `“${query}”` }] : []),
+            ...sources.map((s) => ({ id: s.id || s.url, label: t(s.label || s.name), ...(s.sat && !s.satStatus ? { channels: s.channels } : {}) })),
+          ],
+    [native, query, sources, t],
+  );
+  const openNative = () => {
+    if (upNow.current || paused || typing || document.querySelector("[data-nav-scope], [data-speed]")) return;
+    upNow.current = true;
+    setUp(true);
+    onPlayingChange?.(true);
+    openBrowse({
+      settings, t, lang, dir, locale, sources: nativeSources, source: listKey, every: satChannels, proxy: currentStreamProxy(),
+      groups: sources.filter((s) => s.sat || s.mine).map((s) => ({ label: t(s.label), channels: s.channels })),
+      custom: custom.map((c) => ({ id: c.id, name: c.name, urls: (mySources.find((m) => m.id === `my:${c.id}`)?.channels || []).map((x) => x.url) })),
+      keys: { ok: keyLabel("ok", t), hold: keyLabel("y", t) },
+    });
+  };
+  const openLive = useRef(openNative);
+  useLayoutEffect(() => {
+    openLive.current = openNative;
+  });
+  const onEnter = useCallback(() => openLive.current(), []);
+  const focusStill = () => setTimeout(() => focusEl(document.querySelector("[data-main] [data-open-live]")), 120);
+  // The channels of the category it's on, whenever they change.
+  const told = useRef({});
+  useEffect(() => {
+    if (!up) return;
+    for (const c of [...satChannels, ...channels]) sent.current.set(c.url, c);
+    nowPlayable([...sent.current.values()]);
+    const words = status === "error" ? t("Couldn't load channels. Check the internet connection.")
+      : query ? t("No channels match “{q}”.", { q: query })
+      : source.satStatus === "permission" ? `${t("Allow YousufOS to read the TV's channel list to show the satellite channels here.")}\n${keyLabel("ok", t)}: ${t("Allow")}`
+      : source.satStatus ? `${t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}\n${keyLabel("ok", t)}: ${t("Scan for channels")}`
+      : source.id === "fav" ? t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", { key: keyLabel("y", t) })
+      : source.id === "recent" ? t("The channels you watch show up here.") : t("No channels found.");
+    const list = status === "loading" && !query ? null : channels.filter((c) => !c.web);
+    // Settings change often (what was watched, a favourite); the list seldom does.
+    const now = `${listKey}|${words}|${list && list.map((c) => `${c.number || ""}${c.url}${c.logo ? 1 : 0}`).join()}`;
+    if (told.current.list === now) return;
+    told.current.list = now;
+    browseList(listKey, list, words, query || !source.satStatus ? "" : source.satStatus === "permission" ? "allow" : "scan");
+  }, [up, listKey, channels, status, query, source.id, source.satStatus, satChannels, t]);
+  // More categories (the internet's lists can arrive later), logos, a hidden category.
+  useEffect(() => {
+    if (!up) {
+      told.current = {};
+      return;
+    }
+    const now = `${nativeSources.map((s) => `${s.id}${s.label}${s.channels?.length ?? ""}`).join()}|${satChannels.map((c) => c.url + (c.logo ? 1 : 0)).join()}`;
+    const before = told.current.sources;
+    told.current.sources = now;
+    if (before && before !== now) browseSources(nativeSources, satChannels);
+  }, [up, nativeSources, satChannels]);
+  useEffect(() => {
+    if (!native) return;
+    const offs = [
+      listen("browse-source", ({ id }) => {
+        if (id === "query") return;
+        setQuery("");
+        setSourceId(id);
+        update({ iptv: { source: id, v13: true } });
+      }),
+      listen("browse-hide", ({ url }) => {
+        const ch = sent.current.get(url);
+        if (ch) update("iptv.hiddenChannels", (l = []) => [...l.filter((h) => h.key !== chKey(ch)), { key: chKey(ch), name: ch.name }]);
+      }),
+      listen("browse-category", ({ url, cat, on }) => {
+        const ch = sent.current.get(url);
+        if (!ch) return;
+        update("iptv.custom", (l = []) => l.map((x) => (x.id === cat ? inCategory(x, ch, on) : x)));
+        const name = custom.find((c) => c.id === cat)?.name || "";
+        android().tunerMessage(on ? t("{name} is in “{cat}” now", { name: ch.name, cat: name }) : t("{name} was taken out of “{cat}”", { name: ch.name, cat: name }));
+      }),
+      listen("browse-closed", ({ to }) => {
+        upNow.current = false;
+        setUp(false);
+        onPlayingChange?.(false);
+        if (to === "search") setTyping(true);
+        else if (to === "allow") android().tvPermission();
+        else if (to === "scan") android().tvSetup();
+        // Out of the page, like Back in any other one: to the side menu.
+        else if ((to === "menu" || to === "idle") && document.activeElement?.matches("[data-open-live]")) pressKey("GoBack");
+      }),
+    ];
+    return () => offs.forEach((o) => o.then((f) => f()));
+  }, [native, update, t, custom, onPlayingChange]);
+  // Another page was opened (by voice, from a phone): the native screen goes too.
+  useEffect(
+    () => () => {
+      if (upNow.current) android().tvBrowseClose();
+      upNow.current = false;
+    },
+    [],
+  );
+
   const infoCtl = useRef(null);
   const listCtl = useRef(null);
   const onAt = useCallback((ch) => infoCtl.current?.set(ch), []);
@@ -431,6 +569,32 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const empty = status === "ok" && channels.length === 0;
   const ITEM = "focus-row flex w-full items-center gap-[0.8rem] rounded-[0.9rem] px-[1.1rem] py-[0.72rem] text-start text-[1.25rem] font-semibold";
 
+  const entry = typing && (
+    <TextEntry
+      title={t("Search channels")}
+      hint={t("Any part of the name works, even with a typo")}
+      value={query}
+      layout="text"
+      saveLabel={t("Search")}
+      onSave={(v) => {
+        setQuery(v.trim());
+        setTyping(false);
+        if (native) focusStill();
+        else setTimeout(() => focusEl(document.querySelector("[data-main] [data-channel]")), 120);
+      }}
+      onClose={() => {
+        setTyping(false);
+        if (native) focusStill();
+      }}
+    />
+  );
+  if (native)
+    return (
+      <>
+        <Still title={t("Live TV")} sources={[{ id: "", label: t("Search") }, ...nativeSources.slice(0, 13)]} active={listKey} label={query ? `“${query}”` : t(source.label || source.name)} channels={channels.slice(0, 11)} onOpen={onEnter} />
+        {entry}
+      </>
+    );
   return (
     <div data-keep={query || playing !== null || menuFor !== null ? "no" : undefined} className="flex h-full gap-[2.4rem] pb-[2.4rem] ps-[9rem] pe-[3.4rem] pt-[3.5rem]">
       {/* The channels come first for the highlight; the order on screen is set by "order". */}
@@ -524,21 +688,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
 
       {digits && <div className="glass-strong tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.2rem] px-[2rem] py-[1rem] text-[3rem] font-bold text-accent">{digits}</div>}
 
-      {typing && (
-        <TextEntry
-          title={t("Search channels")}
-          hint={t("Any part of the name works, even with a typo")}
-          value={query}
-          layout="text"
-          saveLabel={t("Search")}
-          onSave={(v) => {
-            setQuery(v.trim());
-            setTyping(false);
-            setTimeout(() => focusEl(document.querySelector("[data-main] [data-channel]")), 120);
-          }}
-          onClose={() => setTyping(false)}
-        />
-      )}
+      {entry}
       {menuFor !== null && channels[menuFor] && (
         <ChannelMenu
           ch={channels[menuFor]}
@@ -550,9 +700,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           }}
           onCategory={(c, on) => {
             const ch = channels[menuFor];
-            const key = chKey(ch);
-            const keep = { name: ch.name, url: ch.url, logo: ch.logo || "", ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.tuner ? { tuner: ch.tuner } : {}) };
-            update("iptv.custom", (l = []) => l.map((x) => (x.id !== c.id ? x : { ...x, channels: [...(x.channels || []).filter((y) => y.key !== key), ...(on ? [{ key, ch: keep }] : [])] })));
+            update("iptv.custom", (l = []) => l.map((x) => (x.id === c.id ? inCategory(x, ch, on) : x)));
             setMenuFor(null);
             setNotice(on ? t("{name} is in “{cat}” now", { name: ch.name, cat: c.name }) : t("{name} was taken out of “{cat}”", { name: ch.name, cat: c.name }));
           }}

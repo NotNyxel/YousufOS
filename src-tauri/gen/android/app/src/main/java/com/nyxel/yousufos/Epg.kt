@@ -25,7 +25,7 @@ object Epg {
   /** Reads these channels in the background, then calls done (on that thread). */
   fun load(ctx: Context, ids: List<Long>, done: () -> Unit) {
     val app = ctx.applicationContext
-    val want = ids.filter { stale(it) }
+    val want = ids.filter { it > 0 && stale(it) }
     if (want.isEmpty()) {
       done(); return
     }

@@ -504,6 +504,9 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               options={[{ value: "smart", label: "Sorted" }, { value: "tv", label: "The TV's own" }]} />
           </>
         )}
+        {isAndroid() && typeof android().tvBrowse === "function" && (
+          <ToggleRow label="Fast Live TV" hint="The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page." value={settings.iptv.native !== false} onChange={(v) => update("iptv.native", v)} />
+        )}
         {isAndroid() && (
           <OptionRow label="Live preview in Live TV" value={settings.iptv.preview || "picture"} onChange={(v) => update("iptv.preview", v)}
             hint="A small live picture of the highlighted channel, next to the list"

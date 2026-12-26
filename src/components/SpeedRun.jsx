@@ -7,7 +7,7 @@ import { android, isAndroid } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 
 const RUN = 5000;
-const PAGES = ["home", "apps", "livetv", "quran", "settings"];
+const PAGES = ["home", "apps", "livetv", "quran", "settings"]; // livetv only where it's a web page
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const middle = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] || 0;
@@ -38,9 +38,9 @@ async function wall(box) {
   return { fps: Math.round((frames * 1000) / t), slow: Math.round(slow) };
 }
 
-async function walk(go, alive) {
+async function walk(go, alive, native) {
   const [steps, opens] = [[], {}];
-  for (const page of PAGES) {
+  for (const page of PAGES.filter((p) => p !== "livetv" || !native)) {
     if (!alive()) return null;
     let t0 = performance.now();
     go(page);
@@ -64,12 +64,12 @@ async function walk(go, alive) {
   return { step: Math.round(middle(steps)), worst: Math.round(Math.max(...steps)), open: Math.round(middle(Object.values(opens))), opens };
 }
 
-export default function SpeedRun({ go, onDone }) {
+export default function SpeedRun({ go, onDone, native }) {
   const { t } = useI18n();
   const box = useRef(null);
-  const ref = useRef({ go, onDone });
+  const ref = useRef({ go, onDone, native });
   useEffect(() => {
-    ref.current = { go, onDone };
+    ref.current = { go, onDone, native };
   });
   const [walking, setWalking] = useState(false);
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function SpeedRun({ go, onDone }) {
       if (!on) return;
       setWalking(true);
       await wait(200);
-      const b = await walk((p) => ref.current.go(p), () => on);
+      const b = await walk((p) => ref.current.go(p), () => on, ref.current.native);
       if (!on || !b) return;
       const free = isAndroid() && android().freeMemory ? +android().freeMemory() || 0 : 0;
       const web = navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] || "";

@@ -33,13 +33,23 @@ export function useTunerEvents({ settings, update, t, lang, toast }) {
       }),
       listen("player-fav", ({ url }) => {
         const ch = playedChannel(url);
-        if (ch) toggle(ch);
+        if (!ch) return;
+        const said = toggle(ch);
+        android().tunerMessage?.(said);
       }),
       listen("tuner-hide", ({ id }) => {
         const ch = find(id);
         if (ch) update("iptv.hiddenChannels", (l = []) => [...l.filter((h) => h.key !== chKey(ch)), { key: chKey(ch), name: ch.name }]);
       }),
-      listen("tuner-status", ({ id, ok, why }) => {
+      // An internet channel opened in the native Live TV page.
+      listen("player-channel", ({ url }) => {
+        const ch = url && playedChannel(url);
+        if (!ch) return;
+        update("iptv.lastWatched", () => ({ url: ch.url, name: ch.name, ...(ch.ua ? { ua: ch.ua } : {}) }));
+        update("iptv.recent", (l) => addRecent(l, ch));
+      }),
+      // preview: only the small picture, not watched.
+      listen("tuner-status", ({ id, ok, why, preview }) => {
         const iptv = ref.current.settings.iptv || {};
         if (ok) works.current = Date.now();
         else if (iptv.skipDead === false) return;
@@ -47,7 +57,7 @@ export function useTunerEvents({ settings, update, t, lang, toast }) {
         if (!ch) return;
         if (ok) {
           if (iptv.dead?.[chKey(ch)]) update("iptv.dead", (d) => countSuccess(d, ch));
-          if (iptv.lastWatched?.url !== ch.url) {
+          if (!preview && iptv.lastWatched?.url !== ch.url) {
             update("iptv.lastWatched", () => ({ url: ch.url, name: ch.name }));
             update("iptv.recent", (l) => addRecent(l, ch));
           }

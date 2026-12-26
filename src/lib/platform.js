@@ -179,6 +179,10 @@ export const changeVolume = (step) => (isTauri() ? invoke("change_volume", { ste
 // extra (Android TV): { big: Simple mode, favs: [links], words: the menu's texts }.
 let playedList = [];
 export const playedChannel = (url) => playedList.find((c) => c.url === url);
+/** The channels the native Live TV page shows: they can be asked for by link. */
+export const nowPlayable = (channels) => {
+  playedList = channels;
+};
 export const playedAt = (i) => playedList[i];
 export const playExternal = (channels, index, extra) => {
   playedList = channels;
