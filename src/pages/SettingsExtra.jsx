@@ -149,6 +149,10 @@ export function PhoneSection({ settings, update, setStatus }) {
             </div>
           </div>
           <ActionRow label="New PIN" hint="Phones already paired stay paired" Icon={KeyRound} onAction={() => update("admin.pin", newPin())} />
+          {(admin.devices || []).length > 1 && (admin.devices || []).map((d) => (
+            <ToggleRow key={`role-${d.token}`} label={t("{name}: full control", { name: d.name })} hint="Off: this phone can watch, send files and use the remote, but not change the TV"
+              value={d.role !== "basic"} onChange={(v) => update("admin.devices", (l = []) => l.map((x) => (x.token === d.token ? { ...x, role: v ? "full" : "basic" } : x)))} />
+          ))}
           {(admin.devices || []).map((d) => (
             <ActionRow
               key={d.token}

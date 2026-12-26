@@ -29,12 +29,16 @@ const INDEX: &str = include_str!("../admin/index.html");
 const APP_JS: &str = include_str!("../admin/app.js");
 const STYLE: &str = include_str!("../admin/style.css");
 const MANIFEST: &str = include_str!("../admin/manifest.json");
+/// Plays Live TV in browsers that can't by themselves (from npm, like the launcher's own copy).
+const HLS_JS: &str = include_str!("../../node_modules/hls.js/dist/hls.light.min.js");
 const ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
 
 #[derive(Default)]
 struct Config {
     pin: String,
     tokens: Vec<String>,
+    /// Phones that may watch and use the remote, but not change things.
+    basic: Vec<String>,
 }
 
 struct Server {
@@ -70,11 +74,12 @@ pub fn random_hex(bytes: usize) -> String {
 
 /// Turns the panel on or off and updates the PIN and paired devices.
 #[tauri::command]
-pub fn admin_configure(app: AppHandle, enabled: bool, pin: String, tokens: Vec<String>) -> Result<Value, String> {
+pub fn admin_configure(app: AppHandle, enabled: bool, pin: String, tokens: Vec<String>, basic: Vec<String>) -> Result<Value, String> {
     {
         let mut c = config().lock().unwrap();
         c.pin = pin;
         c.tokens = tokens;
+        c.basic = basic;
     }
     let mut run = running().lock().unwrap();
     if enabled && run.is_none() {
@@ -118,7 +123,7 @@ fn ask_launcher_as(app: &AppHandle, action: &str, args: Value, caller: &str) -> 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
     pending().lock().unwrap().insert(id, tx);
-    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "panel.home" | "panel.screen" | "panel.channels" | "discord.get" | "apps" | "channels" | "admin.devices" | "update.check") {
+    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "panel.home" | "panel.screen" | "panel.channels" | "discord.get" | "people.list" | "apps" | "channels" | "admin.devices" | "update.check") {
         crate::log_line(&format!("Phone: {action}"));
     }
     let _ = app.emit("admin-call", json!({ "id": id, "action": action, "args": args, "caller": caller }));
@@ -170,19 +175,32 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
     // The page itself needs no token (it asks for the PIN).
     match path.as_str() {
         "/" | "/index.html" => return respond(req, 200, "text/html; charset=utf-8", INDEX.as_bytes().to_vec()),
+        "/hls.js" => return respond(req, 200, "text/javascript; charset=utf-8", HLS_JS.as_bytes().to_vec()),
         "/app.js" => return respond(req, 200, "text/javascript; charset=utf-8", APP_JS.as_bytes().to_vec()),
         "/style.css" => return respond(req, 200, "text/css; charset=utf-8", STYLE.as_bytes().to_vec()),
         "/manifest.json" => return respond(req, 200, "application/manifest+json", MANIFEST.as_bytes().to_vec()),
         "/icon.png" => return respond(req, 200, "image/png", ICON.to_vec()),
         _ => {}
     }
+    // Links the TV made for one phone (or for its own player): the random part is the key.
+    if let Some(rest) = path.strip_prefix("/share/") {
+        return crate::share::serve(req, rest.split('/').next().unwrap_or(""));
+    }
+    if path.starts_with("/live/") {
+        return crate::share::live_serve(req, &path);
+    }
     if !path.starts_with("/api/") {
         return respond(req, 404, "text/plain", b"Not found".to_vec());
     }
 
-    // Body (JSON for most calls, raw bytes for uploads); 300 MB at most.
+    let token = header(&req, "X-Token").unwrap_or_default();
+    let (authorised, basic) = {
+        let c = config().lock().unwrap();
+        (!token.is_empty() && c.tokens.iter().any(|t| t == &token), c.basic.iter().any(|t| t == &token))
+    };
+    // Body (JSON for most calls, raw bytes for uploads); 300 MB at most, and little before pairing.
     let mut body = Vec::new();
-    let _ = req.as_reader().take(300 * 1024 * 1024).read_to_end(&mut body);
+    let _ = req.as_reader().take(if authorised { 300 * 1024 * 1024 } else { 64 * 1024 }).read_to_end(&mut body);
     let args: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
 
     if path == "/api/pair" && method == "POST" {
@@ -205,7 +223,14 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
         }
         drop(a);
         let token = random_hex(24);
-        config().lock().unwrap().tokens.push(token.clone());
+        {
+            // The first phone can do everything; the next ones until someone allows them more.
+            let mut c = config().lock().unwrap();
+            if !c.tokens.is_empty() {
+                c.basic.push(token.clone());
+            }
+            c.tokens.push(token.clone());
+        }
         let name = args["name"].as_str().unwrap_or("Phone").chars().take(40).collect::<String>();
         let _ = app.emit("admin-paired", json!({ "token": token, "name": name }));
         return json_reply(req, 200, json!({ "token": token }));
@@ -220,11 +245,14 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
         return json_reply(req, 200, json!({ "ok": true }));
     }
 
-    let token = header(&req, "X-Token").unwrap_or_default();
-    let authorised = !token.is_empty() && config().lock().unwrap().tokens.iter().any(|t| t == &token);
     if !authorised {
         return json_reply(req, 401, json!({ "error": "Not paired." }));
     }
+    // What the launcher answers (/api/call) is checked there, action by action.
+    if basic && !matches!(path.as_str(), "/api/call" | "/api/key" | "/api/text" | "/api/here" | "/api/people") && !path.starts_with("/api/share/") {
+        return json_reply(req, 403, json!({ "error": "This phone can't do that. A phone with full control can allow it: More, People." }));
+    }
+    let who = device_id(&token);
 
     let result: Result<Value, String> = match (method.as_str(), path.as_str()) {
         ("GET", "/api/status") => Ok(status(&app)),
@@ -256,6 +284,34 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
                 Err(e) => Err(e),
             }
         }
+        ("POST", "/api/share/start") => crate::share::start(&app_data_dir(&app), args["name"].as_str().unwrap_or("file"), args["size"].as_u64().unwrap_or(0), args["batch"].as_str().unwrap_or("")),
+        ("POST", "/api/share/next") => crate::share::next(args["id"].as_str().unwrap_or("")),
+        ("POST", "/api/share/piece") => crate::share::piece(&app, &query_value(query, "id").unwrap_or_default(), query_value(query, "i").and_then(|i| i.parse().ok()).unwrap_or(usize::MAX), &body),
+        ("POST", "/api/share/stop") => {
+            crate::share::stop(args["id"].as_str().unwrap_or(""));
+            Ok(json!({ "ok": true }))
+        }
+        // Live TV on this phone: the launcher finds the channel, the phone only gets our link.
+        ("POST", "/api/here") => {
+            let r = ask_launcher_as(&app, "panel.here", args.clone(), &who);
+            match r["url"].as_str() {
+                Some(u) => {
+                    let headers = r["headers"].as_object().map(|h| h.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
+                    let name = r["name"].as_str().unwrap_or("Live TV");
+                    crate::share::live_start(&who, name, u, headers).map(|link| json!({ "link": link, "name": name, "id": r["id"], "swapped": r["swapped"] }))
+                }
+                None => Ok(r),
+            }
+        }
+        ("DELETE", "/api/here") => {
+            crate::share::live_stop(&who);
+            Ok(json!({ "ok": true }))
+        }
+        ("GET", "/api/people") => {
+            let mut r = ask_launcher_as(&app, "people.list", Value::Null, &who);
+            r["watching"] = json!(crate::share::live_now());
+            Ok(r)
+        }
         ("GET", "/api/log") => Ok(json!({ "lines": crate::log_lines() })),
         ("GET", "/api/monitor") => Ok(crate::monitor::snapshot()),
         ("POST", "/api/docker") => crate::monitor::docker_action(args["name"].as_str().unwrap_or(""), args["action"].as_str().unwrap_or("")),
@@ -268,7 +324,7 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
         }
         ("POST", "/api/call") => {
             let action = args["action"].as_str().unwrap_or("").to_string();
-            Ok(ask_launcher_as(&app, &action, args["args"].clone(), &device_id(&token)))
+            Ok(ask_launcher_as(&app, &action, args["args"].clone(), &who))
         }
         _ => Err("unknown request".into()),
     };

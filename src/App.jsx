@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Background from "./components/Background";
 import Sidebar from "./components/Sidebar";
 import TopNav from "./layouts/TopNav";
@@ -21,7 +21,6 @@ import { SleepMenu, SleepScreen, SleepWarning } from "./components/SleepTimer";
 import DoorbellBanner from "./components/DoorbellBanner";
 import { popupCamera, snapshot as cameraSnapshot, useDoorbell, watchCamera } from "./lib/cameras";
 import { normalizeServer } from "./jellyfin/api";
-import CastPhoto from "./components/CastPhoto";
 import MorningScreen from "./components/MorningScreen";
 import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/admin-bridge";
 import { notifyPhones } from "./lib/notify";
@@ -47,7 +46,7 @@ import { ADHAN_PRAYERS, prayerSchedule } from "./lib/prayer";
 import { pickWallpapers } from "./lib/wallpapers";
 import { loadWorldCatalog, mixedPhotos, worldPhotos } from "./lib/worldWallpapers";
 import { focusDefault, focusEl, pressKey, restoreMain, useGamepad, useSpatialNav } from "./lib/nav";
-import { android, closeApp, fileSrc, invoke, isAndroid, isTauri, launchApp, listImages, listen, playExternal, playerCommand, system } from "./lib/platform";
+import { android, closeApp, invoke, isAndroid, isTauri, launchApp, listImages, listen, playExternal, playedAt, playerCommand, system } from "./lib/platform";
 import { androidAppList, openAndroidApp, useAndroidApps } from "./lib/android-apps";
 import { useLiveProxy } from "./lib/live-proxy";
 import { appOpensInside } from "./lib/apps";
@@ -58,6 +57,7 @@ import { applyTheme } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
 import { ISTIGHFAR, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
 
+const SharedView = lazy(() => import("./components/SharedView"));
 const DEFAULT_IMAGE_DIR = "~/Pictures/YousufOS";
 // Red, green, yellow and blue on the TV remote.
 const COLOR_PAGES = { ColorRed: "livetv", ColorGreen: "quran", ColorYellow: "prayer", ColorBlue: "apps" };
@@ -123,7 +123,41 @@ export default function App() {
   const [jfPlaying, setJfPlaying] = useState(false);
   // Opening Jellyfin at an item (home row, search): { item, play }.
   const [jfStart, setJfStart] = useState(null);
-  const [castPhoto, setCastPhoto] = useState(null);
+  const [shared, setShared] = useState(null); // photos or a document from a phone
+  const sharedCtl = useRef(null);
+  const sharedNow = useRef(null); // {at, count, playing}
+  const onSharedState = useCallback((v) => {
+    sharedNow.current = v;
+  }, []);
+  const media = useRef(null); // the film or video playing: {pos, duration, paused, at}
+  const live = useRef(null); // the internet channel playing
+  const sentVideo = useRef([]); // files the player is reading from a phone
+  useEffect(() => {
+    const over = () => {
+      media.current = null;
+      live.current = null;
+      for (const id of sentVideo.current) invoke("share_stop", { id }).catch(() => {});
+      sentVideo.current = [];
+    };
+    const offs = [
+      listen("media-progress", (p) => {
+        media.current = { pos: p.pos || 0, duration: p.duration || 0, paused: !!p.paused, at: Date.now() };
+      }),
+      listen("player-channel", ({ index }) => {
+        live.current = playedAt(index) || null;
+      }),
+      listen("media-closed", over),
+      listen("player-closed", over),
+    ];
+    return () => offs.forEach((o) => o.then((f) => f()));
+  }, []);
+  const closeShared = useCallback(() => {
+    setShared((v) => {
+      for (const x of v?.items || []) invoke("share_stop", { id: x.id }).catch(() => {});
+      return null;
+    });
+    requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]")));
+  }, []);
   const [morning, setMorning] = useState(false);
   const [lastApp, setLastApp] = useState(null);
   // Opening the Qur'an reader from elsewhere: { index, play }.
@@ -1017,16 +1051,17 @@ export default function App() {
     cast,
     onLaunch: (app) => onLaunch(app),
     toast: setToast,
-    showPhoto: (path) => {
-      if (appOpen) closeApp();
-      setScreensaver(null);
-      setCastPhoto(fileSrc(path));
-    },
     restore: (cfg) => {
       replace(cfg);
       setToast(t("Settings restored from the backup"));
     },
-    status: () => ({ kids: kidsOn, kidsLocked: lockReason || null, sleep: sleep ? (sleep.end ? "end" : Math.round((sleep.until - Date.now()) / 60000)) : null }),
+    status: () => ({
+      share: shared ? { kind: shared.kind, name: shared.items[shared.kind === "photos" ? sharedNow.current?.at || 0 : 0]?.name || "", by: shared.by, ...sharedNow.current } : null,
+      media: media.current?.duration ? { pos: media.current.pos + (media.current.paused ? 0 : (Date.now() - media.current.at) / 1000), duration: media.current.duration, paused: media.current.paused } : null,
+      // The channel on the TV now, for "Watch here".
+      channel: isAndroid() && android().front?.() === "tuner" ? settings.iptv?.lastWatched?.url : live.current?.url,
+      kids: kidsOn, kidsLocked: lockReason || null, sleep: sleep ? (sleep.end ? "end" : Math.round((sleep.until - Date.now()) / 60000)) : null,
+    }),
     more: () =>
       panelActions({
         settings, update, apps, t, lang: i18n.lang, setSimple, toast: setToast,
@@ -1037,6 +1072,32 @@ export default function App() {
           go(to);
         },
         call: () => setCalling(true),
+        media: () => media.current,
+        share: {
+          show: (v) => {
+            if (appOpen) closeApp();
+            if (isAndroid()) android().toFront();
+            else if (media.current) playerCommand("quit").catch(() => {});
+            setScreensaver(null);
+            sharedNow.current = null;
+            setShared(v);
+          },
+          play: async (ids, start) => {
+            setShared(null);
+            setScreensaver(null);
+            sentVideo.current = [];
+            await start();
+            sentVideo.current = ids;
+          },
+          act: (act, i) => {
+            const c = sharedCtl.current;
+            if (!c || !["next", "prev", "go", "play", "stop", "close"].includes(act)) return false;
+            if (act === "go") c.go(i);
+            else if (act === "play" || act === "stop") c.play(act === "play");
+            else c[act]();
+            return true;
+          },
+        },
         showNote: (n) => {
           if (isAndroid()) android().toFront();
           setScreensaver(null);
@@ -1262,7 +1323,11 @@ export default function App() {
         />
       )}
       {page !== "quran" && !jellyfin && <NowReciting onOpen={() => go("quran")} />}
-      {castPhoto && <CastPhoto src={castPhoto} onClose={() => setCastPhoto(null)} />}
+      {shared && (
+        <Suspense fallback={null}>
+          <SharedView key={shared.key} share={shared} controlRef={sharedCtl} onState={onSharedState} onClose={closeShared} />
+        </Suspense>
+      )}
       {morning && <MorningScreen now={now} settings={settings} schedule={schedule} onClose={() => setMorning(false)} />}
       {launching && <LaunchSplash app={launching} />}
       {volume && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}

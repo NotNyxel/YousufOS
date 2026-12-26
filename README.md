@@ -249,10 +249,12 @@ In apps that open as web pages (Netflix, Prime Video, Shahid, the browser…), t
 ### Phone & Remote: the admin panel (1.7)
 Settings → **Phone & Remote** → *Control YousufOS from your phone*. The TV shows an address (e.g. `http://192.168.1.50:8686`), a QR code and a 6-digit PIN. Open it on any phone, tablet or computer on the same Wi-Fi (iPhone too), enter the PIN once, then **Share → Add to Home Screen**. It opens full-screen like an app:
 - **Remote**: a little TV that shows what's on (on Android TV, *See the screen* fetches a picture of YousufOS; video comes out black), arrows, volume and channel buttons that repeat while held, numbers and the coloured buttons, typing, the sleep timer. On Android 13 and later the arrows, OK and Back also work in other apps when the button service is on (Settings → System → Remote buttons).
-- **Watch**: your channels, satellite and internet ones with what's on now; star, hide, record or pop them out; apps; links and photos from the phone; cameras.
+- **Watch**: show **photos, videos, music and documents** (PDF, PowerPoint, Word, Excel, CSV, text) from the phone on the TV. A video starts right away and carries on arriving while it plays; photos become a slideshow; the phone turns the pages and moves through a film. Below that, your channels, satellite and internet ones with what's on now. Press one to open it on the TV, or the phone beside it to **watch it on the phone** while the TV shows something else. Dish channels play on a phone when the same channel is on the internet (Android doesn't let apps pass on the tuner's picture). Also apps, web links and cameras.
 - **TV**: put a message on the screen, open a page, choose the layout and theme by picture, reminders, Simple mode and its big buttons, the Kids profile.
 - **Settings**: searchable, with the call button, Discord messages, the settings lock, hidden channels, updates, backups and paired devices.
-- **More**: recordings and downloads, system, and the server monitor.
+- **More**: people, recordings and downloads, system, and the server monitor.
+
+**People.** Every paired phone has its own name, colour and *My channels*. The first one has full control; the next ones can watch, send files and use the remote until someone with full control allows more (More → People, or on the TV under Settings → Phone & Remote).
 
 **Discord messages.** The *Call me* button can send you a direct message from your own bot, and what you write back shows on the TV. The panel's Settings tab → *Call button and Discord* walks through it: make a bot in Discord's developer page, paste its token, add it to a server you're in (an empty one is fine: Discord only delivers a bot's messages to people it shares a server with), send a test. The TV talks to Discord directly; the token is kept in its settings and is never shown again.
 

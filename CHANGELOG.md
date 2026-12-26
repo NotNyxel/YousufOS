@@ -6,6 +6,19 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.7.0 · 26 December 2026
+
+**Show anything from a phone on the TV** (the panel's Watch tab):
+
+- **Videos start right away.** The TV plays while the phone is still sending, and asks for the part it needs next, so moving through a film works too. Before, all of it had to arrive first, and 300 MB was the most.
+- **Several photos at once**, as a slideshow. iPhone photos (HEIC) work.
+- **PowerPoint, PDF, Word, Excel, CSV and text files.**
+- **The phone is the clicker**: next and previous for photos and slides, and a slider with pause for films. The TV's own remote works as well.
+
+**Watch on your phone.** The phone button beside a channel plays it right there, while the TV shows something else; several people can watch different channels. *Watch here* takes over what's on the TV, and *Move to the TV* sends it back. Dish channels work when the same channel is also on the internet: Android doesn't let apps pass on the tuner's picture.
+
+**People.** Each phone has its own name, colour and *My channels*. New phones can watch, send files and use the remote, but not change the TV, until someone with full control allows it (More → People). Phones paired before this keep full control.
+
 ## 2.6.0 · 26 December 2026
 
 **The phone panel is new.** It wears the TV's own theme and accent, and has everything added since 1.8:

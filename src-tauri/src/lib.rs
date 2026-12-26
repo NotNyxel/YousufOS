@@ -24,6 +24,7 @@ mod gamepad;
 mod media;
 mod player;
 mod quran;
+mod share;
 
 /// The streaming app (Chrome process) currently on screen.
 #[derive(Default)]
@@ -389,7 +390,7 @@ fn set_stream_proxy(url: Option<String>) -> Result<(), String> {
 }
 
 /// The client for Live TV streams: through the proxy when one is set.
-fn stream_http() -> reqwest::Client {
+pub(crate) fn stream_http() -> reqwest::Client {
     let Some(p) = stream_proxy() else { return http().clone() };
     let mut cached = PROXY_CLIENT.lock().unwrap();
     if let Some((u, c)) = cached.as_ref() {
@@ -1396,7 +1397,7 @@ pub fn run() {
             iptv_relay(request.uri().clone(), range, responder)
         })
         .setup(|app| {
-            let _ = admin::app_data_dir(app.handle());
+            share::clean(&admin::app_data_dir(app.handle()));
             #[cfg(target_os = "linux")]
             enable_gpu(app.handle());
             gamepad::spawn(app.handle().clone());
@@ -1464,6 +1465,8 @@ pub fn run() {
             admin::admin_configure,
             admin::admin_reply,
             admin::admin_info,
+            share::share_info,
+            share::share_stop,
             media::media_jobs,
             media::record_start,
             media::job_stop,

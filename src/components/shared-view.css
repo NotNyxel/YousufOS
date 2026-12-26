@@ -1,0 +1,11 @@
+/* Documents sent from a phone (SharedView.jsx). */
+.shared-doc { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.shared-doc[data-doc="docx"], .shared-doc[data-doc="xlsx"], .shared-doc[data-doc="csv"], .shared-doc[data-doc="txt"] { display: block; background: #fff; color: #16181d; }
+/* Word: the page as wide as is good to read from a sofa. */
+.shared-doc[data-doc="docx"] > section { zoom: 1.7; margin: 0 auto 1rem; min-height: 0 !important; }
+.shared-doc pre { margin: 0 auto; max-width: 110rem; padding: 4rem; white-space: pre-wrap; font: 500 1.9rem/1.55 inherit; font-family: inherit; }
+.shared-doc h2 { margin: 2.4rem 3rem 1rem; font-size: 2.2rem; font-weight: 700; }
+.shared-doc table:not(section table) { margin: 0 3rem 3rem; border-collapse: collapse; font-size: 1.6rem; }
+.shared-doc table:not(section table) td { border: 1px solid #d5d8de; padding: 0.55rem 1.1rem; max-width: 40rem; }
+.shared-doc table:not(section table) tr:first-child td { background: #eef0f4; font-weight: 700; }
+.shared-doc td.num { text-align: right; font-variant-numeric: tabular-nums; }

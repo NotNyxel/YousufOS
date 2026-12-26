@@ -42,6 +42,11 @@
     system: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
     kb: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',
+    phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+    people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.400M18.5 15c1.700.8 2.700 2.500 3 5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4 3.5"/>',
+    doc: '<path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5M9 13h6M9 17h6"/>',
     star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
     dots: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
     mute: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/>',
@@ -292,6 +297,8 @@
       }
     }) }, icon("eye"), h("span", {}, "See the screen"));
     const el = h("div", { class: "tv" }, h("div", { class: "tv-screen" }, words, shot), h("div", { class: "tv-stand" }));
+    const here = h("button", { class: "tv-look", hidden: true, onclick: () => state.channel && watchHere(state.channel) }, icon("phone"), "Watch here");
+    follow(here, (x) => (here.hidden = !x.channel));
     let last = "";
     follow(el, (s) => {
       const title = s.ok === false ? "The TV isn't answering" : s.title || "…";
@@ -299,7 +306,7 @@
       last = title;
       words.replaceChildren(h("div", { class: "tv-title", dir: "auto" }, title), h("div", { class: "tv-detail", dir: "auto" }, s.ok === false ? "Is it on, and on the same Wi-Fi?" : s.detail || ""));
     });
-    return h("div", { class: "tv-box" }, el, home?.canSee ? look : null);
+    return h("div", { class: "tv-box" }, el, h("div", { class: "btns" }, home?.canSee ? look : null, here));
   }
 
   function remoteView() {
@@ -389,23 +396,23 @@
     if (from === "sat" && !home?.satellite) from = "fav";
 
     const row = (c) => {
-      const star = h("button", { class: "ico" + (c.fav ? " on" : ""), "aria-label": c.fav ? "Remove from my channels" : "Add to my channels", "aria-pressed": String(c.fav), onclick: safe(async () => {
+      const mark = h("span", { class: "mark", hidden: !c.fav }, icon("star"));
+      const star = h("button", { class: "btn small", onclick: safe(async () => {
         await call("panel.fav", { id: c.id });
         c.fav = !c.fav;
-        star.classList.toggle("on", c.fav);
-        star.setAttribute("aria-pressed", String(c.fav));
-        star.setAttribute("aria-label", c.fav ? "Remove from my channels" : "Add to my channels");
-      }) }, icon("star"));
+        mark.hidden = !c.fav;
+        star.textContent = c.fav ? "Remove from my channels" : "Add to my channels";
+      }) }, c.fav ? "Remove from my channels" : "Add to my channels");
       const el = h("div", { class: "row ch" },
         h("button", { class: "ch-main", onclick: safe(async () => { await call("panel.watch", { id: c.id }); toast(`Opening ${c.name}`); soon(); }) },
           c.number ? h("span", { class: "ch-no" }, c.number) : null,
           h("span", { class: "grow" },
-            h("span", { class: "t", dir: "auto" }, c.name),
+            h("span", { class: "t", dir: "auto" }, c.name, mark),
             c.now ? h("span", { class: "d", dir: "auto" }, c.now) : c.group ? h("span", { class: "d", dir: "auto" }, c.group) : null,
             c.part != null ? h("span", { class: "bar" }, h("i", { style: `width:${+c.part}%` })) : null,
           ),
         ),
-        star,
+        h("button", { class: "ico", "aria-label": `Watch ${c.name} on this phone`, onclick: () => watchHere(c.id) }, icon("phone")),
         h("button", { class: "ico", "aria-label": `More for ${c.name}`, "aria-expanded": "false", onclick: (e) => {
           const was = el.nextElementSibling?.classList.contains("ch-more") && el.nextElementSibling;
           e.currentTarget.setAttribute("aria-expanded", String(!was));
@@ -413,9 +420,11 @@
           el.after(h("div", { class: "row ch-more" },
             c.next ? h("div", { class: "sub", dir: "auto" }, `Next: ${c.next}`) : null,
             h("div", { class: "btns" },
+              star,
+              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async (e) => { await call("panel.tvFav", { id: c.id }); c.tvFav = !c.tvFav; e.target.textContent = c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"; }) }, c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"),
               c.dish ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("pip", { id: c.id }); toast("Small window on the TV"); soon(); }) }, "Small window"),
-              c.dish || home?.android ? null : h("button", { class: "btn small", onclick: () => recordDialog(c, el.nextElementSibling) }, "Record"),
-              h("button", { class: "btn small", onclick: safe(async () => { await call("panel.hide", { id: c.id }); toast(`${c.name} is hidden. Bring it back in Settings.`); load(); }) }, "Hide this channel"),
+              c.dish || home?.android || home?.basic ? null : h("button", { class: "btn small", onclick: () => recordDialog(c, el.nextElementSibling) }, "Record"),
+              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("panel.hide", { id: c.id }); toast(`${c.name} is hidden. Bring it back in Settings.`); load(); }) }, "Hide this channel"),
             ),
           ));
         } }, icon("dots")),
@@ -427,7 +436,7 @@
       const mine = ++turn;
       const r = await call("panel.channels", { q: q.value, from });
       if (mine !== turn) return; // something newer was asked for
-      const none = q.value ? "No channel by that name here." : from === "fav" ? "No channels yet. Press the star beside one to keep it here." : "No channels here.";
+      const none = q.value ? "No channel by that name here." : from === "fav" ? "No channels yet. Find one, press its three dots, then Add to my channels." : "No channels here.";
       chans.replaceChildren(...(r.channels.length ? r.channels.map(row) : [h("div", { class: "row" }, h("div", { class: "grow d" }, none))]));
       count.textContent = !q.value && r.total > r.channels.length ? `The first ${r.channels.length} of ${r.total}. Search to find the others.` : "";
     });
@@ -441,17 +450,19 @@
     const camHead = h("h2", { hidden: true }, "Cameras");
     const cams = h("div", { class: "cams" });
     root.append(
+      sendCard(),
+      h("h2", {}, "Channels"),
       seg([["fav", "My channels"], ...(home?.satellite ? [["sat", "Satellite"]] : []), ["net", "Internet"]], from, (id) => { from = id; store.set("from", id); load(); }),
       h("div", { class: "gap" }, q), chans, count,
+      h("p", { class: "muted" }, "Press a channel to open it on the TV, or the phone beside it to watch it here."),
       h("h2", {}, "Apps"), apps,
-      h("h2", {}, "Send to the TV"), sendCard(),
       camHead, cams,
     );
     load();
     safe(async () => {
       const ap = await call("apps");
       apps.replaceChildren(...(ap.apps || []).map((a) => h("button", { class: "app", style: `background:${/^(#[0-9a-f]{3,8}|linear-gradient\([#0-9a-z%,.\s]+\))$/i.test(a.bg || "") ? a.bg : "#23262f"}`, onclick: safe(async () => { await call("openApp", { id: a.id }); toast(`Opening ${a.name}`); soon(); }) }, a.name)));
-      if ((await call("cameras.list")).cameras?.length) {
+      if (!home?.basic && (await call("cameras.list")).cameras?.length) {
         camHead.hidden = false;
         loadCameras(cams);
       }
@@ -459,8 +470,96 @@
     return root;
   }
 
+  // ------------------------------------------------------------- files to the TV
+  // The TV plays a video while it's still arriving: it asks for the piece it
+  // needs next, and this page sends that one.
+  let sending = null; // {name, left, total, stop}
+  const DOCS = ".pdf,.pptx,.ppsx,.docx,.xlsx,.csv,.txt,.md";
+  const isVideo = (f) => f.type.startsWith("video/") || /\.(mp4|m4v|mov|mkv|webm|avi|ts)$/i.test(f.name);
+  const isPhoto = (f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name);
+  const isAudio = (f) => f.type.startsWith("audio/") || /\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i.test(f.name);
+
+  /** Photos: no bigger than the TV can show, and in a form it can open (iPhones' HEIC). */
+  async function readyPhoto(f) {
+    if (/^image\/(jpeg|png|webp|gif)$/.test(f.type) && f.size < 3e6) return f;
+    const url = URL.createObjectURL(f);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const k = Math.min(1, 3840 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = h("canvas", { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+      return b ? new File([b], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+    } catch {
+      return f; // as it is: the TV may still manage
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function sendPieces(file, id, first, chunk, job) {
+    let failed = 0;
+    const worker = async (i) => {
+      while (!job.stopped) {
+        if (i == null) return;
+        try {
+          const r = await api(`/api/share/piece?id=${id}&i=${i}`, { raw: file.slice(i * chunk, (i + 1) * chunk) });
+          failed = 0;
+          job.sent += Math.min(chunk, file.size - i * chunk);
+          job.draw();
+          i = r.next;
+        } catch (e) {
+          if (e.message === "stopped") return void (job.stopped = true); // closed on the TV
+          if (/room|save/.test(e.message) || ++failed > 12) throw e;
+          await new Promise((r) => setTimeout(r, 700 * Math.min(failed, 5))); // the Wi-Fi blinked
+        }
+      }
+    };
+    const more = async () => worker((await api("/api/share/next", { body: { id } })).next);
+    await Promise.all([worker(first), ...(file.size > 4 * chunk ? [more(), more()] : [])]);
+  }
+
+  const sendFiles = safe(async (picked) => {
+    let files = [...picked];
+    if (!files.length) return;
+    if (sending) return toast("Something is still being sent", true);
+    const kind = files.every(isPhoto) ? "photos" : files.every(isVideo) ? "video" : files.every(isAudio) ? "audio" : files.length === 1 ? "doc" : "";
+    if (!kind) return toast("Send photos, videos and documents separately", true);
+    if (kind === "doc" && !DOCS.split(",").some((x) => files[0].name.toLowerCase().endsWith(x))) return toast(/\.(ppt|doc|xls|key|pages|numbers|odp|odt|ods)$/i.test(files[0].name) ? "The TV can't open this kind. Save it as a PDF first" : "The TV can't open this kind of file", true);
+    const job = (sending = { sent: 0, total: files.reduce((n, f) => n + f.size, 0), name: files.length > 1 ? `${files.length} ${kind === "photos" ? "photos" : "files"}` : files[0].name, stopped: false, draw: () => drawJob(), ids: [] });
+    drawJob();
+    const leaving = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", leaving);
+    try {
+      const batch = Math.random().toString(36).slice(2);
+      const out = [];
+      if (kind === "photos") {
+        const ready = [];
+        for (const f of files) ready.push(await readyPhoto(f));
+        files = ready;
+        job.total = files.reduce((n, f) => n + f.size, 0);
+      }
+      for (const f of files) {
+        const r = await api("/api/share/start", { body: { name: f.name, size: f.size, batch } });
+        out.push({ f, r });
+        job.ids.push(r.id);
+      }
+      await call("panel.share", { kind, items: out.map(({ f, r }) => ({ id: r.id, name: f.name })) });
+      refresh();
+      for (const { f, r } of out) if (!job.stopped) await sendPieces(f, r.id, r.next, r.chunk, job);
+      if (!job.stopped) toast(kind === "doc" || kind === "photos" ? "It's on the TV" : "All sent. You can close this page now");
+    } finally {
+      window.removeEventListener("beforeunload", leaving);
+      sending = null;
+      drawJob();
+      soon();
+    }
+  });
+
   function sendCard() {
-    const url = h("input", { type: "url", placeholder: "Paste a YouTube or web link", enterkeyhint: "go", "aria-label": "Link" });
+    const url = h("input", { type: "url", placeholder: "Or paste a YouTube or web link", enterkeyhint: "go", "aria-label": "Link" });
     const cast = safe(async () => {
       if (!url.value.trim()) return;
       await call("cast", { url: url.value.trim() });
@@ -469,24 +568,85 @@
       soon();
     });
     url.addEventListener("keydown", (e) => e.key === "Enter" && cast());
-    const photo = h("input", { type: "file", accept: "image/*,video/*", hidden: true });
-    photo.addEventListener("change", safe(async () => {
-      const f = photo.files?.[0];
-      if (!f) return;
-      toast("Sending…");
-      await api(`/api/upload?kind=${f.type.startsWith("video") ? "video" : "photo"}&name=${encodeURIComponent(f.name)}`, { raw: f });
-      toast("On the TV now");
-      photo.value = "";
-    }));
+    const pick = (label, ic, accept) => {
+      const input = h("input", { type: "file", accept, multiple: true, hidden: true });
+      input.addEventListener("change", () => {
+        const l = [...input.files];
+        input.value = "";
+        sendFiles(l);
+      });
+      return h("label", { class: "pick", tabindex: "0" }, icon(ic), label, input);
+    };
     const card = h("div", { class: "card" },
-      h("div", { class: "field" }, url, h("button", { class: "btn primary", onclick: cast }, "Send")),
-      h("div", { class: "btns gap" },
-        h("button", { class: "btn small", onclick: () => photo.click() }, "Photo or video"), photo,
-        h("button", { class: "btn small", onclick: () => shareHelp(card) }, "Send from any app"),
-      ),
+      h("div", { class: "t" }, "Show something on the TV"),
+      h("div", { class: "picks" }, pick("Photos", "photo", "image/*"), pick("Video", "play", "video/*,.mkv"), pick("Document", "doc", DOCS + ",audio/*")),
+      h("div", { class: "field" }, url, h("button", { class: "btn primary", onclick: cast }, "Open")),
+      h("button", { class: "linkish", onclick: () => shareHelp(card) }, "Send links from any app"),
     );
     return card;
   }
+
+  // ------------------------------------------------------------- watching on this phone
+  let hls = null;
+  const loadHls = () => window.Hls ? Promise.resolve() : new Promise((ok, no) => document.head.append(h("script", { src: "/hls.js", onload: ok, onerror: no })));
+  function stopHere(tell = true) {
+    hls?.destroy();
+    hls = null;
+    const box = document.querySelector(".here");
+    if (!box) return;
+    const v = box.querySelector("video");
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    box.remove();
+    document.body.classList.remove("watching");
+    if (tell) api("/api/here", { method: "DELETE" }).catch(() => {});
+  }
+  const watchHere = safe(async (id) => {
+    stopHere(false);
+    const note = h("div", { class: "here-note" }, "Finding the channel…");
+    const video = h("video", { playsinline: true, controls: true, autoplay: true });
+    const name = h("span", { class: "grow t", dir: "auto" }, "");
+    const box = h("div", { class: "here" }, h("div", { class: "here-pic" }, video, note),
+      h("div", { class: "here-bar" }, name,
+        h("button", { class: "btn small", onclick: safe(async () => { await call("panel.watch", { id }); stopHere(); toast("It's on the TV"); soon(); }) }, "Move to the TV"),
+        h("button", { class: "ico", "aria-label": "Stop watching", onclick: () => stopHere() }, icon("x"))));
+    document.body.prepend(box);
+    document.body.classList.add("watching");
+    window.scrollTo({ top: 0 });
+    const fail = (text) => {
+      note.textContent = text;
+      note.hidden = false;
+    };
+    video.addEventListener("playing", () => (note.hidden = true));
+    try {
+      const r = await api("/api/here", { body: { id } });
+      if (!box.isConnected) return;
+      name.textContent = r.name;
+      if (r.swapped) toast("This is the internet version of that channel");
+      note.textContent = "Opening…";
+      await loadHls().catch(() => {});
+      if (!box.isConnected) return;
+      if (window.Hls?.isSupported()) {
+        hls = new window.Hls({ liveSyncDurationCount: 3, manifestLoadingTimeOut: 15000 });
+        let again = 0;
+        hls.on(window.Hls.Events.ERROR, (_, d) => {
+          if (!d.fatal) return;
+          if (again++ < 3 && d.type === "mediaError") return hls.recoverMediaError();
+          if (again < 4 && d.type === "networkError" && d.details !== "manifestLoadError" && d.details !== "manifestParsingError") return hls.startLoad();
+          fail("This channel isn't working right now. Try another.");
+        });
+        hls.loadSource(r.link);
+        hls.attachMedia(video);
+      } else {
+        video.src = r.link;
+        video.addEventListener("error", () => fail("This channel isn't working right now. Try another."));
+      }
+      video.play().catch(() => {}); // the controls are there if the browser wants a press
+    } catch (e) {
+      fail(e.message);
+    }
+  });
 
   // ------------------------------------------------------------- the TV itself
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -509,10 +669,13 @@
       if (done) toast(done);
       setTimeout(load, 250);
     });
-    const build = () => [
-      messageCard(),
+    const pages = () => [
       h("h2", {}, "Open on the TV"),
-      h("div", { class: "btns" }, ...[["home", "Home"], ["livetv", "Live TV"], ["quran", "Qur'an"], ["prayer", "Prayer times"], ["news", "News"], ["settings", "Settings"]].map(([page, l]) => h("button", { class: "btn small", onclick: safe(async () => { await call("panel.go", { page }); soon(); }) }, l))),
+      h("div", { class: "btns" }, ...([["home", "Home"], ["livetv", "Live TV"], ["quran", "Qur'an"], ["prayer", "Prayer times"], ["news", "News"]].concat(home.basic ? [] : [["settings", "Settings"]])).map(([page, l]) => h("button", { class: "btn small", onclick: safe(async () => { await call("panel.go", { page }); soon(); }) }, l))),
+    ];
+    const build = () => home.basic ? [messageCard(), ...pages()] : [
+      messageCard(),
+      ...pages(),
       h("h2", {}, "Layout"),
       h("div", { class: "shelf" }, ...home.layouts.map((l) => h("button", { class: "look" + (l.id === home.layout ? " on" : ""), "aria-pressed": String(l.id === home.layout), onclick: act("settings.set", { key: "layout", value: l.id }, `${l.name} is on`) }, drawing(l), h("b", {}, l.name), h("span", { class: "d" }, l.hint)))),
       h("h2", {}, "Theme"),
@@ -770,7 +933,7 @@
         ...lists,
         home.hidden.length ? lazy("Hidden channels", () => [hiddenBlock()]) : "",
         h("h2", {}, "This YousufOS"),
-        lazy("Install an update", updatesBlock), lazy("Backup", backupBlock), lazy("Paired devices", devicesBlock),
+        lazy("Install an update", updatesBlock), lazy("Backup", backupBlock),
       );
     });
     find.addEventListener("input", () => {
@@ -938,31 +1101,6 @@
     ];
   }
 
-  function devicesBlock() {
-    const list = h("div", { class: "list" });
-    const load = safe(async () => {
-      const r = await call("admin.devices");
-      list.replaceChildren(
-        ...(r.devices || []).map((d) =>
-          h("div", { class: "row" },
-            h("div", { class: "grow" }, h("div", { class: "t" }, d.name + (d.current ? " (this one)" : "")), h("div", { class: "d" }, `Paired ${new Date(d.added).toLocaleDateString()}`)),
-            h("button", { class: "btn small danger", onclick: safe(async () => {
-              if (!confirm(`Remove “${d.name}”? It will need the PIN again.`)) return;
-              await call("admin.forget", { id: d.id });
-              if (d.current) {
-                token = null;
-                store.set("token", null);
-                render();
-              } else load();
-            }) }, "Remove"),
-          ),
-        ),
-      );
-    });
-    load();
-    return [h("h2", {}, "Paired devices"), list];
-  }
-
   // ------------------------------------------------------------- system
   function systemView() {
     const root = h("div", { class: "wrap" }, back("System"));
@@ -1082,19 +1220,61 @@
     return root;
   }
 
+  // ------------------------------------------------------------- people
+  const COLOURS = ["#e2574c", "#e08a3c", "#c9a227", "#4aa564", "#2f9e9e", "#3f7fd6", "#8a63d2", "#c9558f"];
+  const colourOf = (p) => (/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : COLOURS[[...String(p.id)].reduce((n, c) => n + c.charCodeAt(0), 0) % COLOURS.length]);
+  const face = (p, cls = "") => h("span", { class: "face " + cls, style: `background:${colourOf(p)}` }, [...(p.name || "?")][0].toUpperCase());
+  function peopleView() {
+    const root = h("div", { class: "wrap" }, back("People"));
+    const body = h("div");
+    root.append(body);
+    const load = safe(async () => {
+      const r = await api("/api/people");
+      if (document.activeElement?.closest?.(".me")) return; // typing a name
+      const on = new Map((r.watching || []).map((w) => [w.id, w.name]));
+      const name = h("input", { type: "text", maxlength: "40", value: r.me.name, "aria-label": "Your name", dir: "auto" });
+      const save = safe(async () => { name.blur(); await call("people.me", { name: name.value }); toast("Saved"); await loadHome(); load(); });
+      name.addEventListener("keydown", (e) => e.key === "Enter" && save());
+      body.replaceChildren(
+        h("div", { class: "card me" },
+          h("div", { class: "field" }, face(r.me, "big"), name, h("button", { class: "btn primary", onclick: save }, "Save")),
+          h("div", { class: "dots" }, ...COLOURS.map((c) => h("button", { "aria-label": "Use this colour", class: colourOf(r.me) === c ? "on" : "", onclick: safe(async () => { await call("people.me", { color: c }); await loadHome(); load(); }) }, h("i", { style: `background:${c}` })))),
+          h("p", { class: "muted" }, "Your name and colour, and My channels, are only for this phone."),
+        ),
+        h("h2", {}, "Everyone"),
+        h("div", { class: "list" }, ...r.people.map((p) =>
+          h("div", { class: "row wrapup" }, face(p),
+            h("div", { class: "grow" }, h("div", { class: "t", dir: "auto" }, p.name + (p.id === r.me.id ? " (you)" : "")),
+              h("div", { class: "d", dir: "auto" }, on.has(p.id) ? `Watching ${on.get(p.id)} here` : p.basic ? "Watches and uses the remote" : "Full control")),
+            r.me.basic || p.id === r.me.id ? null : h("div", { class: "btns" },
+              h("button", { class: "btn small", onclick: safe(async () => { await call("people.role", { id: p.id, basic: !p.basic }); load(); }) }, p.basic ? "Give full control" : "Only watching"),
+              h("button", { class: "btn small danger", onclick: safe(async () => { if (confirm(`Remove “${p.name}”? They will need the PIN again.`)) { await call("admin.forget", { id: p.id }); load(); } }) }, "Remove"))))),
+        h("p", { class: "muted" }, r.me.basic ? "Someone with full control can let you change the TV's settings." : "To add someone, open this address on their phone and type the PIN from the TV. They can watch and use the remote until you give them full control."),
+      );
+    });
+    load();
+    const timer = setInterval(() => (sub === "people" ? load() : clearInterval(timer)), 6000);
+    return root;
+  }
+
   // ------------------------------------------------------------- more
-  const SUBS = { files: ["Files", "Recordings and downloads", "files", filesView], system: ["System", "Memory, storage, temperature, recent events", "system", systemView], server: ["Server", "Docker, services, network", "server", serverView] };
+  const SUBS = {
+    people: ["People", "Names, who can change the TV, who is watching what", "people", peopleView],
+    files: ["Files", "Recordings and downloads", "files", filesView],
+    system: ["System", "Memory, storage, temperature, recent events", "system", systemView],
+    server: ["Server", "Docker, services, network", "server", serverView],
+  };
   function moreView() {
     if (sub) return SUBS[sub][3]();
     return h("div", { class: "wrap" }, header("More"),
-      h("div", { class: "list" }, ...Object.entries(SUBS).filter(([id]) => !(home?.android && id === "server")).map(([id, [title, hint, ic]]) =>
-        h("button", { class: "row link", onclick: () => { sub = id; render(); window.scrollTo(0, 0); } }, icon(ic), h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d" }, hint)), icon("right")))),
+      h("div", { class: "list" }, ...Object.entries(SUBS).filter(([id]) => id === "people" || (!home?.basic && !(home?.android && id === "server"))).map(([id, [title, hint, ic]]) =>
+        h("button", { class: "row link", onclick: () => { sub = id; render(); window.scrollTo(0, 0); } }, icon(ic), h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d wraps" }, hint)), icon("right")))),
       h("p", { class: "muted" }, `Connected to ${location.host}. To open this like an app: Share, then Add to Home Screen.`),
     );
   }
 
   // ------------------------------------------------------------- shell
-  const header = (title) => h("div", { class: "top" }, h("h1", {}, title));
+  const header = (title) => h("div", { class: "top" }, h("h1", { class: "grow" }, title), home?.me ? h("button", { class: "me-button", "aria-label": `${home.me.name}: people`, onclick: () => { tab = "more"; sub = "people"; render(); window.scrollTo(0, 0); } }, face(home.me)) : null);
   const back = (title) => h("div", { class: "top" }, h("button", { class: "ico", "aria-label": "Back to More", onclick: () => { sub = null; render(); } }, icon("left")), h("h1", { class: "grow" }, title));
   const TABS = [
     ["remote", "Remote", "remote", remoteView],
@@ -1116,23 +1296,104 @@
     const detail = h("span", { class: "d", dir: "auto" });
     const bar = h("div", { class: "now" },
       h("button", { class: "now-main", "aria-label": "Open the remote", onclick: () => open("remote") }, icon("tv"), h("span", { class: "grow" }, title, detail)),
-      h("button", { class: "ico", "aria-label": "Close the small window", onclick: safe(async () => { await call("pipStop"); refresh(); }) }, "✕"),
+      h("button", { class: "ico", "aria-label": "Close the small window", onclick: safe(async () => { await call("pipStop"); refresh(); }) }, icon("x")),
       h("button", { class: "ico", "aria-label": "Play or pause", onclick: () => key("playpause") }, icon("playpause")),
     );
     return follow(bar, (s) => {
+      bar.hidden = !!(s.share || s.media); // the stage says it all
       title.textContent = s.ok === false ? "The TV isn't answering" : s.title || "…";
       detail.textContent = s.ok === false ? "" : s.detail || (s.pip ? "Small window open" : "");
       bar.children[1].hidden = !s.pip;
     });
   }
+
+  // What this phone is sending, and the controls for photos, slides and films on the TV.
+  const jobBar = h("div", { class: "job", hidden: true });
+  function drawJob() {
+    jobBar.hidden = !sending;
+    if (!sending) return;
+    const pct = Math.min(100, Math.round((100 * sending.sent) / Math.max(1, sending.total)));
+    jobBar.replaceChildren(
+      h("div", { class: "grow" }, h("div", { class: "t", dir: "auto" }, `Sending ${sending.name}`), h("div", { class: "d" }, `${pct}%. Keep this page open until it's done.`), h("div", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
+      h("button", { class: "ico", "aria-label": "Stop sending", onclick: () => {
+        const j = sending;
+        j.stopped = true;
+        for (const id of j.ids) api("/api/share/stop", { body: { id } }).catch(() => {});
+        call("panel.shareDo", { act: "close" }).catch(() => {});
+      } }, icon("x")),
+    );
+  }
+  const clock = (n) => {
+    n = Math.max(0, Math.round(n));
+    const m = Math.floor(n / 60) % 60;
+    const x = String(n % 60).padStart(2, "0");
+    return n >= 3600 ? `${Math.floor(n / 3600)}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+  };
+  function stage() {
+    const el = h("div", { class: "stage", hidden: true });
+    const act = (a) => safe(async () => {
+      buzz();
+      await call("panel.shareDo", { act: a });
+      setTimeout(refresh, 250);
+    });
+    const go = (args) => safe(async () => {
+      await call("panel.media", args);
+      setTimeout(refresh, 350);
+    });
+    let drag = false;
+    const slide = h("input", { type: "range", min: "0", step: "1", "aria-label": "Position" });
+    const time = h("span", { class: "d" });
+    slide.addEventListener("input", () => {
+      drag = true;
+      time.textContent = `${clock(+slide.value)} of ${clock(+slide.max)}`;
+    });
+    slide.addEventListener("change", () => {
+      drag = false;
+      go({ act: "seek", to: +slide.value })();
+    });
+    let shape = "";
+    return follow(el, (s) => {
+      const now = s.share ? `share:${s.share.count > 1}:${s.share.playing}:${s.share.kind}` : s.media ? `media:${s.media.paused}` : "";
+      el.hidden = !now;
+      if (now !== shape && !drag) {
+        shape = now;
+        if (s.share)
+          el.replaceChildren(
+            h("button", { class: "turn", "aria-label": "Previous", disabled: !(s.share.count > 1), onclick: act("prev") }, icon("left")),
+            h("div", { class: "grow center" }, h("div", { class: "t", dir: "auto" }), h("div", { class: "d" })),
+            h("button", { class: "turn", "aria-label": "Next", disabled: !(s.share.count > 1), onclick: act("next") }, icon("right")),
+            s.share.kind === "photos" && s.share.count > 1 ? h("button", { class: "ico", "aria-label": s.share.playing ? "Stop the slideshow" : "Start the slideshow", onclick: act(s.share.playing ? "stop" : "play") }, icon(s.share.playing ? "pause" : "play")) : null,
+            h("button", { class: "ico", "aria-label": "Close it on the TV", onclick: act("close") }, icon("x")),
+          );
+        else if (s.media)
+          el.replaceChildren(
+            h("button", { class: "turn", "aria-label": s.media.paused ? "Play" : "Pause", onclick: go({ act: "pause" }) }, icon(s.media.paused ? "play" : "pause")),
+            h("div", { class: "grow" }, slide, time),
+            h("button", { class: "ico", "aria-label": "Stop it on the TV", onclick: go({ act: "stop" }) }, icon("x")),
+          );
+      }
+      if (s.share && shape.startsWith("share")) {
+        const [t, d] = el.querySelectorAll(".grow > div");
+        t.textContent = s.share.name;
+        d.textContent = s.share.count ? `${s.share.at + 1} of ${s.share.count}` : "Opening on the TV…";
+      } else if (s.media && !drag) {
+        slide.max = Math.round(s.media.duration);
+        slide.value = Math.round(s.media.pos);
+        time.textContent = `${clock(s.media.pos)} of ${clock(s.media.duration)}`;
+      }
+    });
+  }
+
   function render() {
     if (!token) {
+      stopHere(false);
       $app.replaceChildren(pairView());
       return;
     }
-    const cur = TABS.find((t) => t[0] === tab) || TABS[0];
-    const nav = h("nav", { class: "nav" }, ...TABS.map(([id, label, ic]) => h("button", { class: id === cur[0] ? "on" : "", "aria-current": id === cur[0] ? "page" : null, onclick: () => open(id) }, icon(ic), label)));
-    $app.replaceChildren(cur[3](), h("div", { class: "dock" }, cur[0] === "remote" ? null : nowBar(), nav));
+    const tabs = TABS.filter((t) => !(home?.basic && t[0] === "settings"));
+    const cur = tabs.find((t) => t[0] === tab) || tabs[0];
+    const nav = h("nav", { class: "nav" }, ...tabs.map(([id, label, ic]) => h("button", { class: id === cur[0] ? "on" : "", "aria-current": id === cur[0] ? "page" : null, onclick: () => open(id) }, icon(ic), label)));
+    $app.replaceChildren(cur[3](), h("div", { class: "dock" }, jobBar, stage(), cur[0] === "remote" ? null : nowBar(), nav));
   }
   async function start() {
     if (token) {

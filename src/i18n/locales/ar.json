@@ -1484,5 +1484,13 @@
   "Live TV or a video": "البث المباشر أو فيديو",
   "Another app": "تطبيق آخر",
   "Your phone is looking at the TV's screen": "هاتفك يعرض شاشة التلفاز الآن",
-  "Your TV can message you here now.": "يمكن لتلفازك مراسلتك هنا الآن."
+  "Your TV can message you here now.": "يمكن لتلفازك مراسلتك هنا الآن.",
+  "The phone stopped sending it.": "توقّف الهاتف عن الإرسال.",
+  "This file couldn't be opened. Saving it as a PDF on the phone usually helps.": "تعذّر فتح هذا الملف. حفظه بصيغة PDF على الهاتف يحلّ المشكلة غالبًا.",
+  "Press Back to close": "اضغط رجوع للإغلاق",
+  "Opening…": "جارٍ الفتح…",
+  "Coming from the phone": "قادم من الهاتف",
+  "From {name}'s phone": "من هاتف {name}",
+  "{name}: full control": "{name}: تحكّم كامل",
+  "Off: this phone can watch, send files and use the remote, but not change the TV": "عند الإيقاف: يمكن لهذا الهاتف المشاهدة وإرسال الملفات واستخدام الريموت، دون تغيير إعدادات التلفاز"
 }

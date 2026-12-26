@@ -117,6 +117,17 @@ export function settingsSchema(s, t) {
   ].map((g) => ({ ...g, items: g.items.map((i) => (i.type === "select" ? { ...i, options: i.options.map((o) => (Array.isArray(o) ? o : ar(o))) } : i)) }));
 }
 
+/** The phone asking: {id, name, basic, color, favs}. basic: may watch and use the remote, but not change the TV. */
+export const personOf = (admin, caller) => {
+  const d = (admin?.devices || []).find((x) => x.token.slice(0, 10) === caller);
+  return d ? { ...d, id: caller, basic: d.role === "basic" } : { id: caller, basic: true };
+};
+// Everything a phone without full control may ask for.
+const FOR_EVERYONE = new Set([
+  "status", "apps", "openApp", "cast", "channels", "playChannel", "pip", "pipStop", "sleep.set",
+  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me",
+]);
+
 export function useAdminBridge(ctx) {
   const ref = useRef(ctx);
   useLayoutEffect(() => {
@@ -128,6 +139,8 @@ export function useAdminBridge(ctx) {
     const handle = async ({ action, args = {}, caller }) => {
       const c = ref.current;
       const { settings: s, update, t } = c;
+      // caller "": the TV's own server asking (its status), not a phone.
+      if (caller && !FOR_EVERYONE.has(action) && personOf(s.admin, caller).basic) return { error: "This phone can't do that. A phone with full control can allow it: More, People." };
       const findChannel = async (id) => quickChannels(s).find((x) => x.url === id) || (await allChannels(s)).find((x) => x.url === id);
       switch (action) {
         case "status":
@@ -143,9 +156,7 @@ export function useAdminBridge(ctx) {
         case "cast":
           return c.cast(String(args.url || ""));
         case "upload":
-          if (args.kind === "photo") c.showPhoto(args.path);
-          else if (args.kind === "video") await invoke("play_media", { entries: [{ url: args.path, title: t("From your phone"), start: 0, aid: null, sid: null, sub_files: [] }], headers: [], audioOnly: false });
-          else if (args.kind === "update") {
+          if (args.kind === "update") {
             c.toast(t("Installing the update…"));
             invoke("update_install", { path: args.path }).catch((e) => c.toast(String(e)));
           } else if (args.kind === "backup") {
@@ -281,7 +292,8 @@ export function useAdminBridge(ctx) {
       invoke("admin_reply", { id: e.id, result }).catch(() => {});
     });
     const off2 = listen("admin-paired", ({ token, name }) => {
-      ref.current.update("admin.devices", (l = []) => [...l, { token, name, added: Date.now() }]);
+      // The first phone can do everything; the others until one that can allows them more.
+      ref.current.update("admin.devices", (l = []) => [...l, { token, name, added: Date.now(), role: l.length ? "basic" : "full", favs: (ref.current.settings.iptv?.favorites || []).filter((x) => !x.web) }]);
       ref.current.toast(ref.current.t("{name} is now paired", { name }));
     });
     return () => {
@@ -293,10 +305,10 @@ export function useAdminBridge(ctx) {
 
 // Keeps the web server in step with the settings (on/off, PIN, devices).
 export function useAdminServer(admin) {
-  const key = JSON.stringify([admin?.enabled, admin?.pin, (admin?.devices || []).map((d) => d.token)]);
+  const key = JSON.stringify([admin?.enabled, admin?.pin, (admin?.devices || []).map((d) => [d.token, d.role])]);
   useEffect(() => {
     if (!isTauri()) return;
-    invoke("admin_configure", { enabled: !!admin?.enabled && !!admin?.pin, pin: admin?.pin || "", tokens: (admin?.devices || []).map((d) => d.token) }).catch((e) =>
+    invoke("admin_configure", { enabled: !!admin?.enabled && !!admin?.pin, pin: admin?.pin || "", tokens: (admin?.devices || []).map((d) => d.token), basic: (admin?.devices || []).filter((d) => d.role === "basic").map((d) => d.token) }).catch((e) =>
       console.warn("admin", e),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

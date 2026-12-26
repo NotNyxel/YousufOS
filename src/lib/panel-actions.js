@@ -6,13 +6,16 @@ import { allChannels, matchChannels, quickChannels } from "./channels";
 import { inviteLink, readBot, sendDm } from "./discord";
 import { discordUrl, enableCall } from "./help";
 import { EVERY_DAY } from "./notes";
-import { android, isAndroid, listen, playExternal } from "./platform";
+import { android, invoke, isAndroid, listen, playExternal, playerCommand } from "./platform";
 import { satelliteChannels } from "./satellite";
 import { DEFAULT_TILES, MAX_TILES, tileChoices } from "./simple";
 import { THEMES, themeOf } from "./themes";
 import { playTuner, playerWords, tunerChannels } from "./tuner";
 import { deadList } from "./tuner-events";
 import { chKey, visible } from "./tv-tidy";
+import { twinOf } from "./twins";
+import { personOf } from "./admin-bridge";
+import { kindOf } from "./documents";
 import { ACCENTS } from "./settings-store";
 
 const PAGES = ["home", "livetv", "apps", "prayer", "quran", "news", "search", "settings"];
@@ -50,14 +53,22 @@ function colours(s) {
 }
 
 /** Actions for useAdminBridge's `extra`. */
-export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, call }) {
+export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, call, share, media }) {
   const dish = () => (s.iptv?.show === "net" ? [] : satelliteChannels(tunerChannels().channels, s.iptv, lang));
   const favs = s.iptv?.favorites || [];
   const favUrls = new Set(favs.map((c) => c.url));
-  const find = async (id) => dish().find((c) => c.url === id) || favs.find((c) => c.url === id) || (await allChannels(s)).find((c) => c.url === id);
+  // Each phone has its own channels; it starts with a copy of the TV's.
+  const mine = (who) => personOf(s.admin, who).favs || favs.filter((c) => !c.web);
+  const changePerson = (id, change) => update("admin.devices", (l = []) => l.map((d) => (d.token.slice(0, 10) === id ? { ...d, ...change(d) } : d)));
+  const find = async (id) => dish().find((c) => c.url === id) || (s.admin?.devices || []).flatMap((d) => d.favs || []).find((c) => c.url === id) || favs.find((c) => c.url === id) || (await allChannels(s)).find((c) => c.url === id);
   const help = s.help || {};
+  const me = (who) => {
+    const p = personOf(s.admin, who);
+    return { id: p.id, name: p.name || "", color: p.color || "", basic: p.basic };
+  };
   return {
-    "panel.home": () => ({
+    "panel.home": (_, who) => personOf(s.admin, who).basic ? { ...colours(s), android: isAndroid(), satellite: tunerChannels().channels.length > 0, basic: true, me: me(who) } : ({
+      me: me(who),
       ...colours(s),
       android: isAndroid(),
       satellite: tunerChannels().channels.length > 0,
@@ -149,14 +160,16 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
     },
 
     // ---------------------------------------------------- channels
-    "panel.channels": async ({ q, from }) => {
+    "panel.channels": async ({ q, from }, who) => {
+      const own = mine(who);
+      const ownUrls = new Set(own.map((c) => c.url));
       const want = words(q, 60);
       const sat = dish();
       const byUrl = new Map(sat.map((c) => [c.url, c]));
       let list;
       if (from === "sat") list = sat;
       else if (from === "net") list = visible(want ? await allChannels(s) : quickChannels(s), s.iptv).filter((c) => !c.tuner);
-      else list = favs.filter((c) => !c.web).map((c) => byUrl.get(c.url) || c);
+      else list = own.map((c) => byUrl.get(c.url) || c);
       const found = want ? (/^\d+$/.test(want) && list.filter((c) => c.number === want).concat(matchChannels(list, want, 40))) || matchChannels(list, want, 40) : list;
       const shown = [...new Set(found)].slice(0, 40);
       const on = await programmes(shown.filter((c) => c.tuner && !c.radio).map((c) => c.tuner.id));
@@ -165,7 +178,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
         total: list.length,
         channels: shown.map((c) => {
           const p = c.tuner && on[c.tuner.id];
-          return { id: c.url, name: c.name, number: c.tuner ? c.number : "", group: c.group || "", dish: !!c.tuner, fav: favUrls.has(c.url), now: p?.now || "", next: p?.next || "", part: p?.end > p?.start ? Math.max(0, Math.min(100, Math.round((100 * (now - p.start)) / (p.end - p.start)))) : null };
+          return { id: c.url, name: c.name, number: c.tuner ? c.number : "", group: c.group || "", dish: !!c.tuner, fav: ownUrls.has(c.url), tvFav: favUrls.has(c.url), now: p?.now || "", next: p?.next || "", part: p?.end > p?.start ? Math.max(0, Math.min(100, Math.round((100 * (now - p.start)) / (p.end - p.start)))) : null };
         }),
       };
     },
@@ -182,12 +195,81 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       await playExternal([ch], 0, { big, favs: [...favUrls], words: playerWords(t) });
       return { ok: true };
     },
-    "panel.fav": async ({ id }) => {
+    "panel.fav": async ({ id }, who) => {
+      const ch = await find(id);
+      if (!ch) return { error: "Channel not found" };
+      const keep = { name: ch.name, url: ch.url, ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.ref ? { ref: ch.ref } : {}), ...(ch.tuner ? { tuner: ch.tuner, number: ch.number } : {}) };
+      changePerson(who, () => ({ favs: mine(who).some((c) => c.url === id) ? mine(who).filter((c) => c.url !== id) : [...mine(who), keep] }));
+      return { ok: true };
+    },
+    "panel.tvFav": async ({ id }) => {
       const ch = await find(id);
       if (!ch) return { error: "Channel not found" };
       update("iptv.favorites", (l = []) => (l.some((c) => c.url === id) ? l.filter((c) => c.url !== id) : [...l, ch]));
       return { ok: true };
     },
+    // Watching on the phone itself. The dish can't be sent on (Android keeps the
+    // tuner's picture to itself), so the same channel on the internet is used.
+    "panel.here": async ({ id }) => {
+      let ch = await find(id);
+      if (!ch) return { error: "Channel not found" };
+      let swapped = false;
+      if (ch.tuner) {
+        const twin = twinOf(ch, visible(await allChannels(s), s.iptv));
+        if (!twin) return { error: `${ch.name} only comes from the dish, and that can't be sent to a phone.` };
+        ch = twin;
+        swapped = true;
+      }
+      return { id, name: ch.name, url: ch.url, swapped, headers: { ...(ch.ua ? { "User-Agent": ch.ua } : {}), ...(ch.ref ? { Referer: ch.ref } : {}) } };
+    },
+
+    // ---------------------------------------------------- files from a phone
+    "panel.share": async ({ items, kind }, who) => {
+      const list = (Array.isArray(items) ? items : []).slice(0, 200).map((x) => ({ id: String(x?.id || ""), name: words(x?.name, 120) })).filter((x) => /^[0-9a-f]{32}$/.test(x.id));
+      if (!list.length) return { error: "Nothing was sent." };
+      const by = personOf(s.admin, who).name || "";
+      if (kind === "photos") share.show({ key: list[0].id, kind, items: list, by });
+      else if (kind === "video" || kind === "audio") {
+        const files = [];
+        for (const x of list) {
+          const f = await invoke("share_info", { id: x.id });
+          if (f) files.push({ url: f.url, title: x.name, start: 0, aid: null, sid: null, sub_files: [] });
+        }
+        if (!files.length) return { error: "Nothing was sent." };
+        await share.play(list.map((x) => x.id), () => invoke("play_media", { entries: files, headers: [], audioOnly: kind === "audio" }));
+      } else {
+        const k = kindOf(list[0].name);
+        if (!k) return { error: "The TV can't open this kind of file. Try a PDF." };
+        share.show({ key: list[0].id, kind: k, items: list.slice(0, 1), by });
+      }
+      return { ok: true };
+    },
+    "panel.shareDo": ({ act, i }) => (share.act(String(act), +i || 0) ? { ok: true } : { error: "Nothing from a phone is showing." }),
+    "panel.media": async ({ act, to }) => {
+      if (!media()) return { error: "Nothing is playing." };
+      if (act === "seek") await playerCommand("seek", String(Math.max(0, +to || 0)), "absolute");
+      else if (act === "pause") await playerCommand("cycle", "pause");
+      else if (act === "stop") await playerCommand("quit");
+      return { ok: true };
+    },
+
+    // ---------------------------------------------------- people
+    "people.list": (_, who) => ({ me: me(who), people: (s.admin?.devices || []).map((d) => ({ id: d.token.slice(0, 10), name: d.name, color: d.color || "", basic: d.role === "basic", added: d.added })) }),
+    "people.me": ({ name, color }, who) => {
+      const n = words(name, 40);
+      if (name !== undefined && !n) return { error: "Write a name first." };
+      if (color !== undefined && !/^#[0-9a-f]{6}$/i.test(color)) return { error: "Not a colour" };
+      changePerson(who, () => ({ ...(n ? { name: n } : {}), ...(color ? { color } : {}) }));
+      return { ok: true };
+    },
+    "people.role": ({ id, basic }, who) => {
+      const all = s.admin?.devices || [];
+      if (basic && !all.some((d) => d.role !== "basic" && d.token.slice(0, 10) !== id)) return { error: "One phone has to keep full control." };
+      if (basic && id === who) return { error: "Ask someone else with full control to change yours." };
+      changePerson(id, () => ({ role: basic ? "basic" : "full" }));
+      return { ok: true };
+    },
+
     "panel.hide": async ({ id }) => {
       const ch = await find(id);
       if (!ch) return { error: "Channel not found" };
