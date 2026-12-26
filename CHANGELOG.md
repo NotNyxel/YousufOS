@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.5.2 · 26 December 2026
+
+- The Games page shows the code to scan straight away, beside the games. There's no second page in between any more; choosing a game starts it.
+- With sixteen games, the list on the host's phone ran off the top of the screen and the first games couldn't be tapped. Fixed.
+
 ## 3.5.1 · 26 December 2026
 
 - The Windows installer, missing from 3.5.0, is back. Nothing else changed.

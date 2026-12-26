@@ -31,3 +31,5 @@
 .race-camel[data-fast="1"] { filter: drop-shadow(-1rem 0 0.2rem #fff8); }
 .count-run { animation: count-run 1500ms ease-in-out infinite alternate; }
 @keyframes count-run { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
+.party-nudge { animation: party-nudge 560ms ease-in-out; }
+@keyframes party-nudge { 20%, 60% { transform: scale(1.07) rotate(-2deg); } 40%, 80% { transform: scale(1.07) rotate(2deg); } }

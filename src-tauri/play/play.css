@@ -236,3 +236,11 @@ kbd { display: none; }
 /* The paper always 4 : 3, as big as fits, so a stroke lands where the finger is. */
 .easel .pad { container-type: size; min-height: 120px; }
 .easel canvas { width: min(100cqw, 133.33cqh); height: auto; max-width: none; max-height: none; }
+/* Sixteen games: three beside each other, and it scrolls when there's no room. */
+.mid:has(.games) { justify-content: safe center; }
+.games { grid-template-columns: repeat(3, 1fr); gap: 9px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; touch-action: pan-y; }
+.games button { min-height: 80px; font-size: 14.5px; line-height: 1.2; padding: 6px 4px; }
+.games span { font-size: 26px; line-height: 1.25; }
+.games small { font-size: 11.5px !important; }
+@media (min-width: 700px) and (min-height: 480px) { .games button { min-height: 92px; font-size: 16px; } }
+@media (orientation: landscape) and (max-height: 480px) { body:not(.tv) .games { grid-template-columns: repeat(6, 1fr); } .games button { min-height: 66px; } }

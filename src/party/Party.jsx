@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
-import { Crown, Eye, Play, RotateCcw, Smartphone } from "lucide-react";
+import { Award, CalendarHeart, Crown, Eye, Play, RotateCcw, Smartphone } from "lucide-react";
 import { did } from "../fun/stats";
 import Confetti from "../fun/Confetti";
 import { focusDefault } from "../lib/nav";
@@ -88,7 +88,8 @@ function useParty(paused) {
   useEffect(() => {
     let alive = true;
     const look = () => invoke("game_players").then((l) => alive && setPlayers((was) => (JSON.stringify(was) === JSON.stringify(l) ? was : l || [])), () => {});
-    invoke("game_open").then((d) => alive && setDoor(d || { error: true }), (e) => alive && setDoor({ error: String(e) }));
+    // Not while the menu only passes by.
+    const open = setTimeout(() => invoke("game_open").then((d) => alive && setDoor(d || { error: true }), (e) => alive && setDoor({ error: String(e) })), 500);
     const off = listen("game-input", (m) => {
       if (m.type === "hand") return setHands((x) => ({ ...x, [m.id]: !!m.data }));
       if (m.type === "wow") {
@@ -113,6 +114,7 @@ function useParty(paused) {
     const id = setInterval(look, 1500);
     return () => {
       alive = false;
+      clearTimeout(open);
       clearInterval(id);
       off.then((f) => f());
       invoke("game_close").catch(() => {});
@@ -133,7 +135,7 @@ function useParty(paused) {
   return useMemo(() => ({ door, players, watchers, chief, lead, looking, flying, landed, push, tell, on }), [door, players, watchers, chief, lead, looking, flying, landed, push, tell, on]);
 }
 
-function Code({ door }) {
+function Code({ door, nudge }) {
   const { t } = useI18n();
   const [src, setSrc] = useState("");
   const site = door?.addresses?.[0] ? `http://${door.addresses[0]}:${door.port}` : "";
@@ -146,47 +148,59 @@ function Code({ door }) {
   }, [site, door?.code]);
   if (door?.error || (door && !site)) return <div className="w-[34rem] text-[1.7rem] leading-snug">{t("Phones can't reach the TV. Check that the TV is on the home network, then open this again.")}</div>;
   return (
-    <div className="flex w-[34rem] shrink-0 flex-col items-center text-center">
-      <div className="flex h-[28rem] w-[28rem] items-center justify-center rounded-[1.8rem] bg-white p-[1rem]">{src && <img src={src} alt="" className="h-full w-full" />}</div>
-      <div className="mt-[1.6rem] text-[1.9rem] font-bold">{t("Scan with your phone's camera")}</div>
-      <div className="mt-[0.4rem] text-[1.35rem] text-white/65">{t("Nothing to install. Be on the same Wi-Fi as the TV.")}</div>
-      <div dir="ltr" className="mt-[1.2rem] text-[1.35rem] text-white/80">{site.replace("http://", "")}<span className="mx-[1rem] text-white/35">|</span>{t("Code")} <b data-code className="tabular text-[1.9rem] tracking-[0.12em] text-accent">{door?.code}</b></div>
+    <div className="flex w-[29rem] shrink-0 flex-col items-center text-center">
+      <div key={nudge} className={`flex h-[26rem] w-[26rem] items-center justify-center rounded-[1.8rem] bg-white p-[1rem] ${nudge ? "party-nudge" : ""}`}>{src && <img src={src} alt="" className="h-full w-full" />}</div>
+      <div className="mt-[1.4rem] text-[1.8rem] font-bold leading-tight">{t(nudge ? "Scan this first" : "Scan with your phone's camera")}</div>
+      <div className="mt-[0.4rem] text-[1.25rem] text-ink-dim">{t("Nothing to install. Be on the same Wi-Fi as the TV.")}</div>
+      <div dir="ltr" className="mt-[1rem] text-[1.3rem] text-ink-dim">{site.replace("http://", "")}<span className="mx-[1rem] opacity-40">|</span>{t("Code")} <b data-code className="tabular text-[1.8rem] tracking-[0.12em] text-accent">{door?.code}</b></div>
     </div>
   );
 }
 
-function Lobby({ party, host, first, onStart }) {
+/** The Games page itself: the code, who's here, and the games. */
+function Lobby({ party, host, last, onStart }) {
   const { t, lang } = useI18n();
+  const [nudge, setNudge] = useState(0);
   const here = party.players.filter((p) => p.here !== false);
   const start = (id) => {
     const g = PLAY.find((x) => x.id === id);
-    if (g && here.length >= g.least) onStart(id);
+    if (g && here.length >= g.least) return onStart(id);
+    setNudge((n) => n + 1);
   };
   useInput(party, ({ id, type, data }) => type === "start" && id === host?.id && start(data));
   usePush(party, { view: "lobby", key: "lobby", players: here.map(({ id, name, face, color }) => ({ id, name, face, color })), host: host?.id, games: PLAY.map(({ id, en, ar, least }) => ({ id, en, ar, least })) }, {});
   useEffect(() => {
-    focusDefault();
-  }, []);
+    // Back from a game: on that game. When the page is only opened, the menu keeps its place.
+    if (last) focusDefault();
+  }, [last]);
   return (
-    <div className="flex h-full items-center gap-[6rem]">
-      <Code door={party.door} />
-      <div className="min-w-0 flex-1">
-        <div className={`flex min-h-[8.6rem] flex-wrap items-center gap-y-[0.8rem] ${here.length > 14 ? "max-h-[13rem] overflow-hidden gap-x-[1rem]" : here.length > 8 ? "gap-x-[1.3rem]" : "gap-x-[2rem]"}`}>
-          {here.length ? here.slice(0, here.length > 14 ? 18 : 24).map((p) => (
-            <div key={p.id} data-player={p.name} className="party-pop flex items-center gap-[0.8rem] font-semibold" style={{ fontSize: here.length > 8 ? "1.25rem" : "1.6rem" }}><Face p={p} size={here.length > 8 ? 3.2 : 4.4} /><span dir="auto">{p.name}</span>{p.id === host?.id && <Crown className="h-[1.6rem] w-[1.6rem] text-accent" />}</div>
-          )) : <div className="flex items-center gap-[1.2rem] text-[1.9rem] text-white/70"><Smartphone className="h-[2.6rem] w-[2.6rem]" />{t("Waiting for the first phone…")}</div>}
-          {party.watchers.length > 0 && <div className="flex items-center gap-[0.7rem] rounded-full bg-white/10 px-[1.4rem] py-[0.6rem] text-[1.3rem] font-semibold text-white/80"><Eye className="h-[1.6rem] w-[1.6rem]" />{t("{n} watching", { n: party.watchers.length })}</div>}
-        </div>
-        <div className="mt-[1.4rem] grid grid-cols-4 gap-[1.1rem]">
-          {PLAY.map((g, i) => {
-            const can = here.length >= g.least;
-            return (
-              <button key={g.id} data-nav data-play={g.id} data-nav-default={(first ? g.id === first : i === 0) || undefined} onClick={() => start(g.id)} className="flex h-[10.4rem] flex-col justify-between rounded-[1.4rem] p-[1.2rem] text-start transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-white" style={{ background: can ? g.color : "rgb(255 255 255 / .09)" }}>
-                <g.Icon className="h-[2.2rem] w-[2.2rem] shrink-0" />
-                <span><span className="block text-[1.5rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.2rem] line-clamp-2 text-[1rem] leading-snug text-white/80">{can || !here.length ? t(g.hint) : t("Needs {n} phones", { n: g.least })}</span></span>
-              </button>
-            );
-          })}
+    <div className="flex h-full flex-col pb-[3rem] pe-[4rem] ps-[9rem] pt-[3.2rem]">
+      <div className="flex items-center gap-[1.2rem]">
+        <h1 className="me-auto text-[2.6rem] font-bold tracking-tight">{t("Games")}</h1>
+        {[["badges", "Badges", Award], ["story", "Your family's year", CalendarHeart]].map(([id, label, Icon]) => (
+          <button key={id} data-nav onClick={() => window.dispatchEvent(new CustomEvent("yos-fun", { detail: id }))} className="glass flex items-center gap-[0.8rem] rounded-full px-[1.6rem] py-[0.8rem] text-[1.2rem] font-semibold focus:ring-[0.22rem] focus:ring-ink"><Icon className="h-[1.5rem] w-[1.5rem] text-accent" />{t(label)}</button>
+        ))}
+      </div>
+      <div className="flex min-h-0 flex-1 items-center gap-[4rem]">
+        <Code door={party.door} nudge={here.length ? 0 : nudge} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className={`flex min-h-[5.2rem] flex-wrap items-center gap-y-[0.7rem] ${here.length > 14 ? "max-h-[11.5rem] gap-x-[1rem] overflow-hidden" : here.length > 7 ? "gap-x-[1.3rem]" : "gap-x-[1.8rem]"}`}>
+            {here.length ? here.slice(0, here.length > 14 ? 18 : 24).map((p) => (
+              <div key={p.id} data-player={p.name} className="party-pop flex items-center gap-[0.7rem] font-semibold" style={{ fontSize: here.length > 7 ? "1.2rem" : "1.5rem" }}><Face p={p} size={here.length > 7 ? 3.1 : 4} /><span dir="auto">{p.name}</span>{p.id === host?.id && <Crown className="h-[1.5rem] w-[1.5rem] text-accent" />}</div>
+            )) : <div className="flex items-center gap-[1.1rem] text-[1.6rem] text-ink-dim"><Smartphone className="h-[2.2rem] w-[2.2rem]" />{t("Waiting for the first phone…")}</div>}
+            {party.watchers.length > 0 && <div className="flex items-center gap-[0.7rem] rounded-full bg-ink/10 px-[1.3rem] py-[0.5rem] text-[1.2rem] font-semibold text-ink-dim"><Eye className="h-[1.5rem] w-[1.5rem]" />{t("{n} watching", { n: party.watchers.length })}</div>}
+          </div>
+          <div className="mt-[1.4rem] grid grid-cols-4 gap-[1.1rem]">
+            {PLAY.map((g, i) => {
+              const few = here.length > 0 && here.length < g.least;
+              return (
+                <button key={g.id} data-nav data-game={g.id} data-nav-default={(last ? g.id === last : i === 0) || undefined} onClick={() => start(g.id)} className="flex h-[10.2rem] flex-col justify-between rounded-[1.4rem] p-[1.2rem] text-start text-white transition-transform duration-200 focus:scale-[1.05] focus:ring-[0.25rem] focus:ring-ink" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${g.color} 88%, white), ${g.color} 45%, color-mix(in srgb, ${g.color} 72%, black))`, opacity: few ? 0.45 : 1 }}>
+                  <g.Icon className="h-[2.2rem] w-[2.2rem] shrink-0" />
+                  <span><span className="block text-[1.5rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.2rem] line-clamp-2 text-[1rem] leading-snug text-white/85">{few ? t("Needs {n} phones", { n: g.least }) : t(g.hint)}</span></span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
@@ -224,7 +238,7 @@ function Over({ party, host, list, game, team, onAgain, onLobby }) {
   );
 }
 
-export default function Party({ paused, first, onExit }) {
+export default function Party({ paused, onPlayingChange }) {
   const { t } = useI18n();
   const party = useParty(paused);
   const [on, setOn] = useState({ step: "lobby", n: 0 });
@@ -234,8 +248,13 @@ export default function Party({ paused, first, onExit }) {
   useEffect(() => lead(on.step === "game"), [lead, on.step]);
   const root = useRef(null);
   const shown = useCallback(() => root.current, []);
-  useMirror(shown, looking);
-  const lobby = () => setOn((o) => ({ step: "lobby", n: o.n + 1 }));
+  // The lobby is a page like any other, with the menu beside it; a game takes the whole screen.
+  const full = on.step !== "lobby";
+  useMirror(shown, looking, full);
+  const busy = full || party.players.length > 0;
+  useEffect(() => onPlayingChange?.(busy), [busy, onPlayingChange]);
+  useEffect(() => () => onPlayingChange?.(false), [onPlayingChange]);
+  const lobby = () => setOn((o) => ({ step: "lobby", last: o.game, n: o.n + 1 }));
   const start = (game) => setOn((o) => ({ step: "intro", game, n: o.n + 1 }));
   const begin = () => setOn((o) => (o.step === "intro" ? { ...o, step: "game", n: o.n + 1 } : o));
   const over = (points, bots = [], team = null) => {
@@ -250,8 +269,7 @@ export default function Party({ paused, first, onExit }) {
   const back = useRef(null);
   useLayoutEffect(() => {
     // During the Adhan, Back belongs to the Adhan.
-    back.current = paused ? null : () => {
-      if (on.step === "lobby") return onExit();
+    back.current = paused || !full ? null : () => {
       if (on.step === "intro") return lobby();
       if (on.step === "game" && !sure && !empty) return setSure(true);
       setSure(false);
@@ -275,15 +293,22 @@ export default function Party({ paused, first, onExit }) {
   }, []);
   const game = PLAY.find((g) => g.id === on.game);
   const Screen = SCREENS[on.game];
+  const flying = party.flying.map((f) => <span key={f.id} onAnimationEnd={() => party.landed(f.id)} className="party-fly pointer-events-none absolute bottom-[1rem] text-[4.4rem]" style={{ left: `${f.x}%` }}>{f.face}</span>);
+  if (!full)
+    return (
+      <div ref={root} data-party="lobby" className="relative h-full w-full overflow-hidden text-ink">
+        <Lobby key={on.n} party={party} host={host} last={on.last} onStart={start} />
+        {flying}
+      </div>
+    );
   return createPortal(
-    <div ref={root} data-nav-scope data-party={on.step} className="fixed inset-0 z-[72] overflow-hidden text-white" style={{ background: `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${on.step === "lobby" ? "#28407a" : game.color} 42%, #0d1020), #0a0c16)` }}>
+    <div ref={root} data-nav-scope data-party={on.step} className="fixed inset-0 z-[72] overflow-hidden text-white" style={{ background: `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${game.color} 42%, #0d1020), #0a0c16)` }}>
       <div key={`${on.step}${on.n}`} className="party-in absolute inset-x-[5rem] bottom-[3.5rem] top-[3.5rem]">
-        {on.step === "lobby" && <Lobby party={party} host={host} first={first} onStart={start} />}
         {on.step === "intro" && <Intro party={party} paused={paused} game={game} onDone={begin} />}
         {on.step === "game" && <Screen key={on.n} party={party} paused={paused} onOver={over} />}
         {on.step === "over" && <Over party={party} host={host} list={on.list} game={on.game} team={on.team} onAgain={() => start(on.game)} onLobby={lobby} />}
       </div>
-      {party.flying.map((f) => <span key={f.id} onAnimationEnd={() => party.landed(f.id)} className="party-fly pointer-events-none absolute bottom-[1rem] text-[4.4rem]" style={{ left: `${f.x}%` }}>{f.face}</span>)}
+      {flying}
       {on.step === "game" && party.watchers.length > 0 && <div className="absolute bottom-[0.7rem] start-[5rem] flex items-center gap-[0.6rem] text-[1.2rem] font-semibold text-white/55"><Eye className="h-[1.4rem] w-[1.4rem]" />{party.watchers.length}</div>}
       {(sure || empty) && <div className="glass-strong absolute bottom-[3rem] left-1/2 -translate-x-1/2 rounded-full px-[2.4rem] py-[1rem] text-[1.5rem] font-semibold">{empty ? t("Everyone has left. Back: another game") : t("Press Back again to stop the game")}</div>}
     </div>,

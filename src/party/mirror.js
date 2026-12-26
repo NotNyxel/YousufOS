@@ -49,7 +49,7 @@ function picture(el) {
 }
 
 /** root: () => the element shown; on: a phone is looking. */
-export function useMirror(root, on) {
+export function useMirror(root, on, which) {
   useEffect(() => {
     const el = root();
     if (!on || !el) return;
@@ -79,5 +79,5 @@ export function useMirror(root, on) {
       clearInterval(ink);
       clearTimeout(timer);
     };
-  }, [root, on]);
+  }, [root, on, which]);
 }

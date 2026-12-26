@@ -110,7 +110,7 @@ window.tvScreen = (box, key, gone) => {
   const FONTS = `@font-face{font-family:"Manrope Variable";src:url(/latin.ttf);font-weight:200 800}
 @font-face{font-family:"Noto Kufi Arabic Variable";src:url(/arabic.ttf);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
 [data-glide]{transition:transform 240ms linear}
-html,body{margin:0;background:#0a0c16!important;overflow:hidden!important;height:100%}`;
+html,body{margin:0;background:var(--canvas,#0a0c16)!important;overflow:hidden!important;height:100%}`;
   return () => {
     on = false;
     stop?.abort();
