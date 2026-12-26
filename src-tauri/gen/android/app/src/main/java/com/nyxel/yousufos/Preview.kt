@@ -138,6 +138,9 @@ object Preview {
     tv?.let { v ->
       try {
         v.setCallback(null)
+        // Some TVs keep a tuner's volume for whatever opens it next, so it's
+        // never left silent (3.1.0 did, and channels had no sound).
+        v.setStreamVolume(1f)
         v.reset()
       } catch (_: Exception) {
       }

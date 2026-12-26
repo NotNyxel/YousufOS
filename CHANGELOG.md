@@ -8,6 +8,8 @@ The source code in this repository starts with 1.7.0. Earlier versions are avail
 
 ## 3.2.0 · 26 December 2026
 
+**No sound on satellite channels**, most likely because of 3.1.0: its silent preview could leave the TV's tuner muted for whatever opened it next. The sound is now switched back on whenever the preview lets go, and for every channel that opens.
+
 **Live TV is a native Android screen now** (Android TV). It looks the same, but it's built like a TV app instead of a web page:
 
 - **Up and down as fast as you can press.** The list paints itself, and a press only changes where the highlight is headed, so nothing piles up. Hold the button and a long list goes by faster.

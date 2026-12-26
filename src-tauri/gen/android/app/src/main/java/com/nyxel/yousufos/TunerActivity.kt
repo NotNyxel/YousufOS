@@ -166,6 +166,7 @@ class TunerActivity : ComponentActivity() {
     tv.setCallback(object : TvView.TvInputCallback() {
       override fun onVideoAvailable(inputId: String?) {
         if (net) return
+        rightVolume() // again: a TV can forget it while tuning
         picture(true)
         hideStatus()
         plays()
@@ -298,6 +299,7 @@ class TunerActivity : ComponentActivity() {
         if (browsing) return@withEndAction
         browse?.visibility = View.INVISIBLE // nothing under the picture to draw
         netQuality(true)
+        rightVolume()
       }.start()
     showBanner()
     announce()
@@ -353,6 +355,18 @@ class TunerActivity : ComponentActivity() {
     dress()
   }
 
+  /** Never left silent: some TVs keep its volume for whatever opens the tuner next. */
+  private fun letGoOfTuner() {
+    try {
+      tv.setStreamVolume(1f)
+      tv.reset()
+    } catch (_: Exception) {
+    }
+  }
+
+  /** What it should be right now. */
+  private fun rightVolume() = volume(if (browsing && (!sound || covered)) 0f else 1f)
+
   private fun volume(v: Float) {
     try { tv.setStreamVolume(v) } catch (_: Exception) {}
     exo?.volume = v
@@ -407,7 +421,7 @@ class TunerActivity : ComponentActivity() {
 
   private fun playNet(ch: JSONObject) {
     net = true
-    try { tv.reset() } catch (_: Exception) {}
+    letGoOfTuner()
     val ua = ch.optString("ua")
     if (exo == null || exoKey != ua) {
       dropNet()
@@ -695,6 +709,7 @@ class TunerActivity : ComponentActivity() {
     try {
       if (ch.has("input")) {
         stopNet()
+        rightVolume()
         tv.tune(ch.getString("input"), TvContract.buildChannelUri(ch.getLong("id")))
       } else playNet(ch)
     } catch (e: Exception) {
@@ -965,7 +980,7 @@ class TunerActivity : ComponentActivity() {
   private fun letGo() {
     browse?.pause()
     stopNet()
-    try { tv.reset() } catch (_: Exception) {}
+    letGoOfTuner()
     tuned = ""
     picture(false)
   }
@@ -995,10 +1010,7 @@ class TunerActivity : ComponentActivity() {
 
   override fun onDestroy() {
     handler.removeCallbacksAndMessages(null)
-    try {
-      tv.reset()
-    } catch (_: Exception) {
-    }
+    letGoOfTuner()
     dropNet()
     if (checking) Bridge.emit("tuner-check", JSONObject().put("ok", JSONArray(checkedOk)).put("bad", checkedBad).put("total", list.length()).toString())
     gone()
