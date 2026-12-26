@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./arena";
+import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./engine";
 import { colorOf, say, sound, useClock, useLive, usePush } from "./kit";
 
 const [LONG, K] = [70, 3]; // seconds; dots to a rem

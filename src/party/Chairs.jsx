@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./arena";
+import { H, W, aim, ring, sizeFor, useArena, useSeats, walls } from "./engine";
 import { present, sound, tune, useClock, useInput, useLive, usePush } from "./kit";
 
 const less = (n) => (n > 8 ? Math.ceil(n * 0.7) : n - 1); // a big party goes faster

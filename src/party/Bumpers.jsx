@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Field, Puck } from "./Arena";
-import { H, W, aim, ring, sizeFor, useArena, useSeats } from "./arena";
+import { H, W, aim, ring, sizeFor, useArena, useSeats } from "./engine";
 import { Scores } from "./Face";
 import { ranked, sound, useClock, useInput, useLive, usePush } from "./kit";
 

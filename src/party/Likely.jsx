@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
 import { GRACE, fresh, present, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
-import { LIKELY } from "./likely";
+import { LIKELY } from "./likely-list";
 
 const [ROUNDS, VOTE, SHOW] = [8, 22, 7];
 export default function Likely({ party, paused, onOver }) {

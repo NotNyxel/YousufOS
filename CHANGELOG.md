@@ -6,6 +6,10 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.5.1 · 26 December 2026
+
+- The Windows installer, missing from 3.5.0, is back. Nothing else changed.
+
 ## 3.5.0 · 26 December 2026
 
 **Eight more games**, sixteen now

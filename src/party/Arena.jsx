@@ -1,5 +1,5 @@
 import { Face } from "./Face";
-import { H, W } from "./arena";
+import { H, W } from "./engine";
 
 export function Field({ children, style, className = "" }) {
   return <div dir="ltr" data-field className={`relative mx-auto shrink-0 ${className}`} style={{ width: `${W}rem`, height: `${H}rem`, ...style }}>{children}</div>;
