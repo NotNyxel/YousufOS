@@ -260,7 +260,7 @@ class TunerActivity : ComponentActivity() {
     val s = b.slot
     // A little larger than the picture, so none of it shows around the edges.
     val m = 4
-    hush = Backdrop.Piece(this, s.left.toInt() - m, s.top.toInt() - m, b.ground).also {
+    hush = Backdrop.Piece(this, s.left.toInt() - m, s.top.toInt() - m).also {
       root.addView(it, root.indexOfChild(slotNote), FrameLayout.LayoutParams(s.width().toInt() + 2 * m, s.height().toInt() + 2 * m, Gravity.TOP or Gravity.LEFT).apply { leftMargin = s.left.toInt() - m; topMargin = s.top.toInt() - m })
     }
     slotNote.typeface = Fonts.get(this, true)[0]
@@ -422,6 +422,7 @@ class TunerActivity : ComponentActivity() {
   private fun gone() {
     if (Bridge.tuner !== this) return
     Bridge.tuner = null
+    Watch.where = ""
     if (browse != null) Bridge.emit("browse-closed", JSONObject().put("to", pageTo).toString())
     Bridge.emit("player-closed", JSONObject().put("error", false).put("index", index).put("tuner", true).toString())
   }

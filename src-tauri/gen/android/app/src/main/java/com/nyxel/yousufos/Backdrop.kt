@@ -1,73 +1,113 @@
 package com.nyxel.yousufos
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Rect
+import android.graphics.Path
 import android.graphics.RectF
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
+import android.graphics.Shader
 import android.view.View
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * The interface's own page with the words taken off (wallpaper, side menu),
- * photographed for the native Live TV screen to stand on, so going from one to
- * the other doesn't show. Kept until something about it changes (key).
+ * What a native screen stands on: the wallpaper out of focus and the side menu,
+ * drawn here from what the interface sends (lib/native-ground.js), so it looks
+ * like the page it takes the place of. 3.3.0 photographed the page instead and
+ * kept the photo on the graphics chip, and a TV stopped responding when it did.
+ *
+ * o: {key, picture? (data: link, left out when it's here already), canvas,
+ *     rail: width of the shade behind the menu (0: none), items: [...]}
+ * An item: {box: [x, y, w, h, radius], color} | {text, x, y (middle), size, weight, color, align}
+ *        | {at: [x, y, w, h], view: [x, y, w, h], shapes: [{d, fill?, stroke?, width?}]}
  */
 object Backdrop {
   @Volatile var key = ""
     private set
-  @Volatile var picture: Bitmap? = null
-    private set
+  @Volatile private var picture: Bitmap? = null
+  @Volatile private var ops: List<(Canvas) -> Unit> = emptyList()
+  @Volatile private var plain = Color.BLACK
 
-  fun take(a: MainActivity, k: String, done: () -> Unit) {
-    if (k == key && picture != null) return done()
-    val v = a.window.peekDecorView()
-    if (Build.VERSION.SDK_INT < 26 || v == null || v.width == 0) return done()
-    val web = a.web ?: return done()
-    var asked = false
-    val shoot = { if (!asked) { asked = true; shoot(a, v, k, done) } }
-    // Once the page without its words is really on the screen, not just asked for.
-    web.postVisualStateCallback(android.os.SystemClock.uptimeMillis(), object : android.webkit.WebView.VisualStateCallback() {
-      override fun onComplete(id: Long) { web.postDelayed(shoot, 50) }
-    })
-    web.postDelayed(shoot, 400)
-  }
+  private fun color(s: String, d: Int) = try { Color.parseColor(s) } catch (_: Exception) { d }
 
-  private fun shoot(a: MainActivity, v: View, k: String, done: () -> Unit) {
-    if (Build.VERSION.SDK_INT < 26) return done()
-    val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-    try {
-      PixelCopy.request(a.window, b, { r ->
-        if (r == PixelCopy.SUCCESS) {
-          // On the graphics side: drawing it costs next to nothing.
-          picture = b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
-          key = k
-        }
-        done()
-      }, Handler(Looper.getMainLooper()))
-    } catch (_: Exception) {
-      done()
+  /** Reads all of it; called off the UI thread. */
+  fun set(ctx: android.content.Context, o: JSONObject) {
+    plain = color(o.optString("canvas"), 0xFF07080B.toInt())
+    val k = o.optString("key")
+    val data = o.optString("picture")
+    if (k != key || k.isEmpty()) {
+      picture = if (!data.startsWith("data:")) null else try {
+        val b = android.util.Base64.decode(data.substring(data.indexOf(',') + 1), android.util.Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(b, 0, b.size)
+      } catch (_: Exception) {
+        null
+      }
+      key = if (picture == null) "" else k
     }
+    val W = ctx.resources.displayMetrics.widthPixels.toFloat()
+    val H = ctx.resources.displayMetrics.heightPixels.toFloat()
+    val list = ArrayList<(Canvas) -> Unit>()
+    val rail = o.optDouble("rail", 0.0).toFloat()
+    if (rail > 0) {
+      val rtl = o.optBoolean("rtl")
+      val p = Paint().apply { shader = LinearGradient(if (rtl) W else 0f, 0f, if (rtl) W - rail else rail, 0f, 0x59000000, 0, Shader.TileMode.CLAMP) }
+      list.add { c -> if (rtl) c.drawRect(W - rail, 0f, W, H, p) else c.drawRect(0f, 0f, rail, H, p) }
+    }
+    val items = o.optJSONArray("items") ?: JSONArray()
+    for (i in 0 until items.length()) try { list.add(item(ctx, items.getJSONObject(i))) } catch (_: Exception) {}
+    ops = list
   }
 
-  fun set(b: Bitmap?, k: String) { picture = b; key = k }
+  private fun f(a: JSONArray, i: Int) = a.getDouble(i).toFloat()
+  private fun item(ctx: android.content.Context, o: JSONObject): (Canvas) -> Unit {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    o.optJSONArray("box")?.let { b ->
+      p.color = color(o.getString("color"), 0)
+      val r = RectF(f(b, 0), f(b, 1), f(b, 0) + f(b, 2), f(b, 1) + f(b, 3))
+      val k = minOf(f(b, 4), r.width() / 2, r.height() / 2)
+      return { c -> c.drawRoundRect(r, k, k, p) }
+    }
+    if (o.has("text")) {
+      p.color = color(o.getString("color"), 0)
+      p.textSize = o.getDouble("size").toFloat()
+      p.typeface = Fonts.get(ctx, true)[if (o.optInt("weight") >= 700) 2 else if (o.optInt("weight") >= 550) 1 else 0]
+      p.textAlign = Paint.Align.CENTER
+      val s = o.getString("text"); val x = o.getDouble("x").toFloat(); val y = o.getDouble("y").toFloat() - (p.ascent() + p.descent()) / 2
+      return { c -> c.drawText(s, x, y, p) }
+    }
+    val at = o.getJSONArray("at"); val v = o.getJSONArray("view"); val shapes = o.getJSONArray("shapes")
+    val m = android.graphics.Matrix().apply {
+      setTranslate(-f(v, 0), -f(v, 1))
+      postScale(f(at, 2) / f(v, 2), f(at, 3) / f(v, 3))
+      postTranslate(f(at, 0), f(at, 1))
+    }
+    val k = f(at, 2) / f(v, 2)
+    val parts = (0 until shapes.length()).flatMap { i ->
+      val s = shapes.getJSONObject(i)
+      val path = try { Path(androidx.core.graphics.PathParser.createPathFromPathData(s.getString("d"))).apply { transform(m) } } catch (e: Exception) { return@flatMap emptyList() }
+      listOfNotNull(
+        s.optString("fill").ifEmpty { null }?.let { path to Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(it, 0) } },
+        s.optString("stroke").ifEmpty { null }?.let { path to Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(it, 0); style = Paint.Style.STROKE; strokeWidth = s.optDouble("width", 2.0).toFloat() * k; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND } },
+      )
+    }
+    return { c -> for ((path, paint) in parts) c.drawPath(path, paint) }
+  }
 
-  /** The piece of it under this view, wherever the view is on the screen. */
-  class Piece(ctx: android.content.Context, private val x: Int, private val y: Int, private val plain: Int) : View(ctx) {
+  /** The part of it under this view, wherever the view is on the screen. */
+  class Piece(ctx: android.content.Context, private val x: Int, private val y: Int) : View(ctx) {
     private val p = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val from = Rect()
-    private val to = RectF()
+    private val whole = RectF(0f, 0f, resources.displayMetrics.widthPixels.toFloat(), resources.displayMetrics.heightPixels.toFloat())
     override fun onDraw(c: Canvas) {
-      val b = picture ?: return c.drawColor(plain)
-      val d = resources.displayMetrics
-      val kx = b.width.toFloat() / d.widthPixels
-      val ky = b.height.toFloat() / d.heightPixels
-      from.set((x * kx).toInt(), (y * ky).toInt(), ((x + width) * kx).toInt(), ((y + height) * ky).toInt())
-      to.set(0f, 0f, width.toFloat(), height.toFloat())
-      c.drawBitmap(b, from, to, p)
+      c.save()
+      c.clipRect(0, 0, width, height)
+      c.translate(-x.toFloat(), -y.toFloat())
+      c.drawColor(plain)
+      picture?.let { c.drawBitmap(it, null, whole, p) }
+      for (d in ops) d(c)
+      c.restore()
     }
   }
 }

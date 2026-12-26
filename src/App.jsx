@@ -37,7 +37,7 @@ import { useCounting, zapped } from "./fun/stats";
 import { useFamily } from "./lib/family";
 import { dueMatches, matchName } from "./lib/matches";
 import ReportBug from "./components/ReportBug";
-import { findAnswer, freezeClip, step, useClips } from "./lib/help";
+import { findAnswer, freezeClip, step, useClips, lastHang } from "./lib/help";
 import { inFront, panelActions, watchChannel } from "./lib/panel-actions";
 import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
@@ -1174,6 +1174,18 @@ export default function App() {
   useEffect(() => step(`Page: ${page}`), [page]);
   useEffect(() => step(toast && `Shown: ${toast}`), [toast]);
   useEffect(() => step(jellyfin ? "Jellyfin opened" : ""), [jellyfin]);
+
+  // It stopped responding and was started again. If the native Live TV was open,
+  // this version goes on with the older page, so it can't happen twice in a row.
+  useEffect(() => {
+    if (!loaded || !isAndroid()) return;
+    const h = lastHang();
+    if (!h?.at || h.at <= (settings.hangSeen || 0)) return;
+    const live = h.where === "livetv";
+    update({ hangSeen: h.at, ...(live ? { iptv: { nativeOff: __APP_VERSION__ } } : {}) });
+    setTimeout(() => setToast(live ? t("Live TV stopped responding, so YousufOS was started again with the older Live TV page.") : t("YousufOS stopped responding and was started again.")), 1500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
 
   // ---- Phone remote / admin panel ----------------------------------------
   useAdminServer(settings.admin);

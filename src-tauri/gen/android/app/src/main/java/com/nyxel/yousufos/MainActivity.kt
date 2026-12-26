@@ -25,6 +25,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     Bridge.main = this
+    Watch.start(this)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     // A remote or controller connected / disconnected: the interface updates its button hints.
     (getSystemService(INPUT_SERVICE) as android.hardware.input.InputManager).registerInputDeviceListener(object : android.hardware.input.InputManager.InputDeviceListener {
@@ -54,6 +55,7 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     web = webView
+    Watch.web(webView)
     webView.addJavascriptInterface(JsApi(this), "YousufAndroid")
     webView.settings.mediaPlaybackRequiresUserGesture = false
     webView.isFocusable = true

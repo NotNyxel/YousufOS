@@ -87,6 +87,19 @@ function saveClip() {
   });
 }
 
+/** The last time the TV app stopped responding and was started again (Watch.kt): {at, what, where, text}. */
+export function lastHang() {
+  try {
+    return JSON.parse(android().lastHang() || "null");
+  } catch {
+    return null;
+  }
+}
+function hang() {
+  const h = isAndroid() ? lastHang() : null;
+  return h && Date.now() - h.at < 3 * 86400000 ? `${new Date(h.at).toISOString()} · ${h.what}${h.where ? ` · ${h.where}` : ""}\n${h.text.slice(0, 1500)}` : "";
+}
+
 function details(s, where, before) {
   let tv = {};
   try {
@@ -101,6 +114,7 @@ function details(s, where, before) {
     ["Screen", where + (s.simple?.active ? " (Simple mode)" : "")],
     ["Layout", s.layout || "classic"],
     ["Last channel", s.iptv?.lastWatched?.name || ""],
+    ["Stopped responding", hang()],
     ["Speed test", speed ? [`${speed.fps} fps, longest pause ${speed.slow} ms`, speed.step && `press ${speed.step} ms, worst ${speed.worst} ms`, speed.opens && `pages ${Object.entries(speed.opens).map(([k, v]) => `${k} ${v}`).join(", ")} ms`, speed.gpu && `${speed.gpu}, WebView ${speed.web}, ×${speed.dpr}`, `effects ${s.effects}`].filter(Boolean).join("\n") : ""],
     ["Free memory", isAndroid() && android().freeMemory ? `${android().freeMemory()} MB` : ""],
     ["Buttons pressed", (before.keys || []).slice(-15).join("\n")],

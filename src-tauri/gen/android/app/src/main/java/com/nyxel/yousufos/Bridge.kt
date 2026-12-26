@@ -549,16 +549,12 @@ class JsApi(private val act: MainActivity) {
     val all = every.toString()
     val groups = o.optJSONArray("groups")?.toString() ?: "[]"
     o.remove("all"); o.remove("groups")
+    o.optJSONObject("ground")?.let { Backdrop.set(act, it) }
+    Watch.where = "livetv"
     ui {
       if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null) {
         Bridge.emit("browse-closed", JSONObject().put("to", "gone").toString())
         return@ui
-      }
-      Backdrop.take(act, o.optString("backdrop")) {
-      // Pressed on to something else in the meantime.
-      if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null) {
-        Bridge.emit("browse-closed", JSONObject().put("to", "gone").toString())
-        return@take
       }
       TunerActivity.all = all
       TunerActivity.groups = groups
@@ -569,13 +565,16 @@ class JsApi(private val act: MainActivity) {
         @Suppress("DEPRECATION")
         act.overridePendingTransition(0, 0)
       }
-      }
     }
   }
 
-  /** The page behind Live TV was photographed already and hasn't changed. */
+  /** The wallpaper behind native screens is here already. */
   @JavascriptInterface
-  fun tvBackdrop(key: String): Boolean = Backdrop.key == key && Backdrop.picture != null
+  fun hasGround(key: String): Boolean = key.isNotEmpty() && Backdrop.key == key
+
+  /** What YousufOS was doing when it last stopped responding (Watch.kt): {at, where, text} or "". */
+  @JavascriptInterface
+  fun lastHang(): String = Watch.last(act)
 
   /** One category's channels for it: {id, channels: [...] | null (still loading), text, action}. */
   @JavascriptInterface

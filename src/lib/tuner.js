@@ -70,8 +70,8 @@ const words = (t) => ({
 });
 const menuOf = (groups) => groups.map((g) => ({ label: g.label, ids: g.channels.filter((c) => c.tuner).map((c) => c.tuner.id) })).filter((g) => g.ids.length);
 
-/** Live TV as a native screen (Browse.kt): there on Android TV, unless switched off in Settings. */
-export const nativeLive = (settings) => isAndroid() && typeof android().tvBrowse === "function" && settings.iptv?.native !== false;
+/** Live TV as a native screen (Browse.kt): there on Android TV, unless switched off in Settings (nativeOff: it got stuck in that version). */
+export const nativeLive = (settings) => isAndroid() && typeof android().tvBrowse === "function" && settings.iptv?.native !== false && settings.iptv?.nativeOff !== __APP_VERSION__;
 
 const hex = (rgb) => "#" + rgb.trim().split(/[\s,]+/).slice(0, 3).map((n) => (+n || 0).toString(16).padStart(2, "0")).join("");
 /** A channel as the native list wants it. */
@@ -85,13 +85,13 @@ export const browseSources = (sources, every) => android().tvBrowseSources(JSON.
  * Opens it. sources: [{id, label, channels?}] (channels: only the dish's, known already);
  * custom: your own categories [{id, name, urls}].
  */
-export function openBrowse({ settings, t, lang, dir, locale, sources, source, every, groups, custom, proxy, keys, at, backdrop }) {
+export function openBrowse({ settings, t, lang, dir, locale, sources, source, every, groups, custom, proxy, keys, at, ground }) {
   const css = getComputedStyle(document.documentElement);
   const v = (k) => css.getPropertyValue(k).trim();
   const iptv = settings.iptv || {};
   android().tvBrowse(JSON.stringify({
     u: parseFloat(css.fontSize) * (window.devicePixelRatio || 1),
-    dir, lang, locale, at, backdrop,
+    dir, lang, locale, at, ground,
     colors: { canvas: v("--canvas"), ink: hex(v("--ink-rgb")), accent: v("--accent") },
     ourFont: !settings.uiFont || settings.uiFont === "manrope",
     clock24: !!settings.clock24,

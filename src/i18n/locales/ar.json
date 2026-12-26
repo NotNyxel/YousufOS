@@ -1761,5 +1761,7 @@
   "Picture only": "صورة فقط",
   "With sound": "مع الصوت",
   "Fast Live TV": "البث المباشر السريع",
-  "The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page.": "تعمل قائمة القنوات كتطبيق تلفاز مستقل، وتكبر الصورة الصغيرة لتصبح القناة. عند الإيقاف: الصفحة القديمة."
+  "The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page.": "تعمل قائمة القنوات كتطبيق تلفاز مستقل، وتكبر الصورة الصغيرة لتصبح القناة. عند الإيقاف: الصفحة القديمة.",
+  "Live TV stopped responding, so YousufOS was started again with the older Live TV page.": "توقف البث المباشر عن الاستجابة، فأُعيد تشغيل YousufOS مع صفحة البث المباشر القديمة.",
+  "YousufOS stopped responding and was started again.": "توقف YousufOS عن الاستجابة وأُعيد تشغيله."
 }

@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.3.1 · 26 December 2026
+
+- **Fixes the TV freezing when Live TV opens** (Android TV, 3.3.0). 3.3.0 photographed the page behind Live TV and kept the photo on the graphics chip; that's the one thing it did that no version before had, and it's gone. The native screen now draws its background and side menu itself. That also means no blink of the words the first time.
+- **YousufOS can't stay stuck any more** (Android TV). If the app or its page doesn't respond for 25 seconds, it notes what it was doing and starts itself again. If Live TV was open at the time, the older Live TV page is used until the next version. The note goes along with bug reports.
+
 ## 3.3.0 · 26 December 2026
 
 - **The wallpaper is back behind every page** on Android TV and wherever *Effects* is set to *Performance*: out of focus, dark enough to read on, and different with each photo. It's painted once per photo, so it costs the TV no more than the plain background that was there since 3.0.

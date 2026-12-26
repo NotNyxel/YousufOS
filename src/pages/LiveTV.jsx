@@ -15,6 +15,7 @@ import { formatTime } from "../lib/prayer";
 import { browseList, browseSources, hasTuner, nativeLive, openBrowse, playTuner, playerWords, tunerChannels } from "../lib/tuner";
 import { focusDefault, focusEl, pressKey } from "../lib/nav";
 import { android, currentStreamProxy, invoke, isAndroid, isTauri, listen, nowPlayable, playExternal } from "../lib/platform";
+import { nativeGround } from "../lib/native-ground";
 import { keyLabel, useRemote } from "../lib/remote";
 import { useI18n } from "../lib/settings-store";
 
@@ -474,25 +475,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           ],
     [native, query, sources, t],
   );
-  const openNative = async () => {
+  const openNative = () => {
     if (upNow.current || paused || typing || document.querySelector("[data-nav-scope], [data-speed]")) return;
     upNow.current = true;
     onPlayingChange?.(true);
     const at = measure(dir === "rtl");
-    // The page without its words, for the native screen to stand on: photographed once.
-    const root = document.documentElement;
-    const backdrop = [settings.theme, settings.accent, settings.effects, settings.uiScale, root.dataset.layout, root.dataset.backdrop, root.dataset.wall, lang, !!settings.fun?.sky, !!settings.sleep, [...document.querySelectorAll("[data-sidebar] [data-page]")].map((e) => e.dataset.page)].join("|");
-    if (!android().tvBackdrop?.(backdrop)) {
-      // The side menu closes first.
-      const moving = document.querySelector("[data-sidebar]")?.getAnimations?.({ subtree: true }) || [];
-      await Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 260))]);
-      root.dataset.bare = "";
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))));
-      if (!upNow.current) return delete root.dataset.bare;
-    }
     setUp(true);
     openBrowse({
-      at, backdrop,
+      at, ground: nativeGround(),
       settings, t, lang, dir, locale, sources: nativeSources, source: listKey, every: satChannels, proxy: currentStreamProxy(),
       groups: sources.filter((s) => s.sat || s.mine).map((s) => ({ label: t(s.label), channels: s.channels })),
       custom: custom.map((c) => ({ id: c.id, name: c.name, urls: (mySources.find((m) => m.id === `my:${c.id}`)?.channels || []).map((x) => x.url) })),
@@ -568,7 +558,6 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       }),
       listen("browse-closed", ({ to }) => {
         upNow.current = false;
-        delete document.documentElement.dataset.bare;
         setUp(false);
         onPlayingChange?.(false);
         if (to === "search") setTyping(true);
@@ -584,7 +573,6 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   useEffect(
     () => () => {
       if (upNow.current) android().tvBrowseClose();
-      delete document.documentElement.dataset.bare;
       upNow.current = false;
     },
     [],

@@ -25,7 +25,7 @@ import { focusEl } from "../lib/nav";
 import { BUILTIN_VOICES, deviceVoices, speakDua } from "../lib/dua-voice";
 import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalog";
 import { SAT_CATEGORIES } from "../lib/satellite";
-import { hasTuner } from "../lib/tuner";
+import { hasTuner, nativeLive } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
 import FunSection from "./SettingsFun";
 import RemoteButtons from "./RemoteButtons";
@@ -505,7 +505,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           </>
         )}
         {isAndroid() && typeof android().tvBrowse === "function" && (
-          <ToggleRow label="Fast Live TV" hint="The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page." value={settings.iptv.native !== false} onChange={(v) => update("iptv.native", v)} />
+          <ToggleRow label="Fast Live TV" hint="The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page." value={nativeLive(settings)} onChange={(v) => update({ iptv: { native: v, nativeOff: "" } })} />
         )}
         {isAndroid() && (
           <OptionRow label="Live preview in Live TV" value={settings.iptv.preview || "picture"} onChange={(v) => update("iptv.preview", v)}

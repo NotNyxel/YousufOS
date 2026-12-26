@@ -112,9 +112,6 @@ body.show-cursor #root {
    it draw the whole screen 60 times a second, and every see-through layer is
    the whole screen once more. So here nothing moves by itself, pages open at
    once on a plain ground, and shadows (blurred anew at every step) are left out. */
-/* Live TV's page is being photographed without its words (LiveTV.jsx, Backdrop.kt). */
-[data-bare] [data-clock],
-[data-bare] [data-open-live] > * { visibility: hidden; }
 .fx-performance .fade-up,
 .fx-performance .page-in { animation: none; }
 .fx-performance .breathe,

@@ -647,7 +647,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
   // Last, once everything above it has been made.
   init {
     layoutDirection = if (rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-    addView(Backdrop.Piece(context, 0, 0, canvasColor), LayoutParams(MATCH, MATCH))
+    addView(Backdrop.Piece(context, 0, 0), LayoutParams(MATCH, MATCH))
     read(o.optJSONArray("sources") ?: JSONArray(), all)
     at = sources.indexOfFirst { it.id == o.optString("source") }.coerceAtLeast(0)
 
