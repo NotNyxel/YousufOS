@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { invoke, isAndroid, isTauri, listen, playExternal } from "./platform";
 import { quickChannels, allChannels, matchChannels } from "./channels";
 import { makeBackup, backupName, readBackup } from "./backup";
-import { checkUpdate, installUpdate, CURRENT } from "./updates";
+import { checkUpdate, CURRENT } from "./updates";
+import { startUpdate } from "./update-store";
 import { notifyPhones } from "./notify";
 import { LAYOUTS } from "../layouts";
 import { makeT } from "../i18n";
@@ -263,7 +264,7 @@ export function useAdminBridge(ctx) {
           const r = await checkUpdate(s.updates);
           if (!r.available) return { error: r.error || "No update available." };
           c.toast(t("Downloading the update…"));
-          installUpdate(s.updates, r.release).catch((e) => c.toast(String(e)));
+          startUpdate(s.updates, r.release).catch((e) => c.toast(String(e)));
           return { ok: true };
         }
         case "admin.devices":

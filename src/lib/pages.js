@@ -14,6 +14,7 @@ const LOADERS = {
   cameras: () => import("../pages/Cameras"),
   games: () => import("../pages/Games"),
   setup: () => import("../components/SetupWizard"),
+  updates: () => import("../components/UpdatePage"),
   player: () => import("../components/TvPlayer"),
   jellyfin: () => import("../jellyfin/JellyfinApp"),
 };

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PartyPopper, Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search, FlaskConical } from "lucide-react";
+import { PartyPopper, Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search, FlaskConical, Download } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LockRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -27,6 +27,7 @@ import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalo
 import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { canFalcon, falconOn } from "../lib/falcon";
+import { useUpdates } from "../lib/update-store";
 import { keyLabel } from "../lib/remote";
 import FunSection from "./SettingsFun";
 import RemoteButtons from "./RemoteButtons";
@@ -83,6 +84,7 @@ const GROUPS = [
   {
     label: "This device",
     items: [
+      { id: "updates", label: "Updates", Icon: Download },
       { id: "system", label: "System", Icon: Cpu },
       { id: "experimental", label: "Experimental", Icon: FlaskConical },
     ],
@@ -140,6 +142,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
 
   // Finding a setting by name.
   const [asking, setAsking] = useState(false);
+  const fresh = useUpdates().phase === "available"; // a dot beside Updates
   const [query, setQuery] = useState("");
   const titles = Object.fromEntries(Object.entries(TITLES).filter(([id]) => id !== "tv" || isAndroid()).map(([id, l]) => [id, t(l)]));
   const openFound = (r) => {
@@ -566,6 +569,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         </>
       ),
     }),
+    ...(isTauri() && { updates: <UpdatesRows settings={settings} update={update} /> }),
     system: (
       <>
         {isAndroid() ? (<><StartupRow settings={settings} update={update} /><AndroidRows /><RemoteButtons settings={settings} update={update} /></>) : (<>
@@ -578,7 +582,6 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <OptionRow label="Browser for protected apps" hint="Google Chrome is needed for Netflix and Prime Video (DRM)" value={settings.browser} onChange={(v) => update("browser", v)}
           options={[{ value: "", label: "Automatic" }, { value: "google-chrome", label: "Google Chrome" }, { value: "chromium", label: "Chromium" }, { value: "microsoft-edge", label: "Edge" }]} />
         </>)}
-        {isTauri() && <UpdatesRows settings={settings} update={update} setStatus={setStatus} />}
         {isTauri() && <BackupRows settings={settings} replace={replaceSettings} setStatus={setStatus} />}
         {!isAndroid() && (<>
         <PcControlsList />
@@ -623,7 +626,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           {GROUPS.map((g) => (
             <div key={g.label}>
               <div className="px-[1.2rem] pb-[0.2rem] pt-[0.8rem] text-[0.85rem] font-bold uppercase tracking-[0.14em] text-ink-faint">{t(g.label)}</div>
-              {g.items.filter((s) => (s.id !== "tv" || isAndroid()) && (s.id !== "experimental" || canFalcon())).map(({ id, label, Icon }) => (
+              {g.items.filter((s) => (s.id !== "tv" || isAndroid()) && (s.id !== "experimental" || canFalcon()) && (s.id !== "updates" || isTauri())).map(({ id, label, Icon }) => (
             <button
               key={id}
               data-nav
@@ -643,6 +646,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
             >
               <Icon className="h-[1.5rem] w-[1.5rem]" strokeWidth={1.8} />
               {t(label)}
+              {id === "updates" && fresh && <span className="ms-auto h-[0.8rem] w-[0.8rem] rounded-full bg-accent" />}
             </button>
               ))}
             </div>

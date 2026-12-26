@@ -24,7 +24,8 @@ import { normalizeServer } from "./jellyfin/api";
 import MorningScreen from "./components/MorningScreen";
 import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/admin-bridge";
 import { notifyPhones } from "./lib/notify";
-import { checkUpdate, installUpdate, showUpdateHelp } from "./lib/updates";
+import { CURRENT, showUpdateHelp } from "./lib/updates";
+import { lookForUpdate, startUpdate } from "./lib/update-store";
 import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
@@ -577,6 +578,20 @@ export default function App() {
     window.addEventListener("yos-board", open);
     return () => window.removeEventListener("yos-board", open);
   }, []);
+  // ---- Updates: the page, and a word about it after one -------------------------
+  const [updates, setUpdates] = useState(false);
+  useEffect(() => {
+    const open = () => setUpdates(true);
+    window.addEventListener("yos-updates", open);
+    return () => window.removeEventListener("yos-updates", open);
+  }, []);
+  useEffect(() => {
+    if (!loaded || !isTauri() || settings.updates?.seen === CURRENT) return;
+    const was = settings.updates?.seen;
+    update("updates.seen", CURRENT);
+    if (was && settings.setup?.done !== false) setTimeout(() => setToast(t("YousufOS is now {version}. What's new: Settings → Updates", { version: CURRENT })), 6000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
   const before = settings.matches?.before ?? 15;
   const toPhones = !!settings.matches?.phones;
   useEffect(() => {
@@ -1420,7 +1435,7 @@ export default function App() {
     const every = isAndroid() ? 6 : 20;
     if (!isTauri() || !loaded || !u?.auto || Date.now() - (u.lastCheck || 0) < every * 3600000) return;
     update("updates.lastCheck", Date.now());
-    checkUpdate(u).then((r) => {
+    lookForUpdate(u).then((r) => {
       if (!r.available || r.latest === u.skip) return;
       if (isAndroid() && u.autoInstall !== false) {
         // Not in the middle of a video or the Adhan; the next check tries again.
@@ -1432,17 +1447,20 @@ export default function App() {
         // The download can take a while: if a video, another app or the Adhan is
         // on by then, the install waits until it's over.
         const busyNow = () => android().playerOpen() || document.hidden || !!document.querySelector("[data-adhan-screen]");
-        const whenFree = async (step) => {
-          while (step === "install" && busyNow()) await new Promise((ok) => setTimeout(ok, 20000));
+        const whenFree = async () => {
+          while (busyNow()) await new Promise((ok) => setTimeout(ok, 20000));
+          // Android closes YousufOS in a moment: this says why.
+          setUpdates(true);
+          await new Promise((ok) => setTimeout(ok, 1200));
         };
-        installUpdate(u, r.release, whenFree).catch((e) => {
+        startUpdate(u, r.release, whenFree).catch((e) => {
           // Never fail quietly: say what's wrong and how to fix it.
           if (e?.code === "permission") showUpdateHelp("permission");
           else showUpdateHelp("failed", String(e?.message || e));
         });
         return;
       }
-      setToast(t("YousufOS {version} is available: Settings → System → Updates", { version: r.latest }));
+      setToast(t("YousufOS {version} is available: Settings → Updates", { version: r.latest }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minute, loaded]);
@@ -1650,6 +1668,10 @@ export default function App() {
           }}
         />
       )}
+      {updates && <Page name="updates" settings={settings} update={update} onClose={() => {
+        setUpdates(false);
+        requestAnimationFrame(() => restoreMain());
+      }} />}
       {board && <FamilyBoard settings={settings} update={update} matches={family.matches} now={minuteNow} onClose={() => setBoard(false)}
           onWatch={(ch) => {
             setBoard(false);

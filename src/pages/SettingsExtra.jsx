@@ -2,20 +2,21 @@
 // morning screen, picture-in-picture, updates and backups.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Bug, Download, Globe, MessageCircle, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
+import { Bug, ChevronRight, Download, Globe, MessageCircle, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
 import CountryPicker from "../components/CountryPicker";
 import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
 import { ActionRow, OptionRow, SectionTitle, ToggleRow } from "../components/controls";
 import TextEntry from "../components/TextEntry";
-import { invoke, isAndroid, isTauri, isWindows, listen } from "../lib/platform";
+import { invoke, isAndroid, isTauri } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { keyLabel } from "../lib/remote";
 import { newTopic, notifyPhones } from "../lib/notify";
 import { discordUrl, enableReports, usePrivate } from "../lib/help";
 import PinPad from "../components/PinPad";
 import { makeBackup, backupName, readBackup } from "../lib/backup";
-import { checkUpdate, installUpdate, installStatus, showUpdateHelp, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
+import { installStatus, showUpdateHelp, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
+import { lookForUpdate, useUpdates } from "../lib/update-store";
 
 const newPin = () => {
   const a = new Uint32Array(1);
@@ -252,53 +253,30 @@ export function PipRows({ settings, update }) {
 }
 
 // ------------------------------------------------------------- updates
-export function UpdatesRows({ settings, update, setStatus }) {
+export function UpdatesRows({ settings, update }) {
   const { t } = useI18n();
   const u = settings.updates || {};
   const [editing, setEditing] = useState(null);
-  const [state, setState] = useState(null);
-  const check = async (cfg = u) => {
-    setState({ busy: true });
-    const r = await checkUpdate(cfg);
-    setState(r);
-    update("updates.lastCheck", Date.now());
-  };
-  const install = async () => {
-    if (!state?.release || state.busy) return;
-    setState({ ...state, busy: true });
-    try {
-      await installUpdate(u, state.release, (step) => setStatus(step === "download" ? t("Downloading the update…") : isAndroid() || isWindows() ? t("Installing the update…") : t("Installing: enter your password when asked")));
-    } catch (e) {
-      setState({ ...state, busy: false });
-      if (isAndroid()) showUpdateHelp(e?.code === "permission" ? "permission" : "failed", String(e?.message || e));
-      else setStatus(String(e));
-    }
-  };
-  // "Downloading: 42%" while an update comes in.
-  const [progress, setProgress] = useState(null);
-  useEffect(() => {
-    const off = listen("update-progress", (e) => setProgress(e?.total ? e : null));
-    return () => {
-      off.then((f) => f());
-    };
-  }, []);
-  const mb = (n) => Math.round(n / 1048576);
+  const state = useUpdates();
   const can = isAndroid() ? installStatus() : null;
-  const status = progress && progress.done < progress.total && (state?.busy || !state)
-    ? t("Downloading: {p}% ({done} of {total} MB)", { p: Math.floor((progress.done / progress.total) * 100), done: mb(progress.done), total: mb(progress.total) })
-    : state?.busy
-    ? t("Checking…")
-    : state?.error
-      ? state.error
-      : state?.available
-        ? t("Version {version} is available", { version: state.latest })
-        : state
-          ? t("Up to date")
-          : t("This TV has {version}", { version: CURRENT });
+  const open = () => window.dispatchEvent(new Event("yos-updates"));
+  const status = state.phase === "download" && state.total
+    ? t("Downloading: {p}% ({done} of {total} MB)", { p: Math.floor((state.done / state.total) * 100), done: Math.round(state.done / 1048576), total: Math.round(state.total / 1048576) })
+    : state.phase === "install" ? t("Installing the update…")
+    : state.phase === "checking" ? t("Checking…")
+    : state.phase === "available" ? t("Version {version} is available", { version: state.latest })
+    : state.phase === "none" ? t("Up to date")
+    : t("This TV has {version}", { version: CURRENT });
   return (
     <>
-      <SectionTitle>Updates</SectionTitle>
-      <ActionRow label={state?.available ? "Install the update" : "Check for updates"} hint={status} Icon={state?.available ? Download : RefreshCw} onAction={state?.available ? install : () => check()} />
+      <button data-nav data-label={t("Updates")} data-hint={status} data-nav-default onClick={open} className="focus-row mb-[0.8rem] flex w-full items-center gap-[1.6rem] rounded-[1.4rem] bg-ink/8 px-[1.8rem] py-[1.5rem] text-start">
+        <span className="flex h-[4.4rem] w-[4.4rem] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">{state.phase === "available" ? <Download className="h-[2.2rem] w-[2.2rem]" /> : <RefreshCw className="h-[2.1rem] w-[2.1rem]" />}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[1.6rem] font-bold">{state.phase === "available" ? t("A new version is here") : t("Updates and what's new")}</span>
+          <span className="dim-on-focus mt-[0.2rem] block text-[1.1rem] text-ink-dim">{status}</span>
+        </span>
+        <ChevronRight className="h-[1.8rem] w-[1.8rem] shrink-0 opacity-60 rtl:-scale-x-100" />
+      </button>
       <ToggleRow label="Check every day" value={u.auto !== false} onChange={(v) => update("updates.auto", v)} />
       {isAndroid() && (
         <ToggleRow label="Install updates automatically" hint={t("New versions install by themselves (never during a video or the Adhan)")} value={u.autoInstall !== false} onChange={(v) => update("updates.autoInstall", v)} />
@@ -328,7 +306,7 @@ export function UpdatesRows({ settings, update, setStatus }) {
             update(`updates.${editing}`, val);
             setEditing(null);
             // Try it straight away so a wrong token or name shows up now.
-            check({ ...u, [editing]: val });
+            lookForUpdate({ ...u, [editing]: val });
           }}
         />
       )}

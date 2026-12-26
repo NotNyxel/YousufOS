@@ -2,7 +2,7 @@
 
 Every YousufOS release. Install a release on the TV laptop with
 `sudo apt install ./YousufOS_<version>_amd64.deb`, or let the TV update itself
-(Settings → System → Updates, from 1.7.0).
+(Settings → Updates, from 1.7.0).
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
@@ -391,7 +391,7 @@ For the laptop, Windows and Android TV.
 
 ### Updates (Android TV)
 - Updates no longer fail without a word. If the TV hasn't allowed YousufOS to install updates ("Install unknown apps" / "Unknown sources"), YousufOS shows what to do and opens the right setting. When Android asks for confirmation, the "Update" screen now opens properly (on some boxes, Xiaomi especially, it used to be blocked). If Android's normal installer refuses, **Install another way** uses Android's classic install screen.
-- Settings → System → Updates shows whether this TV can update YousufOS by itself.
+- Settings → Updates shows whether this TV can update YousufOS by itself.
 
 ### Live TV
 - **Many more channels**: the whole iptv-org catalogue plus the Free-TV list, which includes MBC 1, MBC 4, MBC 5, MBC Drama, MBC Bollywood and MBC Masr.
@@ -424,7 +424,7 @@ For the laptop and Android TV.
 - Every text box takes a real keyboard plugged into the TV or the PC: typing, space, Backspace and Enter (search, Jellyfin search, addresses, passwords, and Backspace / Enter in PIN boxes).
 
 ### Windows
-- **YousufOS for Windows**: each release now also has `YousufOS_<version>_x64-setup.exe`, for a Windows PC plugged into the TV. It updates itself from Settings → System → Updates (no password needed). Apps open in Chrome or Edge; Live TV uses the built-in player (install mpv for more channels).
+- **YousufOS for Windows**: each release now also has `YousufOS_<version>_x64-setup.exe`, for a Windows PC plugged into the TV. It updates itself from Settings → Updates (no password needed). Apps open in Chrome or Edge; Live TV uses the built-in player (install mpv for more channels).
 
 ### Wallpapers
 - Settings → Backgrounds → **Wallpapers from**: your country (from Settings → Location, detected or chosen), the UAE collection (built in, works offline), around the world (a new mix every day), one country you choose, several countries you choose, or your own images.
@@ -448,7 +448,7 @@ YousufOS on Android TV.
 - First install from a Windows PC with `scripts/install-android-tv.ps1`; see [docs/android-tv.md](docs/android-tv.md). It checks YousufOS works before making it the home screen, and `-Undo` brings the TV's own home screen back.
 
 ### Automatic updates
-- Android TVs install new versions by themselves (Android 12 and newer, after the install script; older TVs show Android's *Update* screen once). Never during a video or the Adhan. Settings → System → Updates → *Install updates automatically*.
+- Android TVs install new versions by themselves (Android 12 and newer, after the install script; older TVs show Android's *Update* screen once). Never during a video or the Adhan. Settings → Updates → *Install updates automatically*.
 - The YousufOS repository is now public (all rights reserved, see `LICENSE`), so TVs update without a GitHub token.
 
 ### Works offline
