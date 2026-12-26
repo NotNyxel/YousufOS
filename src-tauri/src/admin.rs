@@ -307,6 +307,17 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
             crate::share::live_stop(&who);
             Ok(json!({ "ok": true }))
         }
+        ("GET", "/api/reports") => Ok(crate::reports::all(&app)),
+        ("GET", "/api/reports/clip") => {
+            return match crate::reports::clip(&app, &query_value(query, "id").unwrap_or_default()) {
+                Some(b) => respond(req, 200, "video/mp4", b),
+                None => respond(req, 404, "text/plain", b"No clip".to_vec()),
+            };
+        }
+        ("POST", "/api/reports/delete") => {
+            crate::reports::delete(&app, args["id"].as_str().unwrap_or(""));
+            Ok(json!({ "ok": true }))
+        }
         ("GET", "/api/people") => {
             let mut r = ask_launcher_as(&app, "people.list", Value::Null, &who);
             r["watching"] = json!(crate::share::live_now());

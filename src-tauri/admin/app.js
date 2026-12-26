@@ -42,6 +42,7 @@
     system: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
     kb: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',
+    bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M7 13H3M21 13h-4M7 17l-3 2M17 17l3 2M7 10 4 8M17 10l3-2"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
     people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.400M18.5 15c1.700.8 2.700 2.500 3 5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -927,7 +928,7 @@
       };
       box.replaceChildren(
         h("h2", {}, "Family"),
-        lazy("Call button and Discord", () => [callBlock()]),
+        lazy("Bug reports and Discord", () => [callBlock()]),
         lazy("Settings lock", () => [lockBlock()]),
         h("h2", {}, "The TV"),
         ...lists,
@@ -958,17 +959,18 @@
   function callBlock() {
     const el = h("div");
     const c = home.call;
-    const name = h("input", { class: "short", type: "text", maxlength: "40", value: c.name, placeholder: "Grandma", dir: "auto", "aria-label": "Who's asking" });
+    const name = h("input", { class: "short", type: "text", maxlength: "40", value: c.name, placeholder: "Living room", dir: "auto", "aria-label": "This TV's name" });
     name.onchange = safe(async () => { await call("settings.set", { key: "help.name", value: name.value.trim() }); toast("Saved"); });
     const hook = h("input", { type: "url", placeholder: c.webhook ? "Saved. Paste a new one to replace it" : "https://discord.com/api/webhooks/…", "aria-label": "Discord webhook" });
     const dm = h("div");
-    const sw = toggle(c.on, "Call button", (value) => call("settings.set", { key: "help.call", value }));
+    const sw = toggle(c.on, "Bug reports", (value) => call("settings.set", { key: "help.call", value }));
     el.append(
       h("div", { class: "list" },
-        line("A “Call me” button on the TV", "Also for “something's not working”, with the details you need to fix it", sw),
-        line("Who's asking", "The name in the message", name),
+        line("Report a bug", "On the TV and on every phone (More, Report a bug). You get what went wrong and the details to fix it.", sw),
+        home.android ? line("The last 30 seconds of the screen", "Only YousufOS, never other apps, and nothing while a PIN or password is typed. Thrown away unless someone sends a report.", toggle(c.clips, "The last 30 seconds of the screen", (value) => call("settings.set", { key: "help.clips", value }))) : null,
+        line("This TV's name", "Shown in the report", name),
       ),
-      h("div", { class: "btns gap" }, h("button", { class: "btn small", onclick: safe(async () => { await call("panel.callTest"); toast("Open on the TV: press Call me there"); }) }, "Open it on the TV")),
+      h("div", { class: "btns gap" }, h("button", { class: "btn small", onclick: safe(async () => { await call("panel.reportTest"); toast("Look at the TV"); }) }, "Try it on the TV")),
       dm,
       h("details", { class: "small-group" }, h("summary", {}, "Post in a Discord server instead"),
         h("p", { class: "sub" }, "In Discord: the channel's settings, Integrations, Webhooks, Copy URL."),
@@ -1257,9 +1259,59 @@
     return root;
   }
 
+  // ------------------------------------------------------------- bug reports
+  function reportView() {
+    const text = h("textarea", { maxlength: "300", placeholder: "The picture froze when I changed the channel", dir: "auto", "aria-label": "What happened" });
+    const clip = toggle(true, "Send the last 30 seconds of the TV's screen", async () => {});
+    const send = h("button", { class: "btn primary", onclick: safe(async () => {
+      if (!text.value.trim()) return text.focus();
+      send.disabled = true;
+      try {
+        const r = await call("panel.report", { text: text.value, clip: clip.classList.contains("on") });
+        text.value = "";
+        toast(r.seconds && clip.classList.contains("on") ? `Sent, with the last ${r.seconds} seconds` : "Sent");
+      } finally {
+        send.disabled = false;
+      }
+    }) }, "Send the report");
+    return h("div", { class: "wrap" }, back("Report a bug"),
+      h("div", { class: "card" }, h("div", { class: "t" }, "What happened on the TV?"), h("div", { class: "gap" }, text),
+        home?.android ? h("div", { class: "field gap", style: "align-items:center" }, h("div", { class: "grow sub" }, "Send the last 30 seconds of the TV's screen"), clip) : null,
+        h("div", { class: "btns gap" }, send)),
+      h("p", { class: "muted" }, "Send it soon after it happens, so the clip shows it."));
+  }
+  function reportsView() {
+    const root = h("div", { class: "wrap" }, back("Bug reports"));
+    const body = h("div");
+    root.append(body);
+    const load = safe(async () => {
+      const { reports } = await api("/api/reports");
+      body.replaceChildren(...(reports.length ? reports.map((r) => {
+        const film = h("div");
+        const show = h("button", { class: "btn small primary", onclick: safe(async () => {
+          show.disabled = true;
+          const res = await fetch(`/api/reports/clip?id=${encodeURIComponent(r.id)}`, { headers: { "X-Token": token } });
+          if (!res.ok) throw new Error("The clip is gone");
+          film.replaceChildren(h("video", { class: "cam gap", controls: true, playsinline: true, autoplay: true, src: URL.createObjectURL(await res.blob()) }));
+          show.remove();
+        }) }, "Watch the clip");
+        return h("div", { class: "card report" },
+          h("div", { class: "t wraps", dir: "auto" }, r.problem),
+          h("div", { class: "sub" }, [r.by, new Date(r.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(", ")),
+          film,
+          h("div", { class: "btns gap" }, r.clip ? show : null, h("button", { class: "btn small danger", onclick: safe(async () => { await api("/api/reports/delete", { body: { id: r.id } }); load(); }) }, "Delete")),
+          h("details", {}, h("summary", {}, "Details"), ...(r.info || []).map(([k, v]) => h("div", { class: "info" }, h("div", { class: "d" }, k), h("div", { class: "pre", dir: "auto" }, v)))));
+      }) : [h("p", { class: "sub" }, "No reports yet. They come from Report a bug, on the TV or on a phone.")]));
+    });
+    load();
+    return root;
+  }
+
   // ------------------------------------------------------------- more
   const SUBS = {
     people: ["People", "Names, who can change the TV, who is watching what", "people", peopleView],
+    report: ["Report a bug", "Something's not working? Say what happened", "bug", reportView],
+    reports: ["Bug reports", "The last ten, with their clips", "doc", reportsView],
     files: ["Files", "Recordings and downloads", "files", filesView],
     system: ["System", "Memory, storage, temperature, recent events", "system", systemView],
     server: ["Server", "Docker, services, network", "server", serverView],
@@ -1267,7 +1319,7 @@
   function moreView() {
     if (sub) return SUBS[sub][3]();
     return h("div", { class: "wrap" }, header("More"),
-      h("div", { class: "list" }, ...Object.entries(SUBS).filter(([id]) => id === "people" || (!home?.basic && !(home?.android && id === "server"))).map(([id, [title, hint, ic]]) =>
+      h("div", { class: "list" }, ...Object.entries(SUBS).filter(([id]) => id === "people" || id === "report" || (!home?.basic && !(home?.android && id === "server"))).map(([id, [title, hint, ic]]) =>
         h("button", { class: "row link", onclick: () => { sub = id; render(); window.scrollTo(0, 0); } }, icon(ic), h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d wraps" }, hint)), icon("right")))),
       h("p", { class: "muted" }, `Connected to ${location.host}. To open this like an app: Share, then Add to Home Screen.`),
     );

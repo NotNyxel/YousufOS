@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Delete, Lock } from "lucide-react";
 import { focusDefault } from "../lib/nav";
+import { usePrivate } from "../lib/help";
 import { useI18n } from "../lib/settings-store";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"];
@@ -10,6 +11,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"];
 // onSubmit(pin) returns true when accepted, false to shake and try again.
 export default function PinPad({ title, hint, length = 4, onSubmit, onCancel, z = 95 }) {
   const { t } = useI18n();
+  usePrivate(); // never in a bug report's clip
   const [pin, setPin] = useState("");
   const [wrong, setWrong] = useState(false);
   const cancelRef = useRef(onCancel);

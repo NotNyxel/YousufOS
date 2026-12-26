@@ -24,6 +24,7 @@ mod gamepad;
 mod media;
 mod player;
 mod quran;
+mod reports;
 mod share;
 
 /// The streaming app (Chrome process) currently on screen.
@@ -413,7 +414,7 @@ pub(crate) fn stream_http() -> reqwest::Client {
     client
 }
 
-fn http() -> &'static reqwest::Client {
+pub(crate) fn http() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
@@ -1467,6 +1468,8 @@ pub fn run() {
             admin::admin_info,
             share::share_info,
             share::share_stop,
+            reports::report_add,
+            reports::report_send,
             media::media_jobs,
             media::record_start,
             media::job_stop,

@@ -49,11 +49,17 @@ export async function readBot(raw) {
 /** The page that adds the bot to a server. It asks for no permissions there. */
 export const inviteLink = (bot) => `https://discord.com/oauth2/authorize?client_id=${bot.app}&scope=bot&permissions=0`;
 
-/** Sends a direct message: {ok, channel, message} or {error}. */
-export async function sendDm(bot, body) {
+/** Sends a direct message: {ok, channel, message} or {error}. upload(url, headers, message): sends it with a file. */
+export async function sendDm(bot, body, upload) {
   const ch = await api(bot.token, "POST", "/users/@me/channels", { recipient_id: bot.user });
   if (!ch.ok) return { error: why(ch) };
-  const m = await api(bot.token, "POST", `/channels/${ch.data.id}/messages`, { ...body, allowed_mentions: { parse: [] } });
+  const path = `/channels/${ch.data.id}/messages`;
+  const message = { ...body, allowed_mentions: { parse: [] } };
+  if (upload) {
+    const r = await upload(API + path, [["Authorization", `Bot ${bot.token}`], ["User-Agent", AGENT]], message).catch(() => null);
+    if (r?.ok) return { ok: true, channel: ch.data.id, message: JSON.parse(r.text).id };
+  }
+  const m = await api(bot.token, "POST", path, message);
   return m.ok ? { ok: true, channel: ch.data.id, message: m.data.id } : { error: why(m) };
 }
 

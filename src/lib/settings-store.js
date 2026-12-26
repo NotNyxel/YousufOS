@@ -100,7 +100,7 @@ export const DEFAULTS = {
   simple: { active: false, tiles: ["tv:news", "app:youtube", "tv:quran"], start: "first", last: {} },
   // Android TV remote: functions chosen for buttons {id: {name, action}}.
   remote: { keys: {} },
-  // The "Call me" button: call = on, name = who's asking ("Grandma"), discord = a webhook's address.
+  // Bug reports: call = on (from when it was "Call me"), clips = with the last 30 seconds, name = this TV ("Grandma's TV"), discord = a webhook's address, bot = lib/discord.js.
   help: { call: false, name: "", discord: "" },
   // Speed test results: {version: {fps, slow, start, free}}.
   speed: {},

@@ -4,7 +4,7 @@ import { LAYOUTS } from "../layouts";
 import { DRAW } from "../layouts/drawings";
 import { allChannels, matchChannels, quickChannels } from "./channels";
 import { inviteLink, readBot, sendDm } from "./discord";
-import { discordUrl, enableCall } from "./help";
+import { canReport, discordUrl, enableReports, freezeClip, sendReport } from "./help";
 import { EVERY_DAY } from "./notes";
 import { android, invoke, isAndroid, listen, playExternal, playerCommand } from "./platform";
 import { satelliteChannels } from "./satellite";
@@ -53,7 +53,7 @@ function colours(s) {
 }
 
 /** Actions for useAdminBridge's `extra`. */
-export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, call, share, media }) {
+export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, report, where, share, media }) {
   const dish = () => (s.iptv?.show === "net" ? [] : satelliteChannels(tunerChannels().channels, s.iptv, lang));
   const favs = s.iptv?.favorites || [];
   const favUrls = new Set(favs.map((c) => c.url));
@@ -85,7 +85,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       notes: (s.notes?.list || []).map((n) => ({ id: n.id, text: t(n.text), time: n.time, days: n.days || EVERY_DAY, on: n.on !== false })),
       hidden: [...(s.iptv?.hiddenChannels || []).map((h) => ({ key: h.key, name: h.name })), ...deadList(s.iptv).map((h) => ({ key: h.key, name: h.name, dead: true }))],
       lock: { on: !!s.lock?.on, pin: s.lock?.pin || "", simple: !!s.lock?.simple },
-      call: { on: !!help.call, name: help.name || "", webhook: !!discordUrl(help.discord), topic: s.notify?.topic || "" },
+      call: { on: !!help.call, clips: help.clips !== false, name: help.name || "", webhook: !!discordUrl(help.discord), topic: s.notify?.topic || "" },
     }),
     "panel.go": ({ page }) => {
       if (!PAGES.includes(page)) return { error: "No such page" };
@@ -105,10 +105,20 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       showNote({ text: m, sound: true });
       return { ok: true };
     },
-    "panel.callTest": () => {
+    "panel.reportTest": () => {
       if (isAndroid()) android().toFront();
-      call();
+      report();
       return { ok: true };
+    },
+    // Someone reports from their phone: with the TV's last 30 seconds.
+    "panel.report": async ({ text, clip }, who) => {
+      const m = words(text, 300);
+      if (!m) return { error: "Write what happened first." };
+      if (!canReport(s)) return { error: "Bug reports are off. Someone with full control can turn them on: Settings, Bug reports." };
+      const before = freezeClip();
+      // Answered straight away: the clip takes longer than a phone waits.
+      sendReport(s, { problem: m, where: where(), before, clip: clip !== false && s.help.clips !== false && before.seconds > 0, by: personOf(s.admin, who).name }, t).then((r) => !r.sent && !r.saved && toast(t("It couldn't be sent")));
+      return { ok: true, seconds: before.seconds };
     },
 
     // ---------------------------------------------------- Simple mode
@@ -287,7 +297,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
     "discord.set": async ({ token }) => {
       const r = await readBot(token);
       if (r.error) return r;
-      enableCall(update, true);
+      enableReports(update, true);
       update("help.bot", () => r.bot);
       return { ok: true, name: r.bot.name, to: r.bot.userName, invite: inviteLink(r.bot) };
     },

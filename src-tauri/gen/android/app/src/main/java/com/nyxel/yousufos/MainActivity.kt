@@ -171,6 +171,7 @@ class MainActivity : TauriActivity() {
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
     Keys.noteDigit(event)
     Keys.seen(event, "app")
+    Recorder.key(event)
     if (event.keyCode == KeyEvent.KEYCODE_BACK) {
       if (event.action == KeyEvent.ACTION_DOWN) holdBack() else stopBack()
       if (event.action == KeyEvent.ACTION_DOWN && !first) return true // held: one Back, not twenty

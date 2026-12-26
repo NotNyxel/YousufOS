@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.8.0 · 26 December 2026
+
+**Report a bug** takes the place of *Call me*, and anyone can use it:
+
+- **With the last 30 seconds of the screen** (Android TV): a short video of what happened before the report, with the buttons that were pressed written on it.
+- **The details that help fix it** come along: version, TV, layout, last channel, buttons, pages opened and errors.
+- **From the TV or any paired phone.** Pick what's wrong or write it. On the TV it's in Settings → Phone & Remote, on a big button in Simple mode, or on a remote button; on a phone under More.
+- **It arrives in your Discord messages with the video**, and what you write back shows on the TV. The last ten are also on the phone panel: More → Bug reports.
+- **Private by design**: those seconds stay in memory and are thrown away unless someone sends a report. Other apps are never recorded, nor anything while a PIN or password is typed. The clip can be left out, or turned off altogether. Dish video may come out black.
+
+If *Call me* was on, *Report a bug* is on now, in the same places.
+
 ## 2.7.0 · 26 December 2026
 
 **Show anything from a phone on the TV** (the panel's Watch tab):

@@ -1,7 +1,9 @@
-// "Call me" and "something's not working": someone at the TV reaches the
-// family's phones, through ntfy, Discord (a direct message from your own bot,
-// or a webhook in a server), or all of them.
-import { android, isAndroid } from "./platform";
+// "Report a bug": what went wrong, the last 30 seconds of the screen (Android
+// TV) and the details needed to fix it. It goes to Discord (a direct message
+// from your own bot, or a webhook in a server) and to ntfy, and stays on the
+// phone panel: More -> Bug reports.
+import { useEffect } from "react";
+import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 import { newTopic } from "./notify";
 import { dmAnswer, sendDm } from "./discord";
 import { request } from "./request";
@@ -10,7 +12,7 @@ const base = (n) => (n?.server || "https://ntfy.sh").replace(/\/+$/, "");
 const seenTopic = (n) => `${n.topic}-seen`;
 
 /** What can be wrong, as big buttons on the TV. */
-export const PROBLEMS = ["No picture", "No sound", "A channel is missing", "It's slow or stuck", "The remote isn't working", "Something else"];
+export const PROBLEMS = ["No picture", "No sound", "A channel is missing", "It's slow or stuck", "The remote isn't working"];
 
 /** A Discord webhook's address, or "" when it isn't one (nothing else is ever posted to). */
 export function discordUrl(v) {
@@ -18,23 +20,74 @@ export function discordUrl(v) {
   return m ? m[0] : "";
 }
 
-export const canCall = (s) => !!s.help?.call && (!!s.help.bot?.token || !!discordUrl(s.help.discord) || !!s.notify?.topic);
+export const canReport = (s) => !!s.help?.call;
 
-// ------------------------------------------------------------ errors, for the report
-const errors = [];
+// ------------------------------------------------------------ what happened before
+const trail = []; // {at, text}
 // Links can hold keys and home addresses: only what went wrong is kept.
 const clean = (e) => String(e?.message || e || "").replace(/\b(https?|wss?|rtsp):\/\/\S+/gi, "[link]").replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "[address]").slice(0, 160);
+/** Notes a step ("Page: livetv") for the next report. */
+export function step(text) {
+  const x = clean(text);
+  if (!x || trail.at(-1)?.text === x) return;
+  trail.push({ at: Date.now(), text: x });
+  if (trail.length > 30) trail.shift();
+}
 export function watchErrors() {
-  const add = (e) => {
-    const m = clean(e);
-    if (m && errors.at(-1)?.m !== m) errors.push({ m, at: new Date() });
-    if (errors.length > 5) errors.shift();
-  };
-  window.addEventListener("error", (e) => add(e.error || e.message));
-  window.addEventListener("unhandledrejection", (e) => add(e.reason));
+  window.addEventListener("error", (e) => step(`Error: ${clean(e.error || e.message)}`));
+  window.addEventListener("unhandledrejection", (e) => step(`Error: ${clean(e.reason)}`));
 }
 
-function details(s, where) {
+// ------------------------------------------------------------ the clip
+const canClip = () => isAndroid() && !!android().clipFreeze;
+/** Keeps the last 30 seconds in memory while bug reports are on. */
+export function useClips(on) {
+  useEffect(() => {
+    if (!canClip()) return;
+    android().clipHide(false);
+    android().clipOn(!!on);
+  }, [on]);
+}
+let secrets = 0;
+/** While this is on screen (a PIN, a password), nothing is kept. */
+export function usePrivate(on = true) {
+  useEffect(() => {
+    if (!on || !canClip()) return;
+    if (secrets++ === 0) android().clipHide(true);
+    return () => {
+      // A moment later: the last picture mustn't catch it closing.
+      setTimeout(() => --secrets === 0 && android().clipHide(false), 700);
+    };
+  }, [on]);
+}
+/** Someone is starting a report: what came before it, {seconds, keys, steps}. */
+export function freezeClip() {
+  let c = {};
+  try {
+    if (canClip()) c = JSON.parse(android().clipFreeze() || "{}");
+  } catch {
+    /* without the clip */
+  }
+  const time = (ms) => new Date(ms).toLocaleTimeString("en-GB");
+  return { seconds: c.seconds || 0, keys: c.keys || [], steps: trail.slice(-12).map((x) => `${time(x.at)} ${x.text}`) };
+}
+export const dropClip = () => canClip() && android().clipDrop();
+/** The clip as a file on the TV, or null. */
+function saveClip() {
+  if (!canClip()) return Promise.resolve(null);
+  return new Promise((done) => {
+    const off = listen("clip-ready", (r) => finish(r?.path || null));
+    const timer = setTimeout(() => finish(null), 45000);
+    const finish = (path) => {
+      clearTimeout(timer);
+      off.then((f) => f());
+      done(path);
+    };
+    android().clipSave();
+  });
+}
+
+function details(s, where, before) {
   let tv = {};
   try {
     tv = isAndroid() ? JSON.parse(android().info()) : {};
@@ -46,49 +99,55 @@ function details(s, where) {
     ["YousufOS", __APP_VERSION__],
     ["Device", [tv.model, tv.release && `Android ${tv.release}`].filter(Boolean).join(" · ") || "Computer"],
     ["Screen", where + (s.simple?.active ? " (Simple mode)" : "")],
+    ["Layout", s.layout || "classic"],
     ["Last channel", s.iptv?.lastWatched?.name || ""],
     ["Speed test", speed ? `${speed.fps} fps, longest pause ${speed.slow} ms` : ""],
     ["Free memory", isAndroid() && android().freeMemory ? `${android().freeMemory()} MB` : ""],
-    ["App errors", errors.map((e) => `${e.at.toLocaleTimeString("en-GB")} ${e.m}`).join("\n") || "none"],
+    ["Buttons pressed", (before.keys || []).slice(-15).join("\n")],
+    ["What happened before", (before.steps || []).join("\n")],
   ].filter(([, v]) => v);
 }
-
-const fields = (s, where) => details(s, where).map(([name, value]) => ({ name, value: String(value).slice(0, 1000), inline: name !== "App errors" }));
+const LONG = new Set(["Buttons pressed", "What happened before"]);
 
 /**
- * Sends it everywhere that's set up. problem: one of PROBLEMS, or "" for
- * "please call me". Returns {sent, since, ntfy, dm, error}: give it to
- * findAnswer to hear whether someone saw it.
+ * Sends a report everywhere that's set up, and keeps it on the TV.
+ * {problem, where, before, clip, by?}. Returns {sent, saved, since, ntfy, dm,
+ * error}: give it to findAnswer to hear whether someone saw it.
  */
-export async function callFamily(s, problem, where, t) {
+export async function sendReport(s, { problem, where, before, clip, by }, t) {
   const { notify = {}, help = {} } = s;
-  const who = help.name?.trim();
-  const text = problem
-    ? `${who || t("Someone at the TV")}: ${t(problem)}`
-    : who ? t("{name} wants you to call", { name: who }) : t("Someone at the TV wants you to call");
+  const who = by || help.name?.trim();
+  const text = who ? `${who}: ${t(problem)}` : t(problem);
+  const info = details(s, where, before);
   const since = Math.floor(Date.now() / 1000) - 2;
+  const path = clip ? await saveClip() : null;
+  const id = isTauri() ? await invoke("report_add", { report: { at: Date.now(), problem: t(problem), by: who || "", info }, clip: path }).catch((e) => (console.warn("report", e), null)) : null;
+  const film = path && id;
+
+  const plain = text.replace(/[*_~`|\\]/g, "");
+  const embed = { color: 0xe8a33a, timestamp: new Date().toISOString(), fields: info.map(([name, value]) => ({ name, value: String(value).slice(-1000), inline: !LONG.has(name) })) };
+  // With the clip when there is one; without it if Discord doesn't take it.
+  const upload = film && (async (url, headers, message) => {
+    const [status, answer] = await invoke("report_send", { id, url, headers, message: JSON.stringify(message) });
+    return { ok: status >= 200 && status < 300, status, text: answer };
+  });
   const jobs = [];
-  if (help.bot?.token) {
-    const body = { content: `${problem ? "⚠️" : "📞"} **${text.replace(/[*_~`|\\]/g, "")}**\n${t("Write back here and it shows on the TV.")}` };
-    if (problem) body.embeds = [{ color: 0xe8a33a, timestamp: new Date().toISOString(), fields: fields(s, where) }];
-    jobs.push(sendDm(help.bot, body).then((r) => (r.ok ? { dm: r } : { error: r.error })));
+  if (help.bot?.token) jobs.push(sendDm(help.bot, { content: `🐞 **${plain}**\n${t("Write back here and it shows on the TV.")}`, embeds: [embed] }, upload).then((r) => (r.ok ? { dm: r } : { error: r.error })));
+  const url = discordUrl(help.discord);
+  if (url) {
+    // @everyone: that's what makes a phone ring. Nothing typed on the TV can mention anyone else.
+    const message = { username: "YousufOS", content: "@everyone 🐞", embeds: [{ ...embed, title: text.slice(0, 250) }], allowed_mentions: { parse: ["everyone"] } };
+    const post = () => request("POST", url, [["Content-Type", "application/json"]], JSON.stringify(message));
+    jobs.push((upload ? upload(url, [], message).then((r) => (r.ok ? r : post()), post) : post()).then((r) => r.ok && { webhook: true }));
   }
   if (notify.topic) {
     const seen = `${base(notify)}/${encodeURIComponent(seenTopic(notify))}/trigger?message=seen`;
-    const headers = [["Priority", "urgent"], ["Tags", problem ? "warning" : "telephone_receiver"], ["Click", seen]];
+    const headers = [["Priority", "urgent"], ["Tags", "lady_beetle"], ["Click", seen]];
     jobs.push(request("POST", `${base(notify)}/${encodeURIComponent(notify.topic)}`, headers, `${text}\n${t("Tap to show them that you saw this.")}`).then((r) => r.ok && { ntfy: true }));
-  }
-  const url = discordUrl(help.discord);
-  if (url) {
-    const embed = { title: text.slice(0, 250), color: problem ? 0xe8a33a : 0x4cb86a, timestamp: new Date().toISOString() };
-    if (problem) embed.fields = fields(s, where);
-    // @everyone: that's what makes a phone ring. Nothing typed on the TV can mention anyone else.
-    const body = JSON.stringify({ username: "YousufOS", content: `@everyone ${problem ? "⚠️" : "📞"}`, embeds: [embed], allowed_mentions: { parse: ["everyone"] } });
-    jobs.push(request("POST", url, [["Content-Type", "application/json"]], body).then((r) => r.ok && { webhook: true }));
   }
   const done = (await Promise.allSettled(jobs)).map((r) => r.value).filter(Boolean);
   const got = Object.assign({}, ...done);
-  return { sent: !!(got.dm || got.ntfy || got.webhook), since, ntfy: !!got.ntfy, dm: got.dm || null, error: got.error || "" };
+  return { sent: !!(got.dm || got.ntfy || got.webhook), saved: !!id, clip: !!film, since, ntfy: !!got.ntfy, dm: got.dm || null, error: got.error || "" };
 }
 
 /** Has anyone seen it? null, or {text}: what they wrote back ("" when they only tapped or reacted). */
@@ -109,7 +168,7 @@ async function wasSeen(notify, since) {
 }
 
 /** Turning the button on: with ntfy ready to use, whether or not other notifications are on. */
-export const enableCall = (update, on) => {
+export const enableReports = (update, on) => {
   if (on) update("notify", (n = {}) => ({ ...n, topic: n.topic || newTopic() }));
   update("help.call", on);
 };

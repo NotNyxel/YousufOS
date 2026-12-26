@@ -37,6 +37,7 @@ class KeyService : AccessibilityService() {
     val id = Keys.id(event)
     Keys.noteDigit(event)
     Keys.seen(event, "service")
+    if (Bridge.player != null || Bridge.tuner != null || Bridge.mainResumed) Recorder.key(event)
     if (Keys.testing) return false // only looking
     if (event.action == KeyEvent.ACTION_UP) {
       if (swallowUp != id) return false

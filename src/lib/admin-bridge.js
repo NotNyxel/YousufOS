@@ -8,7 +8,7 @@ import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
 import { notifyPhones } from "./notify";
 import { LAYOUTS } from "../layouts";
-import { discordUrl, enableCall } from "./help";
+import { discordUrl, enableReports } from "./help";
 import { THEMES } from "./themes";
 import { startupOptions } from "./simple";
 
@@ -89,10 +89,11 @@ export function settingsSchema(s, t) {
     },
     {
       id: "call", // the panel draws this one itself
-      title: t("Call button"),
+      title: t("Bug reports"),
       items: [
-        { key: "help.call", label: t("A button that asks you to call"), type: "toggle", value: !!s.help?.call },
-        { key: "help.name", label: t("Who's asking"), type: "text", value: s.help?.name || "" },
+        { key: "help.call", label: t("Report a bug"), type: "toggle", value: !!s.help?.call },
+        { key: "help.clips", label: t("Send the last 30 seconds of the screen"), type: "toggle", value: s.help?.clips !== false },
+        { key: "help.name", label: t("This TV's name"), type: "text", value: s.help?.name || "" },
         { key: "help.discord", label: t("Discord webhook"), hint: s.help?.discord ? t("Saved. Paste a new one to replace it.") : t("Discord → your server → Edit Channel → Integrations → Webhooks → Copy URL"), type: "text", value: "" },
       ],
     },
@@ -125,7 +126,7 @@ export const personOf = (admin, caller) => {
 // Everything a phone without full control may ask for.
 const FOR_EVERYONE = new Set([
   "status", "apps", "openApp", "cast", "channels", "playChannel", "pip", "pipStop", "sleep.set",
-  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me",
+  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report",
 ]);
 
 export function useAdminBridge(ctx) {
@@ -227,7 +228,7 @@ export function useAdminBridge(ctx) {
             update("help", (h = {}) => ({ ...h, discord: url, call: true }));
             return { ok: true };
           }
-          if (args.key === "help.call") enableCall(update, !!args.value);
+          if (args.key === "help.call") enableReports(update, !!args.value);
           else update(args.key, args.value);
           return { ok: true };
         }

@@ -1,7 +1,7 @@
 // Simple mode's home screen: the time, the next prayer and a few big buttons.
 // No sidebar and nothing to get lost in; Home always comes back here.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookOpenText, Heart, LayoutGrid, LoaderCircle, Newspaper, PhoneCall, Tv } from "lucide-react";
+import { BookOpenText, Bug, Heart, LayoutGrid, LoaderCircle, Newspaper, Tv } from "lucide-react";
 import { MosqueIcon } from "./icons";
 import HeroClock from "./HeroClock";
 import { logoClass, logoOf } from "../lib/apps";
@@ -21,11 +21,11 @@ function Face({ tile }) {
     if (own || logo) return <img src={own ? own.src : logo} alt="" draggable={false} className={own?.banner ? "h-full w-full object-cover" : own ? "h-[60%] object-contain" : `object-contain ${logoClass(tile.app)}`} />;
     return <LayoutGrid className="h-[6rem] w-[6rem]" strokeWidth={1.6} />;
   }
-  const Icon = tile.kind === "help" ? PhoneCall : tile.page ? (tile.page === "quran" ? BookOpenText : MosqueIcon) : ICONS[tile.cat] || Tv;
+  const Icon = tile.kind === "help" ? Bug : tile.page ? (tile.page === "quran" ? BookOpenText : MosqueIcon) : ICONS[tile.cat] || Tv;
   return <Icon className="h-[6.5rem] w-[6.5rem]" strokeWidth={1.6} />;
 }
 
-export default function SimpleHome({ now, settings, update, schedule, apps, go, onLaunch, onPlayingChange, onExit, onCall }) {
+export default function SimpleHome({ now, settings, update, schedule, apps, go, onLaunch, onPlayingChange, onExit, onReport }) {
   const { t, lang, locale } = useI18n();
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
@@ -58,7 +58,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
     if (busy) return;
     if (tile.app) return onLaunch(tile.app);
     if (tile.page) return go(tile.page);
-    if (tile.kind === "help") return onCall();
+    if (tile.kind === "help") return onReport();
     setBusy(tile.id);
     playingCat.current = tile.cat;
     try {

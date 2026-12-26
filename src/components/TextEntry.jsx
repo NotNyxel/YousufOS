@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Delete } from "lucide-react";
 import { focusDefault } from "../lib/nav";
 import { listen } from "../lib/platform";
+import { usePrivate } from "../lib/help";
 import { useI18n } from "../lib/settings-store";
 
 // Type with the remote / controller: an on-screen keyboard for short text
@@ -16,6 +17,7 @@ const ARABIC_ROWS = ["1234567890", "ضصثقفغعهخح", "جدشسيبلاتن
 
 export default function TextEntry({ title, hint, value, port, onSave, onClose, layout, arabic = false, secret = false, saveLabel }) {
   const { t } = useI18n();
+  usePrivate(); // never in a bug report's clip
   // The current address starts selected (like a text box): the first key replaces it.
   const [st, setSt] = useState({ text: value || "", selected: !!value });
   const { text, selected } = st;

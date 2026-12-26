@@ -2,7 +2,7 @@
 // morning screen, picture-in-picture, updates and backups.
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Globe, MessageCircle, PhoneCall, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
+import { Bug, Download, Globe, MessageCircle, KeyRound, RefreshCw, Save, Send, ShieldCheck, Sunrise, Trash2, Upload, Pencil } from "lucide-react";
 import CountryPicker from "../components/CountryPicker";
 import { findCountry } from "../lib/locations";
 import { proxyUrl } from "../lib/live-proxy";
@@ -12,7 +12,7 @@ import { invoke, isAndroid, isTauri, isWindows, listen } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { keyLabel } from "../lib/remote";
 import { newTopic, notifyPhones } from "../lib/notify";
-import { discordUrl, enableCall } from "../lib/help";
+import { discordUrl, enableReports, usePrivate } from "../lib/help";
 import PinPad from "../components/PinPad";
 import { makeBackup, backupName, readBackup } from "../lib/backup";
 import { checkUpdate, installUpdate, installStatus, showUpdateHelp, CURRENT, DEFAULT_REPO, repoName, cleanToken } from "../lib/updates";
@@ -40,7 +40,7 @@ function Note({ children }) {
 }
 
 // ------------------------------------------------------------- phone & remote
-// "Call me": a button on this TV that reaches the family's phones.
+// Bug reports from this TV, to the phones that look after it.
 function CallRows({ settings, update }) {
   const { t, lang } = useI18n();
   const [naming, setNaming] = useState(false);
@@ -48,11 +48,12 @@ function CallRows({ settings, update }) {
   const topicUrl = `${(notify.server || "https://ntfy.sh").replace(/\/+$/, "")}/${notify.topic}`;
   return (
     <>
-      <SectionTitle>Call button</SectionTitle>
-      <ToggleRow label="A button that asks you to call" hint="For “call me” or “something's not working”: your phone gets a notification" value={!!help.call} onChange={(v) => enableCall(update, v)} />
+      <SectionTitle>Bug reports</SectionTitle>
+      <ToggleRow label="Report a bug" hint="A button anyone can press when something goes wrong: your phone gets the details" value={!!help.call} onChange={(v) => enableReports(update, v)} />
       {help.call && (
         <>
-          <ActionRow label="Who's asking" hint={help.name || t("For example Grandma: shown on your phone")} Icon={Pencil} onAction={() => setNaming(true)} />
+          {isAndroid() && <ToggleRow label="Send the last 30 seconds of the screen" hint="Kept in memory and thrown away unless someone sends a report. Never other apps, and nothing while a PIN or password is typed" value={help.clips !== false} onChange={(v) => update("help.clips", v)} />}
+          <ActionRow label="This TV's name" hint={help.name || t("For example Living room: shown in the report")} Icon={Pencil} onAction={() => setNaming(true)} />
           <div className="mx-[1.5rem] my-[0.6rem] flex items-center gap-[2rem] rounded-[1.2rem] bg-white/[0.05] p-[1.4rem]">
             {notify.topic && <Qr text={topicUrl} size={9} />}
             <div className="min-w-0 text-[1.05rem] leading-relaxed text-ink-dim">
@@ -65,14 +66,14 @@ function CallRows({ settings, update }) {
             hint={help.bot?.token ? t("On: {name} messages {who}. Press to turn it off", { name: help.bot.name, who: help.bot.userName || "Discord" }) : t("A message from your own bot, and your reply shows on the TV. Set it up from the phone panel, on its Settings tab")}
             confirm={!!help.bot?.token} onAction={() => help.bot?.token && update("help.bot", null)} />
           <ActionRow label="Discord webhook" Icon={Globe}
-            hint={discordUrl(help.discord) ? t("On: calls and problems also go to your Discord. Press to turn it off") : t("Easiest from your phone: turn on the admin panel above, then paste it on its Settings tab")}
+            hint={discordUrl(help.discord) ? t("On: reports also go to your Discord server. Press to turn it off") : t("Easiest from your phone: turn on the admin panel above, then paste it on its Settings tab")}
             confirm={!!help.discord} onAction={() => help.discord && update("help.discord", "")} />
-          <ActionRow label="Try it" Icon={PhoneCall} onAction={() => window.dispatchEvent(new Event("yos-call"))} />
+          <ActionRow label="Report a bug now" Icon={Bug} onAction={() => window.dispatchEvent(new Event("yos-report"))} />
           <div className="px-[1.5rem] pt-[0.4rem] text-[1rem] leading-relaxed text-ink-faint">{t("Put it on the home screen in Settings → Simple mode → The big buttons, or on a remote button in Settings → System → Remote buttons.")}</div>
         </>
       )}
       {naming && (
-        <TextEntry title={t("Who's asking")} value={help.name} layout="text" arabic={lang === "ar"} onClose={() => setNaming(false)}
+        <TextEntry title={t("This TV's name")} value={help.name} layout="text" arabic={lang === "ar"} onClose={() => setNaming(false)}
           onSave={(v) => {
             update("help.name", v.trim().slice(0, 40));
             setNaming(false);
@@ -115,6 +116,7 @@ export function LockRows({ settings, update }) {
   );
 }
 export function PhoneSection({ settings, update, setStatus }) {
+  usePrivate(); // the PIN and the notification address
   const { t } = useI18n();
   const admin = settings.admin || {};
   const notify = settings.notify || {};

@@ -29,8 +29,8 @@ import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
-import CallFamily from "./components/CallFamily";
-import { findAnswer } from "./lib/help";
+import ReportBug from "./components/ReportBug";
+import { findAnswer, freezeClip, step, useClips } from "./lib/help";
 import { inFront, panelActions } from "./lib/panel-actions";
 import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
@@ -613,10 +613,15 @@ export default function App() {
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
   }, [lockReason]);
-  // ---- "Call me", and the optional lock on the settings ---------------------
-  const [calling, setCalling] = useState(false);
-  const [asked, setAsked] = useState(null); // sent, waiting for someone to answer
+  // ---- "Report a bug", and the optional lock on the settings ---------------------
   const [answer, setAnswer] = useState(null);
+  const [reporting, setReporting] = useState(null); // what was set aside: {seconds, keys, steps}
+  const report = useCallback(() => {
+    setAnswer(null);
+    setReporting((v) => v || freezeClip());
+  }, []);
+  useClips(!!settings.help?.call && settings.help.clips !== false);
+  const [asked, setAsked] = useState(null); // sent, waiting for someone to answer
   useEffect(() => {
     if (!asked) return;
     let alive = true;
@@ -627,20 +632,19 @@ export default function App() {
       if (!a || !alive) return;
       setAsked(null);
       // The message box is closed by now: shown over what's on, when there's something to read.
-      if (calling) setAnswer(a);
+      if (reporting) setAnswer(a);
       else if (a.text) setNotes((l) => [...l, { text: a.text, sound: true, when: new Date(), fire: `answer-${Date.now()}` }]);
-      else setToast(t("They saw your message"));
+      else setToast(t("They saw your report"));
     }, 8000);
     return () => {
       alive = false;
       clearInterval(id);
     };
-  }, [asked, calling, settings, t]);
+  }, [asked, reporting, settings, t]);
   useEffect(() => {
-    const open = () => setCalling(true);
-    window.addEventListener("yos-call", open);
-    return () => window.removeEventListener("yos-call", open);
-  }, []);
+    window.addEventListener("yos-report", report);
+    return () => window.removeEventListener("yos-report", report);
+  }, [report]);
   const lock = settings.lock || {};
   const locked = !!lock.on && !!lock.pin;
   const [unlocked, setUnlocked] = useState(false); // until the settings are left
@@ -697,7 +701,7 @@ export default function App() {
         }
         return;
       }
-      if (a === "call") setCalling(true);
+      if (a === "call") report();
       else if (a === "simple") {
         if (kidsOn) return;
         if (simpleOn && locked && lock.simple) setLeavePin(true);
@@ -947,6 +951,8 @@ export default function App() {
       }
       if (isAndroid()) {
         setLastApp(app);
+        step(`App: ${app.name}`);
+      step(`App: ${app.name}`);
         try {
           openAndroidApp(app);
         } catch (e) {
@@ -997,6 +1003,11 @@ export default function App() {
     setKids: (on) => setKidsRef.current(on),
     ringDoorbell: () => ringRef.current(null, true),
   }), [schedule.next, schedule.list, settings.reminders, settings.ramadan, settings.adhan.volume, settings.screensaver.mode, runDetect, rescanImages, setNotes, t]);
+
+  // Where people have been, for a bug report.
+  useEffect(() => step(`Page: ${page}`), [page]);
+  useEffect(() => step(toast && `Shown: ${toast}`), [toast]);
+  useEffect(() => step(jellyfin ? "Jellyfin opened" : ""), [jellyfin]);
 
   // ---- Phone remote / admin panel ----------------------------------------
   useAdminServer(settings.admin);
@@ -1071,7 +1082,8 @@ export default function App() {
           setJellyfin(null);
           go(to);
         },
-        call: () => setCalling(true),
+        report,
+        where: () => screen().title,
         media: () => media.current,
         share: {
           show: (v) => {
@@ -1229,7 +1241,7 @@ export default function App() {
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
   const pages = {
     home: simpleOn ? (
-      <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onCall={() => setCalling(true)} />
+      <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onReport={report} />
     ) : (
       loaded && (layout.load ? <Page key={layout.id} name={`home:${layout.id}`} onPlayingChange={setTvPlaying} {...common} {...homeProps} /> : <Home {...common} {...homeProps} />)
     ),
@@ -1384,7 +1396,7 @@ export default function App() {
           }}
         />
       )}
-      {calling && <CallFamily settings={settings} where={screen().title} answer={answer} onClose={() => setCalling(false)}
+      {reporting && <ReportBug settings={settings} before={reporting} where={screen().title} answer={answer} onClose={() => setReporting(null)}
           onSent={(sent) => {
             setAnswer(null);
             setAsked(sent);

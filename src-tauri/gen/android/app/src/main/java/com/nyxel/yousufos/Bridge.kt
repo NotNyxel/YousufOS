@@ -662,6 +662,23 @@ class JsApi(private val act: MainActivity) {
     return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)).toString()
   }
 
+  // ------------------------------------------------------------- the last 30 seconds, for a bug report
+  @JavascriptInterface
+  fun clipOn(on: Boolean) = ui { Recorder.set(on) }
+
+  /** Something private is on screen (a PIN, a password): nothing is kept meanwhile. */
+  @JavascriptInterface
+  fun clipHide(on: Boolean) { Recorder.hidden = on }
+
+  @JavascriptInterface
+  fun clipFreeze(): String = Recorder.freeze().toString()
+
+  @JavascriptInterface
+  fun clipSave() = Recorder.save(java.io.File(act.cacheDir, "reports"))
+
+  @JavascriptInterface
+  fun clipDrop() = Recorder.drop()
+
   /** Volume up/down (shows the TV's own volume bar). Returns the level 0-100. */
   @JavascriptInterface
   fun volume(step: Int): Int {

@@ -483,6 +483,7 @@ class TunerActivity : ComponentActivity() {
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    Recorder.key(event)
     Keys.noteDigit(event)
     val code = event.keyCode
     val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0

@@ -57,6 +57,7 @@ span.t, span.d { display: block; }
 .ico.on svg { fill: currentColor; }
 input:not([type=file]), select, textarea { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid transparent; background: var(--panel2); }
 .wrap > input[type=search], .gap > input[type=search] { background: var(--panel); }
+textarea { min-height: 120px; padding: 12px 14px; }
 input::placeholder { color: var(--faint); }
 input:focus, select:focus { border-color: var(--accent); outline: none; }
 .short { width: 150px !important; flex: none; }
@@ -139,7 +140,7 @@ input:focus, select:focus { border-color: var(--accent); outline: none; }
 .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .app { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; border-radius: 14px; font-weight: 700; font-size: 14px; text-align: center; padding: 8px; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
 .cams { display: grid; gap: 10px; }
-img.cam { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #0b0c10; }
+img.cam, video.cam { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #0b0c10; }
 
 .mark { display: inline-block; vertical-align: -2px; margin-inline-start: 7px; color: var(--accent); }
 .mark svg { width: 15px; height: 15px; fill: currentColor; }
@@ -164,6 +165,12 @@ img.cam { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; 
 .turn:disabled { background: var(--panel2); color: var(--faint); }
 .turn svg { width: 28px; height: 28px; }
 .stage input[type=range] { width: 100%; min-height: 30px; padding: 0; margin: 0; background: none; accent-color: var(--accent); }
+
+.report + .report { margin-top: 10px; }
+.report summary { padding: 0; min-height: 44px; color: var(--dim); font-size: 14.5px; }
+.info { padding: 6px 0; }
+.info .d { font-size: 13px; }
+.info .pre { white-space: pre-wrap; font-size: 14.5px; overflow-wrap: anywhere; }
 
 /* People */
 .face { width: 40px; height: 40px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 750; font-size: 18px; }

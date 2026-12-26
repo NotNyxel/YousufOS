@@ -401,6 +401,7 @@ class PlayerActivity : ComponentActivity() {
 
   // ------------------------------------------------------------- remote
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    Recorder.key(event)
     Keys.noteDigit(event)
     val code = event.keyCode
     val down = event.action == KeyEvent.ACTION_DOWN
