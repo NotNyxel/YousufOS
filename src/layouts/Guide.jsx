@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import PrayerWidget from "../components/PrayerWidget";
 import RamadanCard from "../components/RamadanCard";
+import FamilyStrip from "../components/FamilyStrip";
 import Weather from "../components/Weather";
 import { formatHijri, toHijri } from "../lib/hijri";
 import { formatTime } from "../lib/prayer";
@@ -11,7 +12,7 @@ import GuideList from "./GuideList";
 import { AppButton } from "./shared";
 import { useHomeTv } from "./useHomeTv";
 
-function Guide({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPlayingChange }) {
+function Guide({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPlayingChange, family }) {
   const { t, lang, locale } = useI18n();
   const { channels, dish, play } = useHomeTv({ settings, onPlayingChange, go });
   const mine = channels.length;
@@ -40,8 +41,9 @@ function Guide({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPl
         </div>
         <div className="[&>button]:w-full"><PrayerWidget schedule={schedule} now={now} clock24={settings.clock24} onOpen={() => go("prayer")} /></div>
         {ramadan && <RamadanCard info={ramadan} now={now} clock24={settings.clock24} onOpen={() => go("prayer")} />}
+        <FamilyStrip items={family} card="w-full" max={ramadan ? 1 : 2} />
         <div className="mt-auto grid grid-cols-2 gap-[1.1rem]">
-          {some.slice(0, ramadan ? 4 : 6).map((app) => (
+          {some.slice(0, (ramadan ? 4 : 6) - (family?.length ? 2 : 0)).map((app) => (
             <AppButton key={app.id} app={app} onLaunch={onLaunch} className="ring-out relative flex aspect-video items-center justify-center overflow-hidden rounded-[1rem] focus:z-10 focus:scale-[1.05]" />
           ))}
         </div>

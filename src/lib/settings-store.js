@@ -102,6 +102,9 @@ export const DEFAULTS = {
   remote: { keys: {} },
   // Bug reports: call = on (from when it was "Call me"), clips = with the last 30 seconds, name = this TV ("Grandma's TV"), discord = a webhook's address, bot = lib/discord.js.
   help: { call: false, name: "", discord: "" },
+  // The family board (lib/board.js) and the football teams the family follows (lib/matches.js).
+  board: { notes: [], shopping: [], birthdays: [] },
+  matches: { teams: [], before: 15, phones: false, channels: {} },
   // Speed test results: {version: {fps, slow, start, free}}.
   speed: {},
   // Settings behind a PIN (off unless turned on); simple: also to leave Simple mode.

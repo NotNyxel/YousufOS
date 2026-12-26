@@ -1,6 +1,7 @@
 // Discover: rows of things to watch, and the top of the screen tells you about
 // whatever is highlighted: the programme on that channel, the app, the story.
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import FamilyStrip from "../components/FamilyStrip";
 import Weather from "../components/Weather";
 import JellyfinHomeRow from "../jellyfin/HomeRow";
 import { formatHijri, toHijri } from "../lib/hijri";
@@ -12,7 +13,7 @@ import { useHomeTv } from "./useHomeTv";
 
 const CARD = "relative flex shrink-0 items-center justify-center overflow-hidden rounded-[1rem] ring-out focus:z-10 focus:scale-[1.05]";
 
-function Discover({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, ramadan, onPlayingChange }) {
+function Discover({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, ramadan, onPlayingChange, family }) {
   const { t, lang, locale } = useI18n();
   const { channels, programs, play } = useHomeTv({ settings, onPlayingChange, go });
   const news = useNews();
@@ -84,6 +85,7 @@ function Discover({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin
             <AppButton key={app.id} app={app} onLaunch={onLaunch} isDefault={i === 0} onFocus={() => look("app", app.id)} className={`${CARD} h-[7.6rem] w-[13.5rem]`} />
           ))}
         </Row>
+        <FamilyStrip items={family} className="!flex-row gap-[1.3rem] py-[0.6rem]" card="w-[27rem]" />
         {channels.length > 0 && (
           <Row title="On now">
             {channels.map((ch) => {

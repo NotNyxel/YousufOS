@@ -6,6 +6,14 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.9.0 · 26 December 2026
+
+- **The phone panel in Arabic.** It follows the phone's own language, right to left; More → Language changes it. Each phone has its own, whatever the TV uses.
+- **Family board**: a shopping list, notes and birthdays, added by anyone from the panel's new *Family* tab. What matters now shows on the home screen in every layout; OK opens the whole board, where the shopping can be ticked off with the remote. *Family board* can also go on a remote button.
+- **Football**: follow up to twelve teams (UAE, Saudi and the big European leagues, national teams) and see their next matches in the TV's own time. Before they start the TV says so: a window with a button to the channel you chose for that competition, or a line at the top while a channel or film is playing. Phones can be told too.
+- *Settings* moved under *More* on the phone panel, to make room for *Family*.
+- Messages over a satellite channel stay long enough to read.
+
 ## 2.8.2 · 26 December 2026
 
 - **One button, two jobs**: a remote button can be set to *Subtitles, hold for Simple mode* (Settings → System → Remote buttons). A quick press changes the subtitles while something plays; holding it for a second switches Simple mode, so nobody does that by accident. A subtitle button that was already set to Simple mode changes to this by itself.

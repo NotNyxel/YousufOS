@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import HeroClock from "../components/HeroClock";
 import PrayerWidget from "../components/PrayerWidget";
 import AppTile from "../components/AppTile";
+import FamilyStrip from "../components/FamilyStrip";
 import HadithCard from "../components/HadithCard";
 import QuranCard from "../components/QuranCard";
 import FocusApps from "../components/FocusApps";
@@ -10,7 +11,7 @@ import JellyfinHomeRow from "../jellyfin/HomeRow";
 import RamadanCard from "../components/RamadanCard";
 import { useI18n } from "../lib/settings-store";
 
-function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJellyfin, ramadan }) {
+function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJellyfin, ramadan, family }) {
   const { t } = useI18n();
   // Three switches in Settings → Home Screen (older configs used homeLayout).
   const showApps = settings.showApps ?? settings.homeLayout !== "quran";
@@ -40,6 +41,7 @@ function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJ
               {wallpaper.credit && <div className="mt-[0.15rem] max-w-[34rem] truncate text-[0.8rem] text-ink-faint">{t("Photo: {credit}", { credit: wallpaper.credit })}</div>}
             </div>
           )}
+          <FamilyStrip items={family} className="mt-[1.4rem]" card="w-[24rem]" />
         </div>
         {/* The Ramadan card hangs below the prayer widget without pushing the clock down. */}
         <div className="relative">

@@ -27,6 +27,8 @@ pub const PORT: u16 = 8686;
 
 const INDEX: &str = include_str!("../admin/index.html");
 const APP_JS: &str = include_str!("../admin/app.js");
+/// The panel's words in Arabic: {"English": "Arabic"}.
+const AR: &str = include_str!("../admin/ar.json");
 const STYLE: &str = include_str!("../admin/style.css");
 const MANIFEST: &str = include_str!("../admin/manifest.json");
 /// Plays Live TV in browsers that can't by themselves (from npm, like the launcher's own copy).
@@ -123,7 +125,7 @@ fn ask_launcher_as(app: &AppHandle, action: &str, args: Value, caller: &str) -> 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
     pending().lock().unwrap().insert(id, tx);
-    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "panel.home" | "panel.screen" | "panel.channels" | "discord.get" | "people.list" | "apps" | "channels" | "admin.devices" | "update.check") {
+    if !matches!(action, "status" | "jobs" | "schedule" | "settings.get" | "panel.home" | "panel.screen" | "panel.channels" | "board.get" | "match.get" | "match.teams" | "discord.get" | "people.list" | "apps" | "channels" | "admin.devices" | "update.check") {
         crate::log_line(&format!("Phone: {action}"));
     }
     let _ = app.emit("admin-call", json!({ "id": id, "action": action, "args": args, "caller": caller }));
@@ -176,6 +178,7 @@ fn handle(app: AppHandle, mut req: tiny_http::Request) {
     match path.as_str() {
         "/" | "/index.html" => return respond(req, 200, "text/html; charset=utf-8", INDEX.as_bytes().to_vec()),
         "/hls.js" => return respond(req, 200, "text/javascript; charset=utf-8", HLS_JS.as_bytes().to_vec()),
+        "/ar.js" => return respond(req, 200, "text/javascript; charset=utf-8", format!("window.YOS_AR={AR};").into_bytes()),
         "/app.js" => return respond(req, 200, "text/javascript; charset=utf-8", APP_JS.as_bytes().to_vec()),
         "/style.css" => return respond(req, 200, "text/css; charset=utf-8", STYLE.as_bytes().to_vec()),
         "/manifest.json" => return respond(req, 200, "application/manifest+json", MANIFEST.as_bytes().to_vec()),

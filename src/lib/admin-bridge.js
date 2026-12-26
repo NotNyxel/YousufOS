@@ -8,6 +8,7 @@ import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
 import { notifyPhones } from "./notify";
 import { LAYOUTS } from "../layouts";
+import { makeT } from "../i18n";
 import { discordUrl, enableReports } from "./help";
 import { THEMES } from "./themes";
 import { startupOptions } from "./simple";
@@ -127,6 +128,8 @@ export const personOf = (admin, caller) => {
 const FOR_EVERYONE = new Set([
   "status", "apps", "openApp", "cast", "channels", "playChannel", "pip", "pipStop", "sleep.set",
   "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report",
+  "board.get", "board.note", "board.noteDelete", "board.item", "board.itemDone", "board.clear", "board.birthday", "board.birthdayDelete",
+  "match.get", "match.teams", "match.follow", "match.set", "match.channel",
 ]);
 
 export function useAdminBridge(ctx) {
@@ -216,7 +219,7 @@ export function useAdminBridge(ctx) {
           return { ok: true };
         }
         case "settings.get":
-          return { groups: settingsSchema(s, t) };
+          return { groups: settingsSchema(s, args.lang === "ar" || args.lang === "en" ? makeT(args.lang) : t) };
         case "settings.set": {
           const allowed = settingsSchema(s, t).flatMap((g) => g.items.map((i) => i.key));
           if (!allowed.includes(args.key)) return { error: "Not allowed" };

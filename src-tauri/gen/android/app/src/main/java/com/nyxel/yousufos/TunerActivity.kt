@@ -395,7 +395,7 @@ class TunerActivity : ComponentActivity() {
     banner.animate().cancel()
     banner.alpha = 1f
     handler.removeCallbacks(hideBanner)
-    handler.postDelayed(hideBanner, 2500)
+    handler.postDelayed(hideBanner, maxOf(2500L, text.length * 130L)) // long enough to read
   }
 
   private fun step(by: Int) {

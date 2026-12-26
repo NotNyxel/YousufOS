@@ -12,6 +12,7 @@ const ACTIONS = [
   { value: "default", label: "Its usual function" },
   { value: "simple", label: "Simple mode on / off" },
   { value: "subs-simple", label: "Subtitles, hold for Simple mode" },
+  { value: "board", label: "Family board" },
   { value: "call", label: "Report a bug" },
   { value: "livetv", label: "Live TV" },
   { value: "layout", label: "Next layout" },

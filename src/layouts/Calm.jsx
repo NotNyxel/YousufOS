@@ -6,7 +6,7 @@ import { formatCountdown, formatTime } from "../lib/prayer";
 import { useI18n } from "../lib/settings-store";
 import { useHomeTv } from "./useHomeTv";
 
-function Calm({ now, settings, schedule, apps, onLaunch, go, eid, onPlayingChange, onSleep }) {
+function Calm({ now, settings, schedule, apps, onLaunch, go, eid, onPlayingChange, onSleep, family }) {
   const { t, lang, locale } = useI18n();
   const { channels, programs, play } = useHomeTv({ settings, onPlayingChange, go, limit: 3 });
   const usable = apps.filter((a) => !a.hidden);
@@ -28,6 +28,7 @@ function Calm({ now, settings, schedule, apps, onLaunch, go, eid, onPlayingChang
         {ch && word("tv", ch.name, () => play(ch), p?.now || t("Keep watching"), true)}
         {word("livetv", t("Live TV"), () => go("livetv"), "", !ch)}
         {some.map((a) => word(a.id, a.name, () => onLaunch(a)))}
+        {family?.length > 0 && word("family", t("Family board"), () => window.dispatchEvent(new Event("yos-board")), family[0].title)}
         {word("quran", t("Qur'an"), () => go("quran"))}
         {word("prayer", t("Prayer"), () => go("prayer"))}
         </div>

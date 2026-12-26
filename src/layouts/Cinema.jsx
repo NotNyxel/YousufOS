@@ -2,6 +2,7 @@
 // the next prayer, today's verse, the news), the apps in a dock, and rows below.
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
+import FamilyStrip from "../components/FamilyStrip";
 import Weather from "../components/Weather";
 import JellyfinHomeRow from "../jellyfin/HomeRow";
 import { ayahOfTheDay } from "../data/quran";
@@ -57,7 +58,7 @@ function Slides({ slides }) {
   );
 }
 
-function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, ramadan, onPlayingChange }) {
+function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, ramadan, onPlayingChange, family }) {
   const { t, lang, locale } = useI18n();
   const { channels, programs, play } = useHomeTv({ settings, onPlayingChange, go });
   const news = useNews();
@@ -92,6 +93,7 @@ function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, 
           <div className="text-[1.45rem] font-semibold text-ink">{now.toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" })}</div>
           <div className="mb-[0.3rem] mt-[0.1rem] text-[1.2rem] font-semibold text-accent">{formatHijri(toHijri(now, settings.prayer.hijriOffset), lang)}</div>
           {settings.showWeather !== false && <div className="flex justify-end"><Weather lat={settings.location.lat} lng={settings.location.lng} /></div>}
+          <FamilyStrip items={family} className="mt-[1.4rem] items-end" card="w-[24rem]" />
         </div>
       </div>
 

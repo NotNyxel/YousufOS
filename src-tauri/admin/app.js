@@ -44,6 +44,7 @@
     pause: '<path d="M8 5v14M16 5v14"/>',
     bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M7 13H3M21 13h-4M7 17l-3 2M17 17l3 2M7 10 4 8M17 10l3-2"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+    heart: '<path d="M12 20.5S3.5 15.5 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 6.5-8.5 11.5-8.5 11.5z"/>',
     people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.400M18.5 15c1.700.8 2.700 2.500 3 5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4 3.5"/>',
@@ -66,6 +67,25 @@
     s.innerHTML = ICONS[name] || ""; // constant markup above, never TV data
     return s;
   };
+  // ------------------------------------------------------------- languages
+  // English is written here; ar.js has the Arabic, sentence for sentence.
+  // T("Saved"), or T`Opening ${name}` (its key: "Opening {}").
+  let LANG = "en";
+  const DICT = window.YOS_AR || {};
+  function T(s, ...v) {
+    if (!s?.raw) return (LANG === "ar" && Object.hasOwn(DICT, s) && DICT[s]) || s;
+    let i = 0;
+    return T(s.join("{}")).replace(/\{(\d?)\}/g, (_, n) => String(v[n ? n - 1 : i++]));
+  }
+  function setLang(l) {
+    LANG = l === "ar" ? "ar" : "en";
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  }
+  setLang(store.get("lang") || (/^ar\b/i.test(navigator.language) ? "ar" : "en"));
+
+  // Words from this file are translated as they're drawn (what people typed isn't in the dictionary).
+  const SPOKEN = new Set(["placeholder", "aria-label", "alt"]);
   function h(tag, props, ...kids) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(props || {})) {
@@ -74,11 +94,11 @@
       else if (k === "style") el.style.cssText = v;
       else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
       else if (k === "value") el.value = v;
-      else el.setAttribute(k, v === true ? "" : v);
+      else el.setAttribute(k, v === true ? "" : SPOKEN.has(k) ? T(v) : v);
     }
     for (const c of kids.flat()) {
       if (c == null || c === false) continue;
-      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+      el.append(c instanceof Node ? c : document.createTextNode(T(String(c))));
     }
     return el;
   }
@@ -108,7 +128,7 @@
     const mm = Math.floor((s % 3600) / 60);
     return d ? `${d}d ${hh}h` : hh ? `${hh}h ${mm}m` : `${mm}m`;
   };
-  const fmtDate = (secs) => (secs ? new Date(secs * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
+  const fmtDate = (secs) => (secs ? new Date(secs * 1000).toLocaleString(LANG === "ar" ? "ar-AE-u-nu-latn" : [], { dateStyle: "medium", timeStyle: "short" }) : "");
 
   async function api(path, opts = {}) {
     const res = await fetch(path, {
@@ -126,7 +146,7 @@
     if (!res.ok || data?.error) throw new Error(data?.error || `HTTP ${res.status}`);
     return data;
   }
-  const call = (action, args) => api("/api/call", { body: { action, args } });
+  const call = (action, args) => api("/api/call", { body: { action, args: { ...args, lang: LANG } } });
   const key = (k) => {
     buzz();
     api("/api/key", { body: { key: k } }).catch((e) => toast(e.message, true));
@@ -143,7 +163,7 @@
   function pairView() {
     const digits = Array.from({ length: 6 }, (_, i) =>
       h("input", {
-        type: "text", inputmode: "numeric", maxlength: "1", autocomplete: "one-time-code", "aria-label": `Digit ${i + 1}`,
+        type: "text", inputmode: "numeric", maxlength: "1", autocomplete: "one-time-code", "aria-label": T`Digit ${i + 1}`,
         oninput: (e) => {
           e.target.value = e.target.value.replace(/\D/g, "").slice(-1);
           if (e.target.value && e.target.nextElementSibling) e.target.nextElementSibling.focus();
@@ -237,7 +257,7 @@
     return el;
   };
   const toggle = (on, label, act) => {
-    const b = h("button", { class: "toggle" + (on ? " on" : ""), role: "switch", "aria-checked": String(!!on), "aria-label": label });
+    const b = h("button", { class: "toggle" + (on ? " on" : ""), dir: "ltr", role: "switch", "aria-checked": String(!!on), "aria-label": label });
     b.onclick = async () => {
       const v = !b.classList.contains("on");
       const show = (x) => {
@@ -292,7 +312,7 @@
         const r = await call("panel.screen");
         shot.src = `data:image/jpeg;base64,${r.image}`;
         shot.hidden = false;
-        look.lastChild.textContent = "Look again";
+        look.lastChild.textContent = T("Look again");
       } finally {
         look.disabled = false;
       }
@@ -339,12 +359,12 @@
     const elsewhere = h("p", { class: "muted center" });
     follow(elsewhere, (s) => {
       elsewhere.hidden = s.front !== "other" || s.pressable;
-      elsewhere.textContent = "To use the arrows in other apps, turn on the button service on the TV: Settings → System → Remote buttons.";
+      elsewhere.textContent = T("To use the arrows in other apps, turn on the button service on the TV: Settings → System → Remote buttons.");
     });
     return h("div", { class: "wrap remote" },
       littleTv(),
       elsewhere,
-      h("div", { class: "cluster" }, rocker("Vol", "volup", "Volume up", "voldown", "Volume down"), pad, rocker("Ch", "prev", "Channel up", "next", "Channel down")),
+      h("div", { class: "cluster", dir: "ltr" }, rocker("Vol", "volup", "Volume up", "voldown", "Volume down"), pad, rocker("Ch", "prev", "Channel up", "next", "Channel down")),
       h("div", { class: "keys" }, k("back", "Back"), k("home", "Home"), k("menu", "Menu"), k("playpause", "Play"), home?.android ? k("mute", "Mute") : null),
       seg(list, first, (id) => { store.set("drawer", id); open(id); }),
       drawer,
@@ -355,7 +375,7 @@
     const n = (d) => h("button", { class: "num", onclick: () => key(String(d)) }, String(d));
     const c = (name, does) => h("button", { class: "colour " + name, onclick: () => key(name) }, h("i"), does);
     return h("div", {},
-      h("div", { class: "nums" }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n), h("span"), n(0), h("span")),
+      h("div", { class: "nums", dir: "ltr" }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n), h("span"), n(0), h("span")),
       h("div", { class: "colours" }, c("red", "Favourite"), c("green", "Subtitles"), c("yellow", "Sound"), c("blue", "Hide")),
       h("p", { class: "muted center" }, "The colour names are what they do while a channel plays."),
     );
@@ -375,13 +395,13 @@
 
   function sleepPane() {
     const note = h("p", { class: "sub" });
-    follow(note, (s) => (note.textContent = s.sleep == null ? "The sleep timer is off." : s.sleep === "end" ? "The TV sleeps when this video ends." : `The TV sleeps in about ${Math.max(1, s.sleep)} min.`));
+    follow(note, (s) => (note.textContent = T(s.sleep == null ? "The sleep timer is off." : s.sleep === "end" ? "The TV sleeps when this video ends." : T`The TV sleeps in about ${Math.max(1, s.sleep)} min.`)));
     const set = (minutes) => safe(async () => {
       await call("sleep.set", { minutes });
       refresh();
     });
     return h("div", {}, note, h("div", { class: "btns" },
-      ...[15, 30, 45, 60, 90].map((m) => h("button", { class: "btn small", onclick: set(m) }, `${m} min`)),
+      ...[15, 30, 45, 60, 90].map((m) => h("button", { class: "btn small", onclick: set(m) }, T`${m} min`)),
       h("button", { class: "btn small", onclick: set("end") }, "End of video"),
       h("button", { class: "btn small", onclick: set("off") }, "Turn off"),
     ));
@@ -402,10 +422,10 @@
         await call("panel.fav", { id: c.id });
         c.fav = !c.fav;
         mark.hidden = !c.fav;
-        star.textContent = c.fav ? "Remove from my channels" : "Add to my channels";
+        star.textContent = T(c.fav ? "Remove from my channels" : "Add to my channels");
       }) }, c.fav ? "Remove from my channels" : "Add to my channels");
       const el = h("div", { class: "row ch" },
-        h("button", { class: "ch-main", onclick: safe(async () => { await call("panel.watch", { id: c.id }); toast(`Opening ${c.name}`); soon(); }) },
+        h("button", { class: "ch-main", onclick: safe(async () => { await call("panel.watch", { id: c.id }); toast(T`Opening ${c.name}`); soon(); }) },
           c.number ? h("span", { class: "ch-no" }, c.number) : null,
           h("span", { class: "grow" },
             h("span", { class: "t", dir: "auto" }, c.name, mark),
@@ -413,19 +433,19 @@
             c.part != null ? h("span", { class: "bar" }, h("i", { style: `width:${+c.part}%` })) : null,
           ),
         ),
-        h("button", { class: "ico", "aria-label": `Watch ${c.name} on this phone`, onclick: () => watchHere(c.id) }, icon("phone")),
-        h("button", { class: "ico", "aria-label": `More for ${c.name}`, "aria-expanded": "false", onclick: (e) => {
+        h("button", { class: "ico", "aria-label": T`Watch ${c.name} on this phone`, onclick: () => watchHere(c.id) }, icon("phone")),
+        h("button", { class: "ico", "aria-label": T`More for ${c.name}`, "aria-expanded": "false", onclick: (e) => {
           const was = el.nextElementSibling?.classList.contains("ch-more") && el.nextElementSibling;
           e.currentTarget.setAttribute("aria-expanded", String(!was));
           if (was) return was.remove();
           el.after(h("div", { class: "row ch-more" },
-            c.next ? h("div", { class: "sub", dir: "auto" }, `Next: ${c.next}`) : null,
+            c.next ? h("div", { class: "sub", dir: "auto" }, T`Next: ${c.next}`) : null,
             h("div", { class: "btns" },
               star,
-              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async (e) => { await call("panel.tvFav", { id: c.id }); c.tvFav = !c.tvFav; e.target.textContent = c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"; }) }, c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"),
+              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async (e) => { await call("panel.tvFav", { id: c.id }); c.tvFav = !c.tvFav; e.target.textContent = T(c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"); }) }, c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"),
               c.dish ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("pip", { id: c.id }); toast("Small window on the TV"); soon(); }) }, "Small window"),
               c.dish || home?.android || home?.basic ? null : h("button", { class: "btn small", onclick: () => recordDialog(c, el.nextElementSibling) }, "Record"),
-              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("panel.hide", { id: c.id }); toast(`${c.name} is hidden. Bring it back in Settings.`); load(); }) }, "Hide this channel"),
+              home?.basic ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("panel.hide", { id: c.id }); toast(T`${c.name} is hidden. Bring it back in Settings.`); load(); }) }, "Hide this channel"),
             ),
           ));
         } }, icon("dots")),
@@ -439,7 +459,7 @@
       if (mine !== turn) return; // something newer was asked for
       const none = q.value ? "No channel by that name here." : from === "fav" ? "No channels yet. Find one, press its three dots, then Add to my channels." : "No channels here.";
       chans.replaceChildren(...(r.channels.length ? r.channels.map(row) : [h("div", { class: "row" }, h("div", { class: "grow d" }, none))]));
-      count.textContent = !q.value && r.total > r.channels.length ? `The first ${r.channels.length} of ${r.total}. Search to find the others.` : "";
+      count.textContent = T(!q.value && r.total > r.channels.length ? T`The first ${r.channels.length} of ${r.total}. Search to find the others.` : "");
     });
     let t;
     q.addEventListener("input", () => {
@@ -462,7 +482,7 @@
     load();
     safe(async () => {
       const ap = await call("apps");
-      apps.replaceChildren(...(ap.apps || []).map((a) => h("button", { class: "app", style: `background:${/^(#[0-9a-f]{3,8}|linear-gradient\([#0-9a-z%,.\s]+\))$/i.test(a.bg || "") ? a.bg : "#23262f"}`, onclick: safe(async () => { await call("openApp", { id: a.id }); toast(`Opening ${a.name}`); soon(); }) }, a.name)));
+      apps.replaceChildren(...(ap.apps || []).map((a) => h("button", { class: "app", style: `background:${/^(#[0-9a-f]{3,8}|linear-gradient\([#0-9a-z%,.\s]+\))$/i.test(a.bg || "") ? a.bg : "#23262f"}`, onclick: safe(async () => { await call("openApp", { id: a.id }); toast(T`Opening ${a.name}`); soon(); }) }, a.name)));
       if (!home?.basic && (await call("cameras.list")).cameras?.length) {
         camHead.hidden = false;
         loadCameras(cams);
@@ -616,16 +636,16 @@
     document.body.classList.add("watching");
     window.scrollTo({ top: 0 });
     const fail = (text) => {
-      note.textContent = text;
+      note.textContent = T(text);
       note.hidden = false;
     };
     video.addEventListener("playing", () => (note.hidden = true));
     try {
       const r = await api("/api/here", { body: { id } });
       if (!box.isConnected) return;
-      name.textContent = r.name;
+      name.textContent = T(r.name);
       if (r.swapped) toast("This is the internet version of that channel");
-      note.textContent = "Opening…";
+      note.textContent = T("Opening…");
       await loadHls().catch(() => {});
       if (!box.isConnected) return;
       if (window.Hls?.isSupported()) {
@@ -649,9 +669,150 @@
     }
   });
 
+  // ------------------------------------------------------------- family: notes, shopping, birthdays, football
+  const DATES = () => (LANG === "ar" ? "ar-AE-u-nu-latn" : undefined);
+  const inDays = (n) => (n === 0 ? T("Today") : n === 1 ? T("Tomorrow") : T`In ${n} days`);
+  function familyView() {
+    const root = h("div", { class: "wrap" }, header("Family"));
+    const board = h("div");
+    const games = h("div");
+    root.append(board, games);
+    const act = (action, args, then = load) => safe(async () => {
+      await call(action, args);
+      await then();
+    });
+    const entry = (placeholder, button, action, area) => {
+      const box = h("input", { type: "text", maxlength: "200", placeholder, dir: "auto", enterkeyhint: "done", "aria-label": placeholder });
+      const add = safe(async () => {
+        if (!box.value.trim()) return box.focus();
+        await call(action, { text: box.value });
+        await load();
+        document.querySelector(`[data-entry="${area}"] input`)?.focus(); // the next one
+      });
+      box.addEventListener("keydown", (e) => e.key === "Enter" && add());
+      return h("div", { class: "field", "data-entry": area }, box, h("button", { class: "btn primary", onclick: add }, button));
+    };
+    async function load() {
+      const b = await call("board.get");
+      const typed = board.querySelector("input:focus")?.value;
+      if (typed) return; // someone is writing: not under their fingers
+      const open = b.shopping.filter((x) => !x.done);
+      const got = b.shopping.filter((x) => x.done);
+      const item = (x) => h("button", { class: "row tick" + (x.done ? " done" : ""), "aria-pressed": String(x.done), onclick: act("board.itemDone", { id: x.id, done: !x.done }) }, h("i"), h("span", { class: "grow" }, h("span", { class: "t", dir: "auto" }, x.text), x.by ? h("span", { class: "d", dir: "auto" }, x.by) : null));
+      board.replaceChildren(
+        h("p", { class: "sub" }, "Everyone sees this on the TV's home screen."),
+        h("h2", {}, "Shopping list"),
+        entry("Milk, eggs, bread", "Add", "board.item", "shop"),
+        b.shopping.length ? h("div", { class: "list gap" }, ...open.map(item), ...got.map(item)) : h("p", { class: "muted" }, "Nothing to buy."),
+        got.length ? h("div", { class: "btns gap" }, h("button", { class: "btn small", onclick: act("board.clear") }, "Remove what's bought")) : "",
+        h("h2", {}, "Notes"),
+        entry("Lunch is in the fridge", "Add", "board.note", "note"),
+        b.notes.length
+          ? h("div", { class: "list gap" }, ...b.notes.map((n) => h("div", { class: "row" }, n.by ? face({ id: n.by, name: n.by, color: n.color }) : null,
+              h("div", { class: "grow" }, h("div", { class: "t wraps", dir: "auto" }, n.text), h("div", { class: "d", dir: "auto" }, [n.by, new Date(n.at).toLocaleDateString(DATES(), { weekday: "short", day: "numeric", month: "short" })].filter(Boolean).join(", "))),
+              h("button", { class: "ico", "aria-label": T`Take down ${n.text}`, onclick: act("board.noteDelete", { id: n.id }) }, icon("x")))))
+          : h("p", { class: "muted" }, "No notes."),
+        h("h2", {}, "Birthdays"),
+        birthdayForm(load),
+        b.birthdays.length
+          ? h("div", { class: "list gap" }, ...b.birthdays.map((x) => line(x.name, `${new Date(2024, x.month - 1, x.day).toLocaleDateString(DATES(), { day: "numeric", month: "long" })}, ${inDays(x.in)}`, h("button", { class: "ico", "aria-label": T`Remove ${x.name}`, onclick: () => confirm(T`Remove ${x.name}?`) && act("board.birthdayDelete", { id: x.id })() }, icon("x")))))
+          : "",
+      );
+    }
+    safe(load)();
+    safe(() => matchesInto(games))();
+    const timer = setInterval(() => (tab === "family" ? safe(load)() : clearInterval(timer)), 8000);
+    return root;
+  }
+
+  function birthdayForm(done) {
+    const name = h("input", { type: "text", maxlength: "40", placeholder: "Name", dir: "auto", "aria-label": "Name" });
+    const day = h("select", { "aria-label": "Day" }, ...Array.from({ length: 31 }, (_, i) => h("option", { value: i + 1 }, String(i + 1))));
+    const month = h("select", { "aria-label": "Month" }, ...Array.from({ length: 12 }, (_, i) => h("option", { value: i + 1 }, new Date(2024, i, 1).toLocaleDateString(DATES(), { month: "long" }))));
+    const box = h("details", { class: "group" }, h("summary", {}, "Add a birthday"), h("div", { class: "form" }, name, h("div", { class: "field" }, day, month, h("button", { class: "btn primary", onclick: safe(async () => {
+      if (!name.value.trim()) return name.focus();
+      await call("board.birthday", { name: name.value, day: +day.value, month: +month.value });
+      name.value = "";
+      name.blur();
+      toast("Saved");
+      await done();
+    }) }, "Add"))));
+    return box;
+  }
+
+  async function matchesInto(el) {
+    const m = await call("match.get");
+    const again = () => matchesInto(el);
+    const logo = (u) => (/^https:\/\/(a\.espncdn\.com|r2\.thesportsdb\.com)\//.test(u) ? h("img", { class: "crest", src: u, alt: "", loading: "lazy" }) : h("span", { class: "crest" }));
+    const follow = (x, on) => call("match.follow", { team: { id: x.id, name: x.name, logo: x.logo }, on });
+    const at = (g) => new Date(g.at).toLocaleString(DATES(), g.noTime ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+    const league = h("select", { "aria-label": "Competition" }, ...m.leagues.map((l) => h("option", { value: l.id }, l.name)));
+    const teams = h("div", { class: "teams" });
+    const showTeams = safe(async () => {
+      teams.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+      const want = league.value;
+      const r = await call("match.teams", { league: want });
+      if (want !== league.value) return;
+      teams.replaceChildren(...r.teams.map((x) => {
+        const b = h("button", { class: "team" + (x.on ? " on" : ""), "aria-pressed": String(x.on), onclick: safe(async () => {
+          await follow(x, !x.on);
+          x.on = !x.on;
+          b.classList.toggle("on", x.on);
+          b.setAttribute("aria-pressed", String(x.on));
+        }) }, logo(x.logo), h("span", { dir: "auto" }, x.label));
+        return b;
+      }));
+    });
+    league.onchange = showTeams;
+    const pick = h("details", { class: "group" }, h("summary", {}, "Choose teams"), h("div", { class: "form" }, league, teams, h("button", { class: "btn", onclick: safe(async () => { pick.open = false; await again(); setTimeout(() => safe(again)(), 3500); }) }, "Done")));
+    pick.addEventListener("toggle", () => pick.open && !teams.children.length && showTeams());
+
+    const before = h("select", { class: "short", "aria-label": "Tell us" }, ...[[0, T("Don't")], [5, T`${5} min before`], [15, T`${15} min before`], [30, T`${30} min before`], [60, T("An hour before")]].map(([v, l]) => h("option", { value: v }, l)));
+    before.value = String(m.before);
+    before.onchange = safe(async () => { await call("match.set", { before: +before.value }); toast("Saved"); });
+
+    el.replaceChildren(
+      h("h2", {}, "Football"),
+      m.teams.length ? h("div", { class: "btns" }, ...m.teams.map((x) => h("span", { class: "chosen" }, logo(x.logo), h("span", { dir: "auto" }, x.name), h("button", { class: "ico", "aria-label": T`Stop following ${x.name}`, onclick: safe(async () => { await follow(x, false); await again(); }) }, icon("x"))))) : h("p", { class: "sub" }, "Follow your teams, and the TV tells you when they're about to play."),
+      h("div", { class: "gap" }, pick),
+      m.next.length ? h("div", { class: "list gap" }, ...m.next.map((g) => line(g.name, `${at(g)}, ${g.league}`))) : m.teams.length ? h("p", { class: "muted" }, "No matches found yet. New teams take a moment.") : "",
+      m.teams.length ? h("div", { class: "list gap" },
+        line("Tell us on the TV", "", before),
+        line("Tell the phones too", m.ntfy ? "" : "Needs phone notifications: Settings, Phone notifications", toggle(m.phones, "Tell the phones too", (phones) => call("match.set", { phones })))) : "",
+      ...(m.channels.length ? [
+        h("h2", {}, "Which channel?"),
+        h("p", { class: "sub" }, "Choose where you watch each competition, and the TV offers to open it. beIN and other paid channels need your own subscription."),
+        h("div", { class: "list" }, ...m.channels.map((c) => {
+          const row = line(c.name, c.channel || (c.usual ? T`Usually on ${c.usual}` : T("Not chosen")), h("button", { class: "btn small", onclick: () => (row.nextElementSibling?.classList.contains("edit") ? row.nextElementSibling.remove() : row.after(channelPicker(c, again))) }, c.channel ? "Change" : "Choose"));
+          return row;
+        })),
+      ] : []),
+    );
+  }
+
+  function channelPicker(c, done) {
+    const q = h("input", { type: "search", placeholder: "Channel name", dir: "auto", "aria-label": "Channel name" });
+    const out = h("div");
+    const set = (id) => safe(async () => { await call("match.channel", { league: c.league, id }); toast("Saved"); await done(); });
+    let t;
+    const find = safe(async () => {
+      if (!q.value.trim()) return out.replaceChildren();
+      const lists = await Promise.all((home?.satellite ? ["sat", "net"] : ["net"]).map((from) => call("panel.channels", { q: q.value, from })));
+      const all = lists.flatMap((r) => r.channels.slice(0, 8));
+      out.replaceChildren(...(all.length ? all.map((x) => h("button", { class: "row", onclick: set(x.id) }, h("span", { class: "grow t", dir: "auto" }, x.name), h("span", { class: "d" }, x.dish ? "Satellite" : "Internet"))) : [h("p", { class: "muted" }, "No channel by that name here.")]));
+    });
+    q.addEventListener("input", () => {
+      clearTimeout(t);
+      t = setTimeout(find, 350);
+    });
+    setTimeout(() => q.focus(), 50);
+    return h("div", { class: "row edit" }, q, out, c.channel ? h("button", { class: "btn small danger", onclick: set(null) }, "No channel") : null);
+  }
+
   // ------------------------------------------------------------- the TV itself
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const daysOf = (d) => (d.length === 7 ? "Every day" : d.map((x) => DAYS[x]).join(", "));
+  const daysOf = (d) => (d.length === 7 ? T("Every day") : d.map((x) => T(DAYS[x])).join(LANG === "ar" ? "، " : ", "));
   function drawing(l) {
     const parts = (l.draw || []).map(([x, y, w, hh, c, r]) => h("i", { style: `left:${+x}%;top:${+y}%;width:${+w}%;height:${+hh}%;border-radius:${r === 9 ? 99 : +r / 2}px;background:${/^(#[0-9a-f]{6}|var\(--accent\)|rgb\(var\(--ink-rgb\) \/ [\d.]+\))$/i.test(c) ? c : "#555"}` }));
     return h("span", { class: "draw" }, ...parts);
@@ -678,7 +839,7 @@
       messageCard(),
       ...pages(),
       h("h2", {}, "Layout"),
-      h("div", { class: "shelf" }, ...home.layouts.map((l) => h("button", { class: "look" + (l.id === home.layout ? " on" : ""), "aria-pressed": String(l.id === home.layout), onclick: act("settings.set", { key: "layout", value: l.id }, `${l.name} is on`) }, drawing(l), h("b", {}, l.name), h("span", { class: "d" }, l.hint)))),
+      h("div", { class: "shelf" }, ...home.layouts.map((l) => h("button", { class: "look" + (l.id === home.layout ? " on" : ""), "aria-pressed": String(l.id === home.layout), onclick: act("settings.set", { key: "layout", value: l.id }, T`${l.name} is on`) }, drawing(l), h("b", {}, l.name), h("span", { class: "d" }, l.hint)))),
       h("h2", {}, "Theme"),
       h("div", { class: "shelf" }, ...home.themes.map((x) => h("button", { class: "swatch" + (x.id === home.theme ? " on" : ""), "aria-pressed": String(x.id === home.theme), onclick: act("settings.set", { key: "theme", value: x.id }) }, h("i", { style: `background:linear-gradient(135deg, ${/^#[0-9a-f]{6}$/i.test(x.canvas) ? x.canvas : "#000"} 58%, ${/^#[0-9a-f]{6}$/i.test(x.accent) ? x.accent : "#888"} 58%)` }), x.name))),
       ...reminders(act),
@@ -720,7 +881,7 @@
     };
     const list = h("div", { class: "list" }, ...home.notes.map((n) => {
       const el = h("div", { class: "row" },
-        h("button", { class: "ch-main", "aria-label": `Edit ${n.text}`, onclick: () => (el.nextElementSibling?.classList.contains("edit") ? el.nextElementSibling.remove() : el.after(edit(n))) },
+        h("button", { class: "ch-main", "aria-label": T`Edit ${n.text}`, onclick: () => (el.nextElementSibling?.classList.contains("edit") ? el.nextElementSibling.remove() : el.after(edit(n))) },
           h("span", { class: "grow" }, h("span", { class: "t", dir: "auto" }, n.text), h("span", { class: "d" }, `${n.time}, ${daysOf(n.days)}`))),
         toggle(n.on, n.text, (on) => call("panel.noteOn", { id: n.id, on })),
       );
@@ -736,10 +897,10 @@
       h("div", { class: "list" },
         line("Simple mode", "A few big buttons instead of the whole home screen", toggle(on, "Simple mode", (v) => call("panel.simple", { on: v }))),
         ...tiles.map((v, i) => {
-          const sel = h("select", { "aria-label": `Big button ${i + 1}` }, ...choices.map(([id, l]) => h("option", { value: id }, l)));
+          const sel = h("select", { "aria-label": T`Big button ${i + 1}` }, ...choices.map(([id, l]) => h("option", { value: id }, l)));
           sel.value = v;
           sel.onchange = act("panel.tile", { i, get value() { return sel.value; } });
-          return h("div", { class: "row" }, h("div", { class: "d" }, `Button ${i + 1}`), h("div", { class: "grow" }, sel));
+          return h("div", { class: "row" }, h("div", { class: "d" }, T`Button ${i + 1}`), h("div", { class: "grow" }, sel));
         }),
       ),
     ];
@@ -754,7 +915,7 @@
     const sw = toggle(!!state.kids, "Kids profile", (on) => set(on)());
     const row = h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, "Kids profile"), note), h("button", { class: "btn small", onclick: safe(async () => { await call("kids.more", { minutes: 30 }); toast("30 more minutes"); refresh(); }) }, "+30 min"), sw);
     follow(row, (s) => {
-      note.textContent = s.kids ? (s.kidsLocked ? (s.kidsLocked === "bedtime" ? "Locked for bedtime" : "Locked: today's time is used up") : "On") : "Off";
+      note.textContent = T(s.kids ? (s.kidsLocked ? (s.kidsLocked === "bedtime" ? "Locked for bedtime" : "Locked: today's time is used up") : "On") : "Off");
       sw.classList.toggle("on", !!s.kids);
       sw.setAttribute("aria-checked", String(!!s.kids));
     });
@@ -798,13 +959,13 @@
     const mins = h("input", { type: "number", min: "5", max: "600", value: "60" });
     const when = h("input", { type: "time" });
     const box = h("div", { class: "card", style: "margin:10px 0" },
-      h("div", { class: "t", style: "font-weight:700" }, `Record ${c.name}`),
+      h("div", { class: "t", style: "font-weight:700" }, T`Record ${c.name}`),
       h("div", { class: "sub", style: "margin:6px 0 8px" }, "Minutes"), mins,
       h("div", { class: "sub", style: "margin:12px 0 8px" }, "Start at (leave empty for now)"), when,
       h("div", { class: "btns", style: "margin-top:12px" },
         h("button", { class: "btn primary", onclick: safe(async () => {
           await call("record", { id: c.id, minutes: +mins.value || 60, at: when.value || null });
-          toast(when.value ? `Recording set for ${when.value}` : "Recording");
+          toast(when.value ? T`Recording set for ${when.value}` : "Recording");
           box.remove();
         }) }, "Record"),
         h("button", { class: "btn", onclick: () => box.remove() }, "Cancel"),
@@ -827,7 +988,7 @@
       ),
       h("p", { class: "sub" }, "Turn on “Show in Share Sheet” (accepting URLs). Android: the free “HTTP Shortcuts” app does the same."),
       h("div", { class: "field" }, h("input", { type: "text", readonly: true, value: token }), h("button", { class: "btn", onclick: () => navigator.clipboard?.writeText(token).then(() => toast("Copied")) }, "Copy")),
-      h("p", { class: "muted" }, "This code is this phone's key to the TV; keep it private. Settings → Paired devices can cancel it."),
+      h("p", { class: "muted" }, "This code is this phone's key to the TV; keep it private. More, People can cancel it."),
     );
     root.after(box);
   }
@@ -848,7 +1009,7 @@
                 h("div", { class: "grow" }, h("div", { class: "t" }, f.rel || f.name), h("div", { class: "d" }, `${fmtBytes(f.size)} · ${fmtDate(f.modified)}`)),
                 h("button", { class: "btn small primary", onclick: safe(async () => { await call("playFile", { path: f.path }); toast("Playing on the TV"); }) }, "Play"),
                 h("button", { class: "btn small danger", onclick: safe(async () => {
-                  if (!confirm(`Delete “${f.name}”? This can't be undone.`)) return;
+                  if (!confirm(T`Delete “${f.name}”? This can't be undone.`)) return;
                   await api("/api/files/delete", { body: { path: f.path } });
                   toast("Deleted");
                   load();
@@ -866,7 +1027,7 @@
               h("div", { class: "row" },
                 h("div", { class: "grow" },
                   h("div", { class: "t" }, x.name),
-                  h("div", { class: "d" }, x.kind === "record" ? `Recording · ${fmtBytes(x.done)}` : `Download · ${fmtBytes(x.done)} of ${fmtBytes(x.total)}`, " · ", x.state),
+                  h("div", { class: "d" }, x.kind === "record" ? T`Recording · ${fmtBytes(x.done)}` : T`Download · ${fmtBytes(x.done)} of ${fmtBytes(x.total)}`, " · ", x.state),
                   x.kind === "download" && x.total ? h("div", { class: "bar" }, h("i", { style: `width:${Math.min(100, (100 * x.done) / x.total)}%` })) : null,
                 ),
                 x.state === "running" ? h("button", { class: "btn small", onclick: safe(async () => { await call("jobStop", { id: x.id }); load(); }) }, "Stop") : null,
@@ -878,7 +1039,7 @@
         ...((s.items || []).length
           ? s.items.map((x) =>
               h("div", { class: "row" },
-                h("div", { class: "grow" }, h("div", { class: "t" }, x.name), h("div", { class: "d" }, `${new Date(x.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · ${x.minutes} min`)),
+                h("div", { class: "grow" }, h("div", { class: "t" }, x.name), h("div", { class: "d" }, `${new Date(x.at).toLocaleString(LANG === "ar" ? "ar-AE-u-nu-latn" : [], { dateStyle: "medium", timeStyle: "short" })} · ${x.minutes} min`)),
                 h("button", { class: "btn small danger", onclick: safe(async () => { await call("unschedule", { id: x.id }); load(); }) }, "Cancel"),
               ),
             )
@@ -894,7 +1055,7 @@
 
   // ------------------------------------------------------------- settings
   function settingsView() {
-    const root = h("div", { class: "wrap" }, header("Settings"));
+    const root = h("div", { class: "wrap" }, back("Settings"));
     const find = h("input", { type: "search", placeholder: "Find a setting", "aria-label": "Find a setting" });
     const box = h("div", {});
     root.append(find, box);
@@ -975,7 +1136,7 @@
       h("details", { class: "small-group" }, h("summary", {}, "Post in a Discord server instead"),
         h("p", { class: "sub" }, "In Discord: the channel's settings, Integrations, Webhooks, Copy URL."),
         h("div", { class: "field" }, hook, h("button", { class: "btn", onclick: safe(async () => { if (!hook.value.trim()) return; await call("settings.set", { key: "help.discord", value: hook.value }); hook.value = ""; toast("Saved"); }) }, "Save"))),
-      c.topic ? h("p", { class: "muted" }, `Or without Discord: install the ntfy app and subscribe to ${c.topic}`) : "",
+      c.topic ? h("p", { class: "muted" }, T`Or without Discord: install the ntfy app and subscribe to ${c.topic}`) : "",
     );
     const draw = safe(async () => {
       const d = await call("discord.get");
@@ -989,14 +1150,14 @@
         }
         draw();
       }) }, "Send me a test");
-      const off = h("button", { class: "btn small danger", onclick: safe(async () => { if (confirm("Remove the bot from the TV?")) { await call("discord.off"); draw(); } }) }, "Remove the bot");
-      if (d.on && d.works) return dm.replaceChildren(h("div", { class: "card gap" }, h("div", { class: "t" }, `${d.name} messages ${d.to || "you"} on Discord`), h("p", { class: "sub" }, "Write back in that chat and your answer shows on the TV."), h("div", { class: "btns" }, test, off)));
+      const off = h("button", { class: "btn small danger", onclick: safe(async () => { if (confirm(T("Remove the bot from the TV?"))) { await call("discord.off"); draw(); } }) }, "Remove the bot");
+      if (d.on && d.works) return dm.replaceChildren(h("div", { class: "card gap" }, h("div", { class: "t" }, T`${d.name} messages ${d.to || "you"} on Discord`), h("p", { class: "sub" }, "Write back in that chat and your answer shows on the TV."), h("div", { class: "btns" }, test, off)));
       const token = h("input", { type: "password", autocomplete: "off", placeholder: "Bot token", "aria-label": "Bot token" });
       const save = safe(async () => {
         if (!token.value.trim()) return token.focus();
         const r = await call("discord.set", { token: token.value });
         token.value = "";
-        toast(`Found ${r.name}`);
+        toast(T`Found ${r.name}`);
         sw.classList.add("on"); // the TV turned the button on too
         sw.setAttribute("aria-checked", "true");
         draw();
@@ -1006,7 +1167,7 @@
         h("ol", { class: "steps" },
           h("li", { class: d.on ? "done" : "" }, h("a", { href: "https://discord.com/developers/applications", target: "_blank", rel: "noopener noreferrer" }, "Open Discord's bot page"), " and press New Application. Name it anything, like YousufOS."),
           h("li", { class: d.on ? "done" : "" }, "Open Bot, press Reset Token, copy it, and paste it here. Keep it to yourself: it's the bot's password.",
-            d.on ? h("div", { class: "sub" }, `Found ${d.name}. It will message ${d.to || "you"}.`) : h("div", { class: "field gap" }, token, h("button", { class: "btn primary", onclick: save }, "Save"))),
+            d.on ? h("div", { class: "sub" }, T`Found ${d.name}. It will message ${d.to || "you"}.`) : h("div", { class: "field gap" }, token, h("button", { class: "btn primary", onclick: save }, "Save"))),
           h("li", {}, "Add it to a server you're in. Discord only delivers a bot's messages to people it shares a server with, so make an empty one with only you in it. You never have to open it.",
             d.on ? h("div", { class: "btns gap" }, h("a", { class: "btn small", href: /^https:\/\/discord\.com\//.test(d.invite) ? d.invite : "#", target: "_blank", rel: "noopener noreferrer" }, "Add the bot")) : null),
           h("li", {}, "Try it.", d.on ? h("div", { class: "btns gap" }, test, off) : null),
@@ -1058,8 +1219,8 @@
     const show = safe(async () => {
       const r = await call("update.check");
       out.replaceChildren(
-        h("div", { class: "t", style: "font-weight:700" }, `This TV: ${r.current}`),
-        h("div", { class: "sub" }, r.problem ? r.problem : r.available ? `Version ${r.latest} is available.` : `Up to date${r.latest ? ` (latest: ${r.latest})` : ""}.`),
+        h("div", { class: "t", style: "font-weight:700" }, T`This TV: ${r.current}`),
+        h("div", { class: "sub" }, r.problem ? r.problem : r.available ? T`Version ${r.latest} is available.` : T("Up to date.")),
         r.notes ? h("p", { class: "sub", style: "white-space:pre-wrap" }, r.notes.slice(0, 600)) : null,
         h("div", { class: "btns", style: "margin-top:10px" },
           r.available ? h("button", { class: "btn primary", onclick: safe(async () => { await call("update.install"); toast("Downloading: the TV will ask for the password"); }) }, "Install update") : null,
@@ -1078,7 +1239,7 @@
     file.addEventListener("change", safe(async () => {
       const f = file.files?.[0];
       if (!f) return;
-      if (!confirm("Replace the TV's settings with this backup?")) return;
+      if (!confirm(T("Replace the TV's settings with this backup?"))) return;
       await api(`/api/upload?kind=backup&name=${encodeURIComponent(f.name)}`, { raw: f });
       toast("Restored");
     }));
@@ -1095,7 +1256,7 @@
             a.click();
             a.remove();
           }) }, "Download a backup"),
-          h("button", { class: "btn", onclick: safe(async () => { const r = await call("backup.save"); toast(`Saved on the TV: ${r.where}`); }) }, "Save on the TV / USB"),
+          h("button", { class: "btn", onclick: safe(async () => { const r = await call("backup.save"); toast(T`Saved on the TV: ${r.where}`); }) }, "Save on the TV / USB"),
           h("button", { class: "btn", onclick: () => file.click() }, "Restore from file"),
           file,
         ),
@@ -1111,9 +1272,9 @@
     const stat = (label, value, pct) => h("div", { class: "card stat" }, h("div", { class: "l" }, label), h("div", { class: "v" }, value), pct != null ? h("div", { class: "bar" }, h("i", { style: `width:${Math.max(2, Math.min(100, pct))}%` })) : null);
     const power = (action, label, cls, ask) =>
       h("button", { class: "btn " + (cls || ""), onclick: safe(async () => {
-        if (ask && !confirm(ask)) return;
+        if (ask && !confirm(T(ask))) return;
         await api("/api/power", { body: { action } });
-        toast(`${label}…`);
+        toast(T(label));
       }) }, label);
     root.append(
       stats,
@@ -1170,7 +1331,7 @@
       const sections = [
         h("div", { class: "stats" },
           h("div", { class: "card stat" }, h("div", { class: "l" }, "Processor"), h("div", { class: "v" }, `${Math.round(m.cpu)}%`), bar(m.cpu)),
-          h("div", { class: "card stat" }, h("div", { class: "l" }, "Memory"), h("div", { class: "v" }, `${fmtBytes(m.memory?.used)} of ${fmtBytes(m.memory?.total)}`), bar(memPct)),
+          h("div", { class: "card stat" }, h("div", { class: "l" }, "Memory"), h("div", { class: "v" }, T`${fmtBytes(m.memory?.used)} of ${fmtBytes(m.memory?.total)}`), bar(memPct)),
           h("div", { class: "card stat" }, h("div", { class: "l" }, "Load"), h("div", { class: "v" }, (m.load || []).map((x) => x.toFixed(2)).join("  "))),
           h("div", { class: "card stat" }, h("div", { class: "l" }, "Up for"), h("div", { class: "v" }, fmtTime(m.uptime))),
         ),
@@ -1247,10 +1408,10 @@
         h("div", { class: "list" }, ...r.people.map((p) =>
           h("div", { class: "row wrapup" }, face(p),
             h("div", { class: "grow" }, h("div", { class: "t", dir: "auto" }, p.name + (p.id === r.me.id ? " (you)" : "")),
-              h("div", { class: "d", dir: "auto" }, on.has(p.id) ? `Watching ${on.get(p.id)} here` : p.basic ? "Watches and uses the remote" : "Full control")),
+              h("div", { class: "d", dir: "auto" }, on.has(p.id) ? T`Watching ${on.get(p.id)} here` : p.basic ? "Watches and uses the remote" : "Full control")),
             r.me.basic || p.id === r.me.id ? null : h("div", { class: "btns" },
               h("button", { class: "btn small", onclick: safe(async () => { await call("people.role", { id: p.id, basic: !p.basic }); load(); }) }, p.basic ? "Give full control" : "Only watching"),
-              h("button", { class: "btn small danger", onclick: safe(async () => { if (confirm(`Remove “${p.name}”? They will need the PIN again.`)) { await call("admin.forget", { id: p.id }); load(); } }) }, "Remove"))))),
+              h("button", { class: "btn small danger", onclick: safe(async () => { if (confirm(T`Remove “${p.name}”? They will need the PIN again.`)) { await call("admin.forget", { id: p.id }); load(); } }) }, "Remove"))))),
         h("p", { class: "muted" }, r.me.basic ? "Someone with full control can let you change the TV's settings." : "To add someone, open this address on their phone and type the PIN from the TV. They can watch and use the remote until you give them full control."),
       );
     });
@@ -1269,7 +1430,7 @@
       try {
         const r = await call("panel.report", { text: text.value, clip: clip.classList.contains("on") });
         text.value = "";
-        toast(r.seconds && clip.classList.contains("on") ? `Sent, with the last ${r.seconds} seconds` : "Sent");
+        toast(r.seconds && clip.classList.contains("on") ? T`Sent, with the last ${r.seconds} seconds` : "Sent");
       } finally {
         send.disabled = false;
       }
@@ -1297,7 +1458,7 @@
         }) }, "Watch the clip");
         return h("div", { class: "card report" },
           h("div", { class: "t wraps", dir: "auto" }, r.problem),
-          h("div", { class: "sub" }, [r.by, new Date(r.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(", ")),
+          h("div", { class: "sub" }, [r.by, new Date(r.at).toLocaleString(LANG === "ar" ? "ar-AE-u-nu-latn" : [], { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(", ")),
           film,
           h("div", { class: "btns gap" }, r.clip ? show : null, h("button", { class: "btn small danger", onclick: safe(async () => { await api("/api/reports/delete", { body: { id: r.id } }); load(); }) }, "Delete")),
           h("details", {}, h("summary", {}, "Details"), ...(r.info || []).map(([k, v]) => h("div", { class: "info" }, h("div", { class: "d" }, k), h("div", { class: "pre", dir: "auto" }, v)))));
@@ -1309,6 +1470,7 @@
 
   // ------------------------------------------------------------- more
   const SUBS = {
+    settings: ["Settings", "The TV, bug reports, the lock, updates, backups", "settings", settingsView],
     people: ["People", "Names, who can change the TV, who is watching what", "people", peopleView],
     report: ["Report a bug", "Something's not working? Say what happened", "bug", reportView],
     reports: ["Bug reports", "The last ten, with their clips", "doc", reportsView],
@@ -1320,19 +1482,21 @@
     if (sub) return SUBS[sub][3]();
     return h("div", { class: "wrap" }, header("More"),
       h("div", { class: "list" }, ...Object.entries(SUBS).filter(([id]) => id === "people" || id === "report" || (!home?.basic && !(home?.android && id === "server"))).map(([id, [title, hint, ic]]) =>
-        h("button", { class: "row link", onclick: () => { sub = id; render(); window.scrollTo(0, 0); } }, icon(ic), h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d wraps" }, hint)), icon("right")))),
-      h("p", { class: "muted" }, `Connected to ${location.host}. To open this like an app: Share, then Add to Home Screen.`),
+        h("button", { class: "row link", onclick: () => { sub = id; render(); window.scrollTo(0, 0); } }, icon(ic), h("span", { class: "grow" }, h("span", { class: "t" }, title), h("span", { class: "d wraps" }, hint)), h("span", { class: "flip" }, icon("right"))))),
+      h("h2", {}, "Language"),
+      seg([["en", "English"], ["ar", "العربية"]], LANG, (l) => { store.set("lang", l); setLang(l); start(); }),
+      h("p", { class: "muted" }, T`Connected to ${location.host}. To open this like an app: Share, then Add to Home Screen.`),
     );
   }
 
   // ------------------------------------------------------------- shell
-  const header = (title) => h("div", { class: "top" }, h("h1", { class: "grow" }, title), home?.me ? h("button", { class: "me-button", "aria-label": `${home.me.name}: people`, onclick: () => { tab = "more"; sub = "people"; render(); window.scrollTo(0, 0); } }, face(home.me)) : null);
-  const back = (title) => h("div", { class: "top" }, h("button", { class: "ico", "aria-label": "Back to More", onclick: () => { sub = null; render(); } }, icon("left")), h("h1", { class: "grow" }, title));
+  const header = (title) => h("div", { class: "top" }, h("h1", { class: "grow" }, title), home?.me ? h("button", { class: "me-button", "aria-label": T`${home.me.name}: people`, onclick: () => { tab = "more"; sub = "people"; render(); window.scrollTo(0, 0); } }, face(home.me)) : null);
+  const back = (title) => h("div", { class: "top" }, h("button", { class: "ico", "aria-label": "Back to More", onclick: () => { sub = null; render(); } }, h("span", { class: "flip" }, icon("left"))), h("h1", { class: "grow" }, title));
   const TABS = [
     ["remote", "Remote", "remote", remoteView],
     ["watch", "Watch", "tv", watchView],
+    ["family", "Family", "heart", familyView],
     ["tv", "TV", "sofa", tvView],
-    ["settings", "Settings", "settings", settingsView],
     ["more", "More", "menu", moreView],
   ];
   const open = (id) => {
@@ -1353,8 +1517,8 @@
     );
     return follow(bar, (s) => {
       bar.hidden = !!(s.share || s.media); // the stage says it all
-      title.textContent = s.ok === false ? "The TV isn't answering" : s.title || "…";
-      detail.textContent = s.ok === false ? "" : s.detail || (s.pip ? "Small window open" : "");
+      title.textContent = T(s.ok === false ? "The TV isn't answering" : s.title || "…");
+      detail.textContent = T(s.ok === false ? "" : s.detail || (s.pip ? "Small window open" : ""));
       bar.children[1].hidden = !s.pip;
     });
   }
@@ -1366,7 +1530,7 @@
     if (!sending) return;
     const pct = Math.min(100, Math.round((100 * sending.sent) / Math.max(1, sending.total)));
     jobBar.replaceChildren(
-      h("div", { class: "grow" }, h("div", { class: "t", dir: "auto" }, `Sending ${sending.name}`), h("div", { class: "d" }, `${pct}%. Keep this page open until it's done.`), h("div", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
+      h("div", { class: "grow" }, h("div", { class: "t", dir: "auto" }, T`Sending ${sending.name}`), h("div", { class: "d" }, T`${pct}%. Keep this page open until it's done.`), h("div", { class: "bar" }, h("i", { style: `width:${pct}%` }))),
       h("button", { class: "ico", "aria-label": "Stop sending", onclick: () => {
         const j = sending;
         j.stopped = true;
@@ -1382,7 +1546,7 @@
     return n >= 3600 ? `${Math.floor(n / 3600)}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
   };
   function stage() {
-    const el = h("div", { class: "stage", hidden: true });
+    const el = h("div", { class: "stage", hidden: true, dir: "ltr" });
     const act = (a) => safe(async () => {
       buzz();
       await call("panel.shareDo", { act: a });
@@ -1397,7 +1561,7 @@
     const time = h("span", { class: "d" });
     slide.addEventListener("input", () => {
       drag = true;
-      time.textContent = `${clock(+slide.value)} of ${clock(+slide.max)}`;
+      time.textContent = T`${clock(+slide.value)} of ${clock(+slide.max)}`;
     });
     slide.addEventListener("change", () => {
       drag = false;
@@ -1426,12 +1590,12 @@
       }
       if (s.share && shape.startsWith("share")) {
         const [t, d] = el.querySelectorAll(".grow > div");
-        t.textContent = s.share.name;
-        d.textContent = s.share.count ? `${s.share.at + 1} of ${s.share.count}` : "Opening on the TV…";
+        t.textContent = T(s.share.name);
+        d.textContent = T(s.share.count ? T`${s.share.at + 1} of ${s.share.count}` : "Opening on the TV…");
       } else if (s.media && !drag) {
         slide.max = Math.round(s.media.duration);
         slide.value = Math.round(s.media.pos);
-        time.textContent = `${clock(s.media.pos)} of ${clock(s.media.duration)}`;
+        time.textContent = T`${clock(s.media.pos)} of ${clock(s.media.duration)}`;
       }
     });
   }
@@ -1442,7 +1606,7 @@
       $app.replaceChildren(pairView());
       return;
     }
-    const tabs = TABS.filter((t) => !(home?.basic && t[0] === "settings"));
+    const tabs = TABS;
     const cur = tabs.find((t) => t[0] === tab) || tabs[0];
     const nav = h("nav", { class: "nav" }, ...tabs.map(([id, label, ic]) => h("button", { class: id === cur[0] ? "on" : "", "aria-current": id === cur[0] ? "page" : null, onclick: () => open(id) }, icon(ic), label)));
     $app.replaceChildren(cur[3](), h("div", { class: "dock" }, jobBar, stage(), cur[0] === "remote" ? null : nowBar(), nav));

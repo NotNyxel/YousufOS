@@ -1,6 +1,6 @@
 // Mosaic: everything at once, on tiles that keep themselves up to date.
 import { memo } from "react";
-import { BookOpenText, Newspaper, Play, Tv } from "lucide-react";
+import { BookOpenText, Newspaper, Play, Tv, Users } from "lucide-react";
 import { MosqueIcon } from "../components/icons";
 import Weather from "../components/Weather";
 import { ayahOfTheDay } from "../data/quran";
@@ -24,7 +24,7 @@ function Tile({ area, Icon, label, onClick, isDefault, style, className = "", ch
   );
 }
 
-function Mosaic({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPlayingChange }) {
+function Mosaic({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPlayingChange, family }) {
   const { t, lang, locale } = useI18n();
   const { channels, programs, play } = useHomeTv({ settings, onPlayingChange, go });
   const news = useNews();
@@ -72,9 +72,15 @@ function Mosaic({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onP
           </span>
         </Tile>
 
-        <Tile area="4 / 1 / 6 / 6" Icon={Newspaper} label={story ? `${t("News")} · ${story.source}` : t("News")} onClick={() => go("news")} className="glass-strong text-ink">
+        {family?.length > 0 ? (
+          <Tile area="4 / 1 / 6 / 6" Icon={Users} label={t("Family board")} onClick={() => window.dispatchEvent(new Event("yos-board"))} className="glass-strong text-ink">
+            <span className="mt-auto block w-full space-y-[0.3rem]">
+              {family.slice(0, 3).map((x, i) => <span key={x.id} dir="auto" className={`block truncate font-semibold ${i ? "text-[1.2rem] text-ink-dim" : "text-[1.7rem]"}`}>{x.title}{x.sub && x.kind !== "shopping" ? ` · ${x.sub}` : ""}</span>)}
+            </span>
+          </Tile>
+        ) : <Tile area="4 / 1 / 6 / 6" Icon={Newspaper} label={story ? `${t("News")} · ${story.source}` : t("News")} onClick={() => go("news")} className="glass-strong text-ink">
           <span dir="auto" className="mt-auto line-clamp-2 w-full text-[1.7rem] font-semibold leading-snug">{story?.title || t("All the news")}</span>
-        </Tile>
+        </Tile>}
 
         {some.map((app, i) => (
           <div key={app.id} className="min-w-0" style={{ gridArea: `6 / ${1 + i * 2} / 8 / ${3 + i * 2}` }}>

@@ -29,9 +29,13 @@ import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
+import FamilyBoard from "./components/FamilyBoard";
+import MatchSoon from "./components/MatchSoon";
+import { useFamily } from "./lib/family";
+import { dueMatches, matchName } from "./lib/matches";
 import ReportBug from "./components/ReportBug";
 import { findAnswer, freezeClip, step, useClips } from "./lib/help";
-import { inFront, panelActions } from "./lib/panel-actions";
+import { inFront, panelActions, watchChannel } from "./lib/panel-actions";
 import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
 import { dueNotes, nextNotes } from "./lib/notes";
@@ -517,6 +521,35 @@ export default function App() {
     setNotes((l) => [...l, ...due]);
   }, [now, noteList, loaded]);
 
+  const watchKept = (ch) => watchChannel(ch, settings, t, i18n.lang).then((ok) => !ok && setToast(t("This channel isn't in the list any more")), (e) => setToast(String(e?.message || e)));
+  // ---- The family board, and football ----------------------------------------
+  const family = useFamily(settings, minute, i18n);
+  const [board, setBoard] = useState(false);
+  const [soonMatch, setSoonMatch] = useState(null);
+  const told = useRef(new Set());
+  useEffect(() => {
+    const open = () => setBoard(true);
+    window.addEventListener("yos-board", open);
+    return () => window.removeEventListener("yos-board", open);
+  }, []);
+  const before = settings.matches?.before ?? 15;
+  const toPhones = !!settings.matches?.phones;
+  useEffect(() => {
+    if (!loaded || !before) return;
+    const due = dueMatches(family.matches, minute * 60000, before, told.current);
+    if (!due.length) return;
+    due.forEach((m) => told.current.add(m.id));
+    const [m] = due;
+    const left = Math.max(0, Math.round((m.at - Date.now()) / 60000));
+    const text = `⚽ ${matchName(m, i18n.lang)} · ${left ? t("Starts in {n} min", { n: left }) : t("Starting now")}`;
+    if (toPhones) notifyPhones(settings.notify, "YousufOS", text, "soccer");
+    // Over a channel or a film: a line at the top. In YousufOS itself: a window, with a way to the channel.
+    const front = isAndroid() ? android().front?.() : "";
+    if (front === "tuner") android().tunerMessage(text);
+    else if (front === "player") playerCommand("show-text", text, "8000").catch(() => {});
+    else if (front !== "other") setSoonMatch(m);
+  }, [family.matches, minute, before, toPhones, loaded, settings.notify, i18n.lang, t]);
+
   // Android TV: come to the front at prayer time even when another app is open.
   const alarmKey = settings.adhan.enabled ? schedule.today.fajr.getTime() + "-" + schedule.tomorrow.fajr.getTime() : "off";
   const today = minuteNow.toDateString();
@@ -715,7 +748,8 @@ export default function App() {
         }
         return;
       }
-      if (a === "call") report();
+      if (a === "board") setBoard(true);
+      else if (a === "call") report();
       else if (a === "simple") {
         if (kidsOn) return;
         if (simpleOn && locked && lock.simple) setLeavePin(true);
@@ -1097,6 +1131,8 @@ export default function App() {
           go(to);
         },
         report,
+        family: () => family.matches,
+        onNote: (by, text) => setToast(`${by ? `${by}: ` : ""}${text}`),
         where: () => screen().title,
         media: () => media.current,
         share: {
@@ -1247,6 +1283,7 @@ export default function App() {
     onLaunch,
     eid,
     ramadan,
+    family: kidsOn ? [] : family.items,
     onJellyfin: kidsOn && !kidsAccount ? null : (item) => {
       setJfStart({ item, play: true });
       setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
@@ -1410,6 +1447,16 @@ export default function App() {
           }}
         />
       )}
+      {board && <FamilyBoard settings={settings} update={update} matches={family.matches} now={minuteNow} onClose={() => setBoard(false)}
+          onWatch={(ch) => {
+            setBoard(false);
+            watchKept(ch);
+          }} />}
+      {soonMatch && !adhan && <MatchSoon key={soonMatch.id} match={soonMatch} now={now} channel={settings.matches?.channels?.[soonMatch.league]} clock24={settings.clock24} onClose={() => setSoonMatch(null)}
+          onWatch={(ch) => {
+            setSoonMatch(null);
+            watchKept(ch);
+          }} />}
       {reporting && <ReportBug settings={settings} before={reporting} where={screen().title} answer={answer} onClose={() => setReporting(null)}
           onSent={(sent) => {
             setAnswer(null);

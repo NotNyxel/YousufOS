@@ -6,6 +6,9 @@ import { allChannels, matchChannels, quickChannels } from "./channels";
 import { inviteLink, readBot, sendDm } from "./discord";
 import { canReport, discordUrl, enableReports, freezeClip, sendReport } from "./help";
 import { EVERY_DAY } from "./notes";
+import { boardActions } from "./board";
+import { LEAGUES, coming, matchName, teamName, teamsOf, usualChannel } from "./matches";
+import { makeT } from "../i18n";
 import { android, invoke, isAndroid, listen, playExternal, playerCommand } from "./platform";
 import { satelliteChannels } from "./satellite";
 import { DEFAULT_TILES, MAX_TILES, tileChoices } from "./simple";
@@ -46,6 +49,21 @@ export function inFront(settings, lastApp, t) {
   return null;
 }
 
+/** Opens a channel on the TV: a dish one among all the dish's, so Up and Down go on from there. */
+export async function watchChannel(ch, s, t, lang) {
+  const sat = s.iptv?.show === "net" ? [] : satelliteChannels(tunerChannels().channels, s.iptv, lang);
+  const i = sat.findIndex((c) => c.url === ch.url);
+  const big = !!s.simple?.active;
+  const favs = (s.iptv?.favorites || []).map((c) => c.url);
+  if (i >= 0) return playTuner(sat, i, t, { every: sat, big, label: t("Satellite"), favs, skip: s.iptv?.skipDead !== false });
+  if (ch.tuner) return false;
+  await playExternal([ch], 0, { big, favs, words: playerWords(t) });
+  return true;
+}
+
+/** Only what's needed to find a channel again. */
+const kept = (ch) => ({ name: ch.name, url: ch.url, ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.ref ? { ref: ch.ref } : {}), ...(ch.tuner ? { tuner: ch.tuner, number: ch.number } : {}) });
+
 /** The accent colour in use, so the phone can wear the same one. */
 function colours(s) {
   const theme = themeOf(s.theme);
@@ -53,7 +71,7 @@ function colours(s) {
 }
 
 /** Actions for useAdminBridge's `extra`. */
-export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, report, where, share, media }) {
+export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, report, where, share, media, family, onNote }) {
   const dish = () => (s.iptv?.show === "net" ? [] : satelliteChannels(tunerChannels().channels, s.iptv, lang));
   const favs = s.iptv?.favorites || [];
   const favUrls = new Set(favs.map((c) => c.url));
@@ -66,27 +84,72 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
     const p = personOf(s.admin, who);
     return { id: p.id, name: p.name || "", color: p.color || "", basic: p.basic };
   };
+  // Words for a phone are in the phone's language (args.lang), not the TV's.
+  const words4 = (code) => (code === "ar" || code === "en" ? makeT(code) : t);
+  const followed = s.matches?.teams || [];
+  const matchSet = (patch) => update("matches", (m = {}) => ({ ...m, ...patch(m) }));
   return {
-    "panel.home": (_, who) => personOf(s.admin, who).basic ? { ...colours(s), android: isAndroid(), satellite: tunerChannels().channels.length > 0, basic: true, me: me(who) } : ({
+    ...boardActions({ settings: s, update, words, person: (who) => personOf(s.admin, who), onNote }),
+    // ---------------------------------------------------- football
+    "match.get": ({ lang: code }) => {
+      const pt = words4(code);
+      const l = code || lang;
+      const next = coming(family(), followed, Date.now());
+      // Every competition coming up, to say which channel shows it here.
+      const names = [...new Set([...next.map((m) => m.league), ...Object.keys(s.matches?.channels || {})])].filter(Boolean);
+      return {
+        teams: followed.map((x) => ({ ...x, name: teamName(x.name, l) })),
+        leagues: LEAGUES.map((x) => ({ id: x.id, name: pt(x.name) })),
+        before: s.matches?.before ?? 15,
+        phones: !!s.matches?.phones,
+        ntfy: !!s.notify?.enabled,
+        next: next.slice(0, 12).map((m) => ({ id: m.id, name: matchName(m, l), at: m.at, noTime: !!m.noTime, league: pt(m.league) })),
+        channels: names.map((n) => ({ league: n, name: pt(n), channel: s.matches?.channels?.[n]?.name || "", usual: usualChannel(n) })),
+      };
+    },
+    "match.teams": async ({ league, lang: code }) => ({ teams: (await teamsOf(String(league))).map((x) => ({ ...x, label: teamName(x.name, code || lang), on: followed.some((f) => f.id === x.id) })) }),
+    "match.follow": ({ team, on }) => {
+      const x = { id: String(team?.id || ""), name: words(team?.name, 60), logo: /^https:\/\/(a\.espncdn\.com|r2\.thesportsdb\.com)\//.test(team?.logo || "") ? String(team.logo).slice(0, 200) : "" };
+      if (!/^[et]\d+$/.test(x.id) || !x.name) return { error: "Not possible" };
+      if (on && followed.length >= 12) return { error: "Twelve teams is the most." };
+      matchSet((m) => ({ teams: [...(m.teams || []).filter((o) => o.id !== x.id), ...(on ? [x] : [])] }));
+      return { ok: true };
+    },
+    "match.set": ({ before, phones }) => {
+      matchSet(() => ({ ...([0, 5, 15, 30, 60].includes(before) ? { before } : {}), ...(typeof phones === "boolean" ? { phones } : {}) }));
+      return { ok: true };
+    },
+    "match.channel": async ({ league, id }) => {
+      const name = words(league, 80);
+      const ch = id ? await find(id) : null;
+      if (!name || (id && !ch)) return { error: "Channel not found" };
+      matchSet((m) => {
+        const rest = Object.fromEntries(Object.entries(m.channels || {}).filter(([k]) => k !== name));
+        return { channels: ch ? { ...rest, [name]: kept(ch) } : rest };
+      });
+      return { ok: true };
+    },
+
+    "panel.home": ({ lang: code }, who) => { const pt = words4(code); return personOf(s.admin, who).basic ? { ...colours(s), android: isAndroid(), satellite: tunerChannels().channels.length > 0, basic: true, me: me(who) } : ({
       me: me(who),
       ...colours(s),
       android: isAndroid(),
       satellite: tunerChannels().channels.length > 0,
       canSee: isAndroid() && !!android().screenshot,
       layout: s.layout || "classic",
-      layouts: LAYOUTS.map((l) => ({ id: l.id, name: t(l.label), hint: t(l.hint), draw: DRAW[l.id] })),
+      layouts: LAYOUTS.map((l) => ({ id: l.id, name: pt(l.label), hint: pt(l.hint), draw: DRAW[l.id] })),
       theme: s.theme,
-      themes: Object.entries(THEMES).map(([id, x]) => ({ id, name: t(x.label), canvas: x.canvas, accent: x.accent })),
+      themes: Object.entries(THEMES).map(([id, x]) => ({ id, name: pt(x.label), canvas: x.canvas, accent: x.accent })),
       simple: {
         on: !!s.simple?.active,
         tiles: Array.from({ length: MAX_TILES }, (_, i) => (s.simple?.tiles || DEFAULT_TILES)[i] || ""),
-        choices: tileChoices(apps, t, s.iptv?.custom).map((c) => [c.value, c.label]),
+        choices: tileChoices(apps, pt, s.iptv?.custom).map((c) => [c.value, c.label]),
       },
-      notes: (s.notes?.list || []).map((n) => ({ id: n.id, text: t(n.text), time: n.time, days: n.days || EVERY_DAY, on: n.on !== false })),
+      notes: (s.notes?.list || []).map((n) => ({ id: n.id, text: pt(n.text), time: n.time, days: n.days || EVERY_DAY, on: n.on !== false })),
       hidden: [...(s.iptv?.hiddenChannels || []).map((h) => ({ key: h.key, name: h.name })), ...deadList(s.iptv).map((h) => ({ key: h.key, name: h.name, dead: true }))],
       lock: { on: !!s.lock?.on, pin: s.lock?.pin || "", simple: !!s.lock?.simple },
       call: { on: !!help.call, clips: help.clips !== false, name: help.name || "", webhook: !!discordUrl(help.discord), topic: s.notify?.topic || "" },
-    }),
+    }); },
     "panel.go": ({ page }) => {
       if (!PAGES.includes(page)) return { error: "No such page" };
       if (isAndroid()) android().toFront();
@@ -141,7 +204,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       update("notes.list", (l = []) =>
         // Unchanged words keep their translation on the TV.
         l.some((n) => n.id === id)
-          ? l.map((n) => (n.id === id ? { ...n, text: m === t(n.text) ? n.text : m, time, days: d } : n))
+          ? l.map((n) => (n.id === id ? { ...n, text: [t(n.text), makeT("ar")(n.text), n.text].includes(m) ? n.text : m, time, days: d } : n))
           : [...l, { id: Date.now().toString(36), text: m, time, days: d, sound: true, on: true }],
       );
       return { ok: true };
@@ -193,22 +256,14 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       };
     },
     "panel.watch": async ({ id }) => {
-      const sat = dish();
-      const i = sat.findIndex((c) => c.url === id);
-      const big = !!s.simple?.active;
-      if (i >= 0) {
-        playTuner(sat, i, t, { every: sat, big, label: t("Satellite"), favs: [...favUrls], skip: s.iptv?.skipDead !== false });
-        return { ok: true };
-      }
       const ch = await find(id);
-      if (!ch || ch.tuner) return { error: "Channel not found" };
-      await playExternal([ch], 0, { big, favs: [...favUrls], words: playerWords(t) });
-      return { ok: true };
+      if (!ch) return { error: "Channel not found" };
+      return (await watchChannel(ch, s, t, lang)) ? { ok: true } : { error: "Channel not found" };
     },
     "panel.fav": async ({ id }, who) => {
       const ch = await find(id);
       if (!ch) return { error: "Channel not found" };
-      const keep = { name: ch.name, url: ch.url, ...(ch.ua ? { ua: ch.ua } : {}), ...(ch.ref ? { ref: ch.ref } : {}), ...(ch.tuner ? { tuner: ch.tuner, number: ch.number } : {}) };
+      const keep = kept(ch);
       changePerson(who, () => ({ favs: mine(who).some((c) => c.url === id) ? mine(who).filter((c) => c.url !== id) : [...mine(who), keep] }));
       return { ok: true };
     },
