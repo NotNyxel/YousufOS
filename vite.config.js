@@ -17,8 +17,18 @@ const tvWallpapers = {
   transform: (code, id) => (tv && id.endsWith("/src/lib/wallpapers.js") ? code.replace("../assets/wallpapers/", "../assets/wallpapers-tv/") : null),
 };
 
+// Falcon Mode asks what a button looks like highlighted without highlighting it
+// (class "fz"), and there the page's own focus isn't to be seen at all.
+const falconFocus = {
+  name: "falcon-focus",
+  enforce: "post",
+  generateBundle(_, bundle) {
+    for (const f of Object.values(bundle)) if (f.type === "asset" && f.fileName.endsWith(".css")) f.source = String(f.source).replace(/:focus(?![-\w])/g, ":is(:where(html:not(.falcon) *):focus,.fz)");
+  },
+};
+
 export default defineConfig({
-  plugins: [tvWallpapers, react(), tailwindcss()],
+  plugins: [tvWallpapers, react(), tailwindcss(), falconFocus],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Tauri expects a fixed port and wants to see Rust errors.
   clearScreen: false,

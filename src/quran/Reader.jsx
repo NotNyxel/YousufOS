@@ -411,6 +411,7 @@ function MushafPage({ q, page, size, rec, onPage, onPlay }) {
         id="mushaf-page"
         data-nav
         data-adjust
+        data-falcon-keys="y"
         tabIndex={-1}
         onClick={() => onPlay(from)}
         className="no-scrollbar min-h-0 w-full max-w-[78rem] flex-1 overflow-y-auto rounded-[1.6rem] border border-accent/25 bg-[color-mix(in_srgb,var(--canvas)_70%,#f3e6c8_6%)] px-[3.5rem] py-[2rem] outline-none focus:ring-[0.2rem] focus:ring-accent/60"

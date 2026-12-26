@@ -61,7 +61,7 @@ import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
-import { falconHome, useFalcon } from "./lib/falcon";
+import { falconAll, useFalcon } from "./lib/falcon";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -1457,7 +1457,7 @@ export default function App() {
     },
   };
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
-  useFalcon({ on: loaded && !simpleOn && layout.nav !== "top" && falconHome(settings), home: shownPage === "home" && !!layout.falcon && !settings.fun?.sky });
+  useFalcon({ on: loaded && falconAll(settings), name: jellyfin ? "jellyfin" : simpleOn ? "simple" : shownPage });
   const pages = {
     home: simpleOn ? (
       <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onReport={report} />

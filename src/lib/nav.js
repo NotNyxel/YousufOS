@@ -129,12 +129,6 @@ function lead(dir, cur, items = candidates()) {
   }
   return null;
 }
-/** The button an arrow leads to from this one (Falcon Mode asks for all of them beforehand). */
-export const nextFocus = (dir, cur) => {
-  const to = lead(dir, cur);
-  return to === "click" ? null : to;
-};
-
 export function moveFocus(dir) {
   const items = candidates();
   if (!items.length) return false;
@@ -161,6 +155,7 @@ function glide(el, dy, dx) {
   // Measured from where it is now, also in the middle of a movement.
   const toY = el.scrollTop + dy;
   const toX = el.scrollLeft + dx;
+  if (document.documentElement.classList.contains("falcon")) return el.scrollTo({ top: toY, left: toX, behavior: "instant" }); // the TV does the gliding
   if (NATIVE) return el.scrollTo({ top: toY, left: toX, behavior: "smooth" });
   cancelAnimationFrame(gliding.get(el));
   const fromY = el.scrollTop;
