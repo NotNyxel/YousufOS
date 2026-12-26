@@ -25,6 +25,7 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     Bridge.main = this
+    Trail.start(this)
     Watch.start(this)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     // A remote or controller connected / disconnected: the interface updates its button hints.

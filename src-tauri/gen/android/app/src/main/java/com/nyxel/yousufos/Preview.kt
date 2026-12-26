@@ -83,7 +83,7 @@ object Preview {
         val v = TvView(a)
         b.addView(v, full())
         v.setCallback(object : TvView.TvInputCallback() {
-          override fun onVideoAvailable(inputId: String?) = tell("")
+          override fun onVideoAvailable(inputId: String?) { Trail.step("small picture: showing"); tell("") }
           override fun onVideoUnavailable(inputId: String?, reason: Int) = tell(when (reason) {
             1, 3 -> "tuning"
             2 -> "no_signal"
@@ -96,10 +96,13 @@ object Preview {
           override fun onConnectionFailed(inputId: String?) = tell("unavailable")
           override fun onDisconnected(inputId: String?) = tell("unavailable")
         })
+        Trail.step("small picture: asking the tuner for channel ${o.getLong("id")} on ${o.getString("input")}")
         v.setStreamVolume(sound)
         v.tune(o.getString("input"), TvContract.buildChannelUri(o.getLong("id")))
+        Trail.step("small picture: the tuner took it")
         tv = v
       } else {
+        Trail.step("small picture: internet channel")
         val v = SurfaceView(a)
         b.addView(v, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         val p = ExoPlayer.Builder(a).setMediaSourceFactory(Media.sourceFactory(a, emptyMap(), o.optString("ua"), o.optString("proxy"))).build()
@@ -140,8 +143,10 @@ object Preview {
         v.setCallback(null)
         // Some TVs keep a tuner's volume for whatever opens it next, so it's
         // never left silent (3.1.0 did, and channels had no sound).
+        Trail.step("small picture: letting go of the tuner")
         v.setStreamVolume(1f)
         v.reset()
+        Trail.step("small picture: let go")
       } catch (_: Exception) {
       }
     }

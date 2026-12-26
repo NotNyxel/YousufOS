@@ -460,6 +460,17 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     [player, channels, playInMpv, t],
   );
 
+  // Each step on the TV's disk while the page opens, in case it never gets further (Trail.kt).
+  useEffect(() => {
+    if (!isAndroid() || !android().trail) return;
+    android().trail(native ? "Live TV: page" : "Live TV: older page");
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => android().trail("Live TV: page drawn"));
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ------------------------------------------------------------- the native screen
   const [up, setUp] = useState(false);
   const upNow = useRef(false);

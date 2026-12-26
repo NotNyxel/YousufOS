@@ -1144,7 +1144,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 6000);
+    const t = setTimeout(() => setToast(""), Math.max(6000, toast.length * 90));
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -1175,15 +1175,19 @@ export default function App() {
   useEffect(() => step(toast && `Shown: ${toast}`), [toast]);
   useEffect(() => step(jellyfin ? "Jellyfin opened" : ""), [jellyfin]);
 
-  // It stopped responding and was started again. If the native Live TV was open,
-  // this version goes on with the older page, so it can't happen twice in a row.
+  // It stopped responding, or the plug had to be pulled, while Live TV was
+  // opening: go on without the parts that touch the tuner by themselves, and say
+  // where it stopped (also in the next bug report).
   useEffect(() => {
     if (!loaded || !isAndroid()) return;
     const h = lastHang();
-    if (!h?.at || h.at <= (settings.hangSeen || 0)) return;
-    const live = h.where === "livetv";
-    update({ hangSeen: h.at, ...(live ? { iptv: { nativeOff: __APP_VERSION__ } } : {}) });
-    setTimeout(() => setToast(live ? t("Live TV stopped responding, so YousufOS was started again with the older Live TV page.") : t("YousufOS stopped responding and was started again.")), 1500);
+    const trail = android().lastTrail?.() || "";
+    const hung = h?.at > (settings.hangSeen || 0);
+    if (!hung && !trail) return;
+    const live = trail || h?.where === "livetv";
+    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}) });
+    const where = trail.trim().split("\n").pop().replace(/^\d+ ms: /, "");
+    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : t("YousufOS stopped responding and was started again.")), 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 

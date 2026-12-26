@@ -115,6 +115,7 @@ function details(s, where, before) {
     ["Layout", s.layout || "classic"],
     ["Last channel", s.iptv?.lastWatched?.name || ""],
     ["Stopped responding", hang()],
+    ["Last steps before it stopped", s.trail && Date.now() - s.trail.at < 7 * 86400000 ? s.trail.text.slice(-900) : ""],
     ["Speed test", speed ? [`${speed.fps} fps, longest pause ${speed.slow} ms`, speed.step && `press ${speed.step} ms, worst ${speed.worst} ms`, speed.opens && `pages ${Object.entries(speed.opens).map(([k, v]) => `${k} ${v}`).join(", ")} ms`, speed.gpu && `${speed.gpu}, WebView ${speed.web}, ×${speed.dpr}`, `effects ${s.effects}`].filter(Boolean).join("\n") : ""],
     ["Free memory", isAndroid() && android().freeMemory ? `${android().freeMemory()} MB` : ""],
     ["Buttons pressed", (before.keys || []).slice(-15).join("\n")],

@@ -572,6 +572,14 @@ class JsApi(private val act: MainActivity) {
   @JavascriptInterface
   fun hasGround(key: String): Boolean = key.isNotEmpty() && Backdrop.key == key
 
+  /** A step of opening Live TV, kept on the disk until it has gone well (Trail.kt). */
+  @JavascriptInterface
+  fun trail(what: String) = Trail.step(what)
+
+  /** The steps the last run never got past; "" if it ended well. */
+  @JavascriptInterface
+  fun lastTrail(): String = Trail.previous
+
   /** What YousufOS was doing when it last stopped responding (Watch.kt): {at, where, text} or "". */
   @JavascriptInterface
   fun lastHang(): String = Watch.last(act)

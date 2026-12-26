@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.3.2 · 26 December 2026
+
+- **Opening Live TV leaves a trail** (Android TV). The TV can still stop when Live TV opens, with the older page too, and it isn't known yet why; the small live picture, which starts the dish tuner by itself, is the likely part. Every step is now written to the disk before it's taken. If the TV stops and the plug has to be pulled, YousufOS says at the next start which step it was, switches the live preview off and uses the older page. The steps go along with bug reports.
+- Correction to 3.3.1: the photo of the page it blamed can't be the whole story, since the older page never used it.
+
 ## 3.3.1 · 26 December 2026
 
 - **Fixes the TV freezing when Live TV opens** (Android TV, 3.3.0). 3.3.0 photographed the page behind Live TV and kept the photo on the graphics chip; that's the one thing it did that no version before had, and it's gone. The native screen now draws its background and side menu itself. That also means no blink of the words the first time.

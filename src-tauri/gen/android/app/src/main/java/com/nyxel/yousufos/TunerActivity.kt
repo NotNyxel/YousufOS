@@ -169,6 +169,7 @@ class TunerActivity : ComponentActivity() {
     tv.setCallback(object : TvView.TvInputCallback() {
       override fun onVideoAvailable(inputId: String?) {
         if (net) return
+        if (!checking) Trail.step("showing")
         rightVolume() // again: a TV can forget it while tuning
         picture(true)
         hideStatus()
@@ -216,6 +217,7 @@ class TunerActivity : ComponentActivity() {
   private val idle = Runnable { leave("idle") }
 
   private fun startBrowsing(o: JSONObject) {
+    Trail.step("native Live TV: opening")
     labels = o.optJSONObject("labels") ?: JSONObject()
     sound = o.optString("preview") == "sound"
     proxy = o.optString("proxy")
@@ -271,6 +273,17 @@ class TunerActivity : ComponentActivity() {
     banner.alpha = 0f
     dress()
     stillHere()
+    Trail.step("native Live TV: made")
+    root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+      private var n = 0
+      override fun onPreDraw(): Boolean {
+        if (++n == 3) {
+          root.viewTreeObserver.removeOnPreDrawListener(this)
+          Trail.step("native Live TV: drawn")
+        }
+        return true
+      }
+    })
   }
 
   /** The list and the place in it, without touching what's playing. */
@@ -387,8 +400,10 @@ class TunerActivity : ComponentActivity() {
   /** Never left silent: some TVs keep its volume for whatever opens the tuner next. */
   private fun letGoOfTuner() {
     try {
+      Trail.step("letting go of the tuner")
       tv.setStreamVolume(1f)
       tv.reset()
+      Trail.step("let go")
     } catch (_: Exception) {
     }
   }
@@ -744,8 +759,10 @@ class TunerActivity : ComponentActivity() {
     try {
       if (ch.has("input")) {
         stopNet()
+        if (!checking) Trail.step("asking the tuner for channel ${ch.getLong("id")} on ${ch.getString("input")}${if (browsing) " (small)" else ""}")
         rightVolume()
         tv.tune(ch.getString("input"), TvContract.buildChannelUri(ch.getLong("id")))
+        if (!checking) Trail.step("the tuner took it")
       } else playNet(ch)
     } catch (e: Exception) {
       showStatus(label("failed"))
