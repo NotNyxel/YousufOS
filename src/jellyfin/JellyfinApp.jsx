@@ -140,7 +140,7 @@ export default function JellyfinApp({ server, settings, update, onClose, onOpenW
     );
 
   return createPortal(
-    <div data-nav-scope className="fixed inset-0 z-[70] overflow-hidden bg-[#06070a] text-white" style={{ animation: "page-in 260ms ease both" }}>
+    <div data-nav-scope className="fixed inset-0 z-[70] overflow-hidden bg-[#06070a] text-white" style={{ animation: "page-in 260ms ease backwards" }}>
       {body}
       {editServer && (
         <TextEntry

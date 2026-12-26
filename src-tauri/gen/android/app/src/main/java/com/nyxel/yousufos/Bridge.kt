@@ -39,6 +39,25 @@ object Bridge {
     }
   }
 
+  // An arrow held down repeats 20 times a second. A page that needs longer than
+  // that to draw a step would get further and further behind and keep moving
+  // after the button is let go, so a repeat waits until the last step is on the screen.
+  private var stepAt = 0L
+  private var drawing = false
+  fun arrow(key: String, repeat: Boolean) {
+    val w = main?.web ?: return
+    val now = android.os.SystemClock.uptimeMillis()
+    if (repeat && (now - stepAt < 90 || (drawing && now - stepAt < 600))) return
+    stepAt = now
+    drawing = true
+    val mine = now
+    w.evaluateJavascript("window.__yaEmit&&window.__yaEmit('gamepad-key',${JSONObject.quote(key)})") {
+      w.postVisualStateCallback(mine, object : android.webkit.WebView.VisualStateCallback() {
+        override fun onComplete(id: Long) { if (id == stepAt) drawing = false }
+      })
+    }
+  }
+
   /** A set-up remote button; kept if the interface isn't up yet. */
   @Volatile var pending = ""
   fun remoteAction(action: String) {
@@ -688,6 +707,23 @@ class JsApi(private val act: MainActivity) {
 
   @JavascriptInterface
   fun clipDrop() = Recorder.drop()
+
+  private fun speech(lang: String) = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang)
+  /** Does this TV have a window that listens (Google's, with the remote's microphone)? */
+  @JavascriptInterface
+  fun canSpeak(): Boolean = speech("en-US").resolveActivity(act.packageManager) != null
+  /** Opens it; the "spoken" event has what was heard. */
+  @JavascriptInterface
+  fun speak(lang: String) = ui {
+    try {
+      @Suppress("DEPRECATION")
+      act.startActivityForResult(speech(lang), 7302)
+    } catch (_: Exception) {
+      Bridge.emit("spoken", "{}")
+    }
+  }
 
   /** Is the TV's screen on? (YousufOS keeps running in standby.) */
   @JavascriptInterface

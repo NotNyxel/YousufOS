@@ -1,10 +1,12 @@
-// One search for everything: apps, Live TV channels, Jellyfin and YouTube.
+// One place for everything: ask the TV something, or search apps, Live TV
+// channels, Jellyfin and YouTube.
 // Type with the on-screen keyboard, a real keyboard, or the phone remote.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Delete, Film, Play, Search as SearchIcon, Tv } from "lucide-react";
+import { Delete, Film, Mic, Play, Search as SearchIcon, Tv } from "lucide-react";
 import AppTile from "../components/AppTile";
+import AskCard from "../components/AskCard";
 import { focusDefault } from "../lib/nav";
-import { isTauri, listen, playExternal } from "../lib/platform";
+import { android, isAndroid, isTauri, listen, playExternal } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
 import { allChannels, matchChannels, quickChannels } from "../lib/channels";
 import { createClient, episodeCode, normalizeServer } from "../jellyfin/api";
@@ -13,7 +15,7 @@ import { Art } from "../jellyfin/ui";
 const EN = ["abcdefg", "hijklmn", "opqrstu", "vwxyz12", "3456789"];
 const AR = ["ابتثجحخ", "دذرزسشص", "ضطظعغفق", "كلمنهوي", "ءآأإةى0"];
 
-function Search({ settings, apps, onLaunch, onJellyfin }) {
+function Search({ ask, settings, apps, onLaunch, onJellyfin }) {
   const { t, lang } = useI18n();
   const [text, setText] = useState("");
   // The current text for the keyboard handler (set up once).
@@ -21,6 +23,14 @@ function Search({ settings, apps, onLaunch, onJellyfin }) {
   useLayoutEffect(() => {
     textRef.current = text;
   });
+  // What the TV answered; new words clear it.
+  const [said, setSaid] = useState({ to: null, r: null });
+  const canSpeak = isAndroid() && !!android().canSpeak?.();
+  useEffect(() => {
+    if (!canSpeak) return;
+    const off = listen("spoken", (r) => r?.text && setText(r.text));
+    return () => off.then((f) => f());
+  }, [canSpeak]);
   const [arabic, setArabic] = useState(lang === "ar");
   const [channels, setChannels] = useState({ q: null, list: [] });
   const [jf, setJf] = useState({ q: null, list: [] });
@@ -95,10 +105,10 @@ function Search({ settings, apps, onLaunch, onJellyfin }) {
   return (
     <div className="flex h-full gap-[3rem] ps-[9rem] pe-[3rem] pt-[3rem]">
       <div className="w-[27rem] shrink-0" dir={arabic ? "rtl" : "ltr"}>
-        <h1 className="mb-[1.2rem] text-[2.4rem] font-bold">{t("Search")}</h1>
+        <h1 className="mb-[1.2rem] text-[2.4rem] font-bold">{t("Ask or search")}</h1>
         <div className="flex h-[3.8rem] items-center gap-[0.8rem] rounded-[1rem] bg-black/35 px-[1.2rem] text-[1.4rem] ring-1 ring-white/10">
           <SearchIcon className="h-[1.4rem] w-[1.4rem] text-ink-faint" />
-          <span dir="auto" className="min-w-0 flex-1 truncate">{text || <span className="text-ink-faint">{t("Apps, channels, films, YouTube…")}</span>}</span>
+          <span dir="auto" className="min-w-0 flex-1 truncate">{text || <span className="text-ink-faint">{t("A question, a channel, an app…")}</span>}</span>
           <span className="h-[1.6rem] w-[0.12rem] animate-pulse bg-accent" />
         </div>
         <div className="mt-[1rem] grid grid-cols-7 gap-[0.45rem]">
@@ -122,11 +132,17 @@ function Search({ settings, apps, onLaunch, onJellyfin }) {
             {t("Clear")}
           </button>
         </div>
+        {canSpeak && (
+          <button data-nav data-speak className={`${k} mt-[0.6rem] w-full gap-[0.8rem] bg-accent/25`} onClick={() => android().speak(arabic ? "ar-AE" : "en-US")}>
+            <Mic className="h-[1.4rem] w-[1.4rem]" />{t("Speak")}
+          </button>
+        )}
         <p className="mt-[1rem] text-[0.95rem] text-ink-faint">{t("You can also type on a keyboard, or on your phone (Settings → Phone & Remote).")}</p>
       </div>
 
       <div className="no-scrollbar min-w-0 flex-1 overflow-y-auto pb-[5rem] pt-[4.2rem]">
-        {q.length < 2 && !appHits.length && <div className="text-[1.2rem] text-ink-faint">{t("Type at least two letters.")}</div>}
+        <AskCard ask={ask} text={q} said={said.to === q ? said.r : null} setSaid={(r) => setSaid({ to: q, r })} onUse={setText} />
+        {q.length === 1 && !appHits.length && <div className="text-[1.2rem] text-ink-faint">{t("Type at least two letters.")}</div>}
         {appHits.length > 0 && (
           <Section title={t("Apps")}>
             <div className="flex gap-[1.2rem] pb-[1rem]">

@@ -30,7 +30,7 @@ export default function MorningScreen({ now, settings, schedule, onClose }) {
   const loc = settings.location || {};
   const greeting = d.getHours() < 12 ? t("Good morning") : d.getHours() < 17 ? t("Good afternoon") : t("Good evening");
   return createPortal(
-    <div data-nav-scope className="fixed inset-0 z-[93] flex flex-col bg-[radial-gradient(ellipse_at_top,#2a2416,#07080b_70%)] px-[6rem] py-[4.5rem] text-white" style={{ animation: "page-in 500ms ease both" }}>
+    <div data-nav-scope className="fixed inset-0 z-[93] flex flex-col bg-[radial-gradient(ellipse_at_top,#2a2416,#07080b_70%)] px-[6rem] py-[4.5rem] text-white" style={{ animation: "page-in 500ms ease backwards" }}>
       <div className="flex items-center gap-[1rem] text-accent">
         <Sunrise className="h-[2.6rem] w-[2.6rem]" />
         <span className="text-[1.5rem] font-semibold">{greeting}</span>

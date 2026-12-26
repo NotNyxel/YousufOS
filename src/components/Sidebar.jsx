@@ -4,7 +4,7 @@ import { LogoMark, MosqueIcon } from "./icons";
 import { useI18n } from "../lib/settings-store";
 
 const MAIN = [
-  { id: "search", label: "Search", Icon: Search },
+  { id: "search", label: "Ask & search", Icon: Search },
   { id: "home", label: "Home", Icon: House },
   { id: "livetv", label: "Live TV", Icon: Tv },
   { id: "apps", label: "Apps", Icon: LayoutGrid },
@@ -47,7 +47,7 @@ function Sidebar({ page, onPreview, onChoose, now, nextPrayer, clock, kids, onEx
     >
       {/* soft edge so the icons read on bright photos */}
       <div className="absolute inset-y-0 start-0 -z-20 w-[9rem] bg-gradient-to-r from-black/35 to-transparent rtl:bg-gradient-to-l" />
-      <div className="fixed inset-0 -z-10 bg-black/45 opacity-0 transition-opacity duration-200 group-focus-within/side:opacity-100" />
+      <div className="side-dim fixed inset-0 -z-10 bg-black/45 opacity-0 transition-opacity duration-200 group-focus-within/side:opacity-100" />
       <div className="side-panel blur-panel absolute inset-y-[0.9rem] start-[0.9rem] end-[0.35rem] rounded-[1.8rem] border border-line bg-[color-mix(in_srgb,var(--canvas)_93%,transparent)] shadow-2xl" />
 
       <div className="relative flex h-[3rem] items-center gap-[0.9rem] ps-[1.05rem] text-accent">

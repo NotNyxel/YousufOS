@@ -108,7 +108,30 @@ body.show-cursor #root {
 }
 .fx-performance .glass { background: rgb(var(--panel-rgb) / min(1, calc(var(--panel-alpha) + 0.3))); }
 .fx-performance .glass-strong { background: rgb(var(--panel-rgb) / min(1, calc(var(--panel-alpha) + 0.45))); }
-.fx-performance .fade-up { animation-duration: 1ms; }
+/* The TV's graphics chip has little to spare. Whatever moves without end makes
+   it draw the whole screen 60 times a second, and every see-through layer is
+   the whole screen once more. So here nothing moves by itself, pages open at
+   once on a plain ground, and shadows (blurred anew at every step) are left out. */
+.fx-performance .fade-up,
+.fx-performance .page-in { animation: none; }
+.fx-performance .breathe,
+.fx-performance .pet-eye,
+.fx-performance .pet-zzz,
+.fx-performance .sky-drift,
+.fx-performance .sky-twinkle { animation: none; }
+.fx-performance .page-veil { background: linear-gradient(180deg, color-mix(in srgb, var(--canvas) 91%, var(--ink)), var(--canvas) 70%); animation: none !important; }
+.fx-performance [data-nav],
+.fx-performance .side-panel { --tw-shadow: 0 0 #0000 !important; }
+/* Colours change at once: a fade is painted anew for every one of its frames.
+   Only growing and moving are animated, which the graphics side does alone. */
+.fx-performance [data-nav] { transition-property: transform !important; }
+.fx-performance [data-nav] :where(*),
+.fx-performance [data-nav] ~ :where(*) { transition: none; }
+.fx-performance .focus-row { transition: none !important; }
+.fx-performance .focus-row:focus { box-shadow: none; transform: none; }
+.fx-performance [data-nav] .blur-2xl { display: none; }
+.fx-performance [data-sidebar]:not(:focus-within) .side-dim,
+.fx-performance [data-sidebar]:not(:focus-within) .side-panel { display: none; }
 
 /* Sidebar: the panel and labels fade in; nothing changes size while it animates. */
 .side-panel,
@@ -195,16 +218,17 @@ nav[data-sidebar]:focus-within .side-label {
   will-change: transform;
 }
 
+.headline-in { animation: page-in 350ms ease-out backwards; }
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(1.25rem); }
   to { opacity: 1; transform: translateY(0); }
 }
 .fade-up {
-  animation: fade-up 300ms var(--snap) both;
+  animation: fade-up 300ms var(--snap) backwards;
 }
 /* Page switches: fade only (moving glass panels re-blurs them every frame). */
 .page-in {
-  animation: page-in 200ms ease-out both;
+  animation: page-in 200ms ease-out backwards;
 }
 @keyframes page-in {
   from { opacity: 0; }

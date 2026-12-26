@@ -28,15 +28,23 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The last half minute of YousufOS, for a bug report: two small pictures a
- * second and the buttons pressed, kept in memory only and thrown away unless
+ * The last half minute of YousufOS, for a bug report: a small picture after
+ * each step and the buttons pressed, kept in memory only and thrown away unless
  * someone sends a report. Only YousufOS's own screens: never another app,
  * and nothing while a PIN, a password or an address is being typed.
  */
 object Recorder {
   private const val W = 640
   private const val H = 352 // a multiple of 16: every TV's encoder takes it
-  private const val EVERY = 500L
+  // Reading the screen back holds the graphics chip up, so it's never done while
+  // something is moving: a picture when the screen has settled after a press,
+  // and one now and then when nothing happens.
+  private const val EVERY = 150L
+  private const val SETTLED = 420L // after the last press
+  private const val BUSY = 2500L // someone who keeps pressing: at least this often
+  private const val REST = 5000L
+  @Volatile private var pressAt = 0L
+  private var shotAt = 0L
   private const val KEEP = 30_000L
 
   private class Frame(val at: Long, val jpeg: ByteArray)
@@ -74,8 +82,10 @@ object Recorder {
   }
 
   fun key(e: KeyEvent) {
-    if (!on || hidden || e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return
+    if (!on || e.action != KeyEvent.ACTION_DOWN) return
     val now = SystemClock.elapsedRealtime()
+    pressAt = now
+    if (hidden || e.repeatCount > 0) return
     val name = Keys.label(e)
     synchronized(this) {
       // The button service and the screen both see the same press.
@@ -97,6 +107,11 @@ object Recorder {
     val h = handler ?: return
     h.postDelayed(::tick, EVERY)
     if (busy || hidden || Build.VERSION.SDK_INT < 26) return
+    val now = SystemClock.elapsedRealtime()
+    val since = now - shotAt
+    val due = if (pressAt > shotAt) (now - pressAt >= SETTLED || since >= BUSY) else since >= REST
+    if (!due) return
+    shotAt = now
     val a = top() ?: return
     val w = a.window ?: return
     val v = w.peekDecorView() ?: return

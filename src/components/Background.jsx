@@ -1,7 +1,8 @@
 import { isAndroid } from "../lib/platform";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-const FADE_MS = 2600;
+// Two photos at once are two more screens to draw: kept short on a TV.
+const FADE_MS = isAndroid() ? 1200 : 2600;
 
 // The wallpapers are 4K. On a 1080p TV, decoding and compositing 4K frames
 // costs a lot for no visible gain, so each photo is scaled once to the
@@ -169,7 +170,7 @@ function Background({ images: given, fallback, interval = 60, onChange, scrim = 
   }, [current]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-canvas">
+    <div className="absolute inset-0 isolate overflow-hidden bg-canvas">
       <div ref={slotA} className="absolute inset-0 overflow-hidden" style={LAYER}>
         <img alt="" draggable={false} decoding="async" className="h-full w-full object-cover" style={IMG} />
       </div>

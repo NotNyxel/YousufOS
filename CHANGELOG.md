@@ -6,6 +6,29 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.0.0 · 26 December 2026
+
+**Lighter and smoother**, above all on TVs with a weak graphics chip (*Visual effects: Performance*, the usual setting on Android TV):
+
+- **The screen rests when nothing happens.** The news ticker made the TV draw the whole screen 60 times a second, all day. In Performance, headlines now come one at a time. Nothing else moves without end either.
+- **Fewer layers.** Pages kept three to six full screens stacked on each other after they had opened. Now it's one or two.
+- **No more running on after you let go.** An arrow held down waits for the TV to draw each step.
+- **Lists glide** instead of jumping, on the graphics chip's own time.
+- **Cheaper steps**: shadows and colour fades that were painted again for every frame are gone in Performance. A press in Settings, News or the Guide home takes the TV about a third of the work, or less.
+- **Bug clips no longer get in the way**: the screen is only read when it has settled, never while something moves.
+- **Pages are easier to read.** Their dark ground was hidden behind the photo; it's back where it belongs.
+- **A better speed test** (Settings → System): the TV walks through its real pages by itself and measures every press. The results go along with bug reports.
+
+**Ask the TV**, in English or Arabic:
+
+- "Al Jazeera", "channel 12", "open YouTube", "surah Al-Kahf", "play … on YouTube".
+- "Remind grandma at 8 to take her medicine", "in 20 minutes", "tomorrow at 9", "every Friday", "after Maghrib". Reminders can now also come just once.
+- "Add milk and eggs to the shopping list", "what's on the shopping list", "leave a note…".
+- "When is Maghrib", "how many days until Ramadan", "what's the weather tomorrow", "when does Al Ain play", "when is Sara's birthday".
+- "Turn off the TV in 30 minutes", "louder", "turn on the living sky", "what can you do".
+- On the TV it's part of *Ask & search*; on phones it's above the remote, where the keyboard's microphone works too. On TVs with a voice window there's a *Speak* button.
+- It's understood on the TV itself. No AI service, and nothing you ask is sent anywhere, except a search you make on YouTube.
+
 ## 2.11.1 · 26 December 2026
 
 - **The phone games on Android TV.** 2.11.0 came out without its Android package; this one has it. A release now only goes out when the TV's package is in it.

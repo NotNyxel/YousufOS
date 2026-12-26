@@ -6,7 +6,7 @@ export default function LaunchSplash({ app }) {
   const { t } = useI18n();
   const logo = app.logoUrl || (app.icon ? fileSrc(app.icon) : logoOf(app));
   return (
-    <div data-nav-scope className="fixed inset-0 z-[70] flex flex-col items-center justify-center" style={{ background: app.bg || "#000", animation: "fade-up 300ms ease both" }}>
+    <div data-nav-scope className="fixed inset-0 z-[70] flex flex-col items-center justify-center" style={{ background: app.bg || "#000", animation: "fade-up 300ms ease backwards" }}>
       {logo ? (
         <img src={logo} alt="" className={app.wordmark ? (app.id === "shahid" ? "h-[8rem]" : "max-h-[8rem] max-w-[34rem]") : app.logoUrl ? "max-h-[9rem] max-w-[30rem] object-contain" : "h-[11rem] rounded-[2.4rem]"} />
       ) : (

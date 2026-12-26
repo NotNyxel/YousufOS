@@ -9,13 +9,19 @@ const at = (day, time) => {
   d.setHours(h, m, 0, 0);
   return d;
 };
-const isOn = (n, d) => n.on !== false && (n.days || EVERY_DAY).includes(d.getDay());
+const dayOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// One with a date ("tomorrow at 9") comes once. The TV was off then? Shown when it's on again, up to half a day late.
+const LATE = 12 * 3600e3;
+const once = (n) => at(`${n.date}T12:00`, n.time);
+/** Once-only reminders that are over. */
+export const isPast = (n, now) => !!n.date && now - once(n) > LATE;
+const isOn = (n, d) => (n.date ? n.on !== false && dayOf(d) === n.date : n.on !== false && (n.days || EVERY_DAY).includes(d.getDay()));
 
 /** Reminders whose time came in the last minute and a half: [{...note, fire}]. */
 export function dueNotes(list = [], now) {
   return list
-    .map((n) => ({ ...n, when: at(now, n.time) }))
-    .filter((n) => isOn(n, n.when) && now - n.when >= 0 && now - n.when < 90000)
+    .map((n) => ({ ...n, when: n.date ? once(n) : at(now, n.time) }))
+    .filter((n) => isOn(n, n.when) && now - n.when >= 0 && now - n.when < (n.date ? LATE : 90000))
     .map((n) => ({ ...n, fire: `note-${n.id}-${n.when.getTime()}` }));
 }
 

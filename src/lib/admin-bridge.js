@@ -138,7 +138,7 @@ export const personOf = (admin, caller) => {
 // Everything a phone without full control may ask for.
 const FOR_EVERYONE = new Set([
   "status", "apps", "openApp", "cast", "channels", "playChannel", "pip", "pipStop", "sleep.set",
-  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report", "panel.react", "panel.fun",
+  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report", "panel.react", "panel.fun", "panel.ask",
   "board.get", "board.note", "board.noteDelete", "board.item", "board.itemDone", "board.clear", "board.birthday", "board.birthdayDelete",
   "match.get", "match.teams", "match.follow", "match.set", "match.channel",
 ]);

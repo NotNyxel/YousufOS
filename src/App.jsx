@@ -12,7 +12,7 @@ import Page from "./components/Page";
 import { loadAhead, loadPage } from "./lib/pages";
 import NowReciting from "./quran/NowReciting";
 import { pause as pauseRecitation, useRecitation } from "./quran/audio";
-import { loadQuran } from "./quran/data";
+import { indexOf, loadQuran } from "./quran/data";
 import { ramadanInfo, IFTAR_DUA, QADR_DUA, SUHOOR_HADITH } from "./lib/ramadan";
 import { KIDS_PAGES, kidsAllowsApp, kidsLock, today as todayKey } from "./lib/kids";
 import KidsLock from "./components/KidsLock";
@@ -31,6 +31,7 @@ import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
 import FamilyBoard from "./components/FamilyBoard";
 import MatchSoon from "./components/MatchSoon";
+import { createAsk } from "./lib/ask-run";
 import { birthdays } from "./lib/board";
 import { useCounting, zapped } from "./fun/stats";
 import { useFamily } from "./lib/family";
@@ -40,7 +41,7 @@ import { findAnswer, freezeClip, step, useClips } from "./lib/help";
 import { inFront, panelActions, watchChannel } from "./lib/panel-actions";
 import SettingsLocked from "./components/SettingsLocked";
 import NoteOverlay from "./components/NoteOverlay";
-import { dueNotes, nextNotes } from "./lib/notes";
+import { dueNotes, isPast, nextNotes } from "./lib/notes";
 import { useTunerEvents } from "./lib/tuner-events";
 import { playAtStart } from "./lib/simple";
 import { useSettings } from "./lib/settings-store";
@@ -67,6 +68,7 @@ const Fun = lazy(() => import("./fun/Fun"));
 const Sky = lazy(() => import("./fun/Sky"));
 const Pet = lazy(() => import("./fun/Pet"));
 const Intro = lazy(() => import("./fun/Intro"));
+const SpeedRun = lazy(() => import("./components/SpeedRun"));
 const SharedView = lazy(() => import("./components/SharedView"));
 const DEFAULT_IMAGE_DIR = "~/Pictures/YousufOS";
 // Red, green, yellow and blue on the TV remote.
@@ -520,12 +522,15 @@ export default function App() {
   const noteList = settings.notes?.list;
   useEffect(() => {
     if (!loaded || !noteList?.length) return;
+    if (noteList.some((n) => isPast(n, now))) update("notes.list", (l = []) => l.filter((n) => !isPast(n, now)));
     const due = dueNotes(noteList, now).filter((n) => !fired.current.has(n.fire));
     if (!due.length) return;
     due.forEach((n) => fired.current.add(n.fire));
+    // Once is once: it leaves the list as it shows.
+    if (due.some((n) => n.date)) update("notes.list", (l = []) => l.filter((n) => !due.some((d) => d.date && d.id === n.id)));
     setScreensaver(null);
     setNotes((l) => [...l, ...due]);
-  }, [now, noteList, loaded]);
+  }, [now, noteList, loaded, update]);
 
   const watchKept = (ch) => watchChannel(ch, settings, t, i18n.lang).then((ok) => !ok && setToast(t("This channel isn't in the list any more")), (e) => setToast(String(e?.message || e)));
   // ---- The family board, and football ----------------------------------------
@@ -555,6 +560,14 @@ export default function App() {
     else if (front === "player") playerCommand("show-text", text, "8000").catch(() => {});
     else if (front !== "other") setSoonMatch(m);
   }, [family.matches, minute, before, toPhones, loaded, settings.notify, i18n.lang, t]);
+
+  // ---- The speed test ---------------------------------------------------------
+  const [speeding, setSpeeding] = useState(false);
+  useEffect(() => {
+    const on = () => setSpeeding(true);
+    window.addEventListener("yos-speed", on);
+    return () => window.removeEventListener("yos-speed", on);
+  }, []);
 
   // ---- For fun ----------------------------------------------------------------
   const petOn = !!settings.fun?.pet && settings.fun.pet !== "off" && !simpleOn;
@@ -1160,6 +1173,81 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [apps],
   );
+  // Everything a phone may ask for, and "Ask the TV" (here and on phones), made when it's needed.
+  const askRef = useRef(null);
+  const makeActs = (ask) =>
+    panelActions({
+      ask,
+      settings, update, apps, t, lang: i18n.lang, setSimple, toast: setToast,
+      go: (to) => {
+        if (appOpen) closeApp();
+        setScreensaver(null);
+        setJellyfin(null);
+        go(to);
+      },
+      report,
+      family: () => family.matches,
+      onNote: (by, text) => setToast(`${by ? `${by}: ` : ""}${text}`),
+      where: () => screen().title,
+      media: () => media.current,
+      share: {
+        show: (v) => {
+          if (appOpen) closeApp();
+          if (isAndroid()) android().toFront();
+          else if (media.current) playerCommand("quit").catch(() => {});
+          setScreensaver(null);
+          sharedNow.current = null;
+          setShared(v);
+        },
+        play: async (ids, start) => {
+          setShared(null);
+          setScreensaver(null);
+          sentVideo.current = [];
+          await start();
+          sentVideo.current = ids;
+        },
+        act: (act, i) => {
+          const c = sharedCtl.current;
+          if (!c || !["next", "prev", "go", "play", "stop", "close"].includes(act)) return false;
+          if (act === "go") c.go(i);
+          else if (act === "play" || act === "stop") c.play(act === "play");
+          else c[act]();
+          return true;
+        },
+      },
+      showNote: (n) => {
+        if (isAndroid()) android().toFront();
+        setScreensaver(null);
+        setNotes((l) => [...l, { ...n, when: new Date(), fire: `phone-${Date.now()}` }]);
+      },
+    });
+  useLayoutEffect(() => {
+    const front = () => {
+      if (appOpen) closeApp();
+      setScreensaver(null);
+      setJellyfin(null);
+    };
+    const asker = createAsk({
+      settings, update, apps, schedule, onLaunch, setSleepTimer, setSimple, report,
+      tvT: t, tvLang: i18n.lang, matches: family.matches, locked: locked && !kidsOn,
+      acts: () => acts(),
+      showBoard: () => setBoard(true),
+      go: (to) => {
+        front();
+        go(to);
+      },
+      openQuran: async (surah, ayah) => {
+        const q = await loadQuran();
+        if (isAndroid()) android().toFront();
+        front();
+        setQuranOpen({ index: indexOf(q, surah, Math.min(ayah, q.surahs[surah - 1].count)) });
+        go("quran");
+      },
+    });
+    const acts = () => makeActs(asker.run);
+    askRef.current = { ...asker, acts };
+  });
+  const [askTv] = useState(() => ({ run: (...a) => askRef.current.run(...a), look: (...a) => askRef.current.look(...a) }));
   useAdminBridge({
     settings,
     update,
@@ -1180,51 +1268,7 @@ export default function App() {
       channel: isAndroid() && android().front?.() === "tuner" ? settings.iptv?.lastWatched?.url : live.current?.url,
       kids: kidsOn, kidsLocked: lockReason || null, sleep: sleep ? (sleep.end ? "end" : Math.round((sleep.until - Date.now()) / 60000)) : null,
     }),
-    more: () =>
-      panelActions({
-        settings, update, apps, t, lang: i18n.lang, setSimple, toast: setToast,
-        go: (to) => {
-          if (appOpen) closeApp();
-          setScreensaver(null);
-          setJellyfin(null);
-          go(to);
-        },
-        report,
-        family: () => family.matches,
-        onNote: (by, text) => setToast(`${by ? `${by}: ` : ""}${text}`),
-        where: () => screen().title,
-        media: () => media.current,
-        share: {
-          show: (v) => {
-            if (appOpen) closeApp();
-            if (isAndroid()) android().toFront();
-            else if (media.current) playerCommand("quit").catch(() => {});
-            setScreensaver(null);
-            sharedNow.current = null;
-            setShared(v);
-          },
-          play: async (ids, start) => {
-            setShared(null);
-            setScreensaver(null);
-            sentVideo.current = [];
-            await start();
-            sentVideo.current = ids;
-          },
-          act: (act, i) => {
-            const c = sharedCtl.current;
-            if (!c || !["next", "prev", "go", "play", "stop", "close"].includes(act)) return false;
-            if (act === "go") c.go(i);
-            else if (act === "play" || act === "stop") c.play(act === "play");
-            else c[act]();
-            return true;
-          },
-        },
-        showNote: (n) => {
-          if (isAndroid()) android().toFront();
-          setScreensaver(null);
-          setNotes((l) => [...l, { ...n, when: new Date(), fire: `phone-${Date.now()}` }]);
-        },
-      }),
+    more: () => askRef.current.acts(),
     extra: {
       "cameras.list": () => ({ cameras: (settings.cameras?.list || []).map((c) => ({ id: c.id, name: c.name })), doorbell: settings.cameras?.doorbell?.camera || "" }),
       "camera.snapshot": async ({ id }) => {
@@ -1358,6 +1402,7 @@ export default function App() {
     apps: <Page name="apps" apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
     search: (
       <Page name="search"
+        ask={askTv}
         settings={settings}
         apps={apps}
         onLaunch={onLaunch}
@@ -1396,7 +1441,7 @@ export default function App() {
     <div className="relative h-full w-full overflow-hidden">
       {settings.fun?.sky && !simpleOn ? <Suspense fallback={null}><Sky now={minuteNow} schedule={schedule} location={settings.location} still={settings.effects === "performance"} /></Suspense>
         : <Background images={wallpapers} fallback={builtIn} interval={settings.backgrounds.interval} onChange={setWallpaper} />}
-      {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease both" }} />}
+      {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease backwards" }} />}
 
       {!simpleOn && layout.nav !== "none" && <Nav
         look={layout.look}
@@ -1413,7 +1458,7 @@ export default function App() {
       />}
 
       <main data-main className="relative z-10 flex h-full flex-col">
-        <div key={shownPage} className="page-in min-h-0 flex-1">
+        <div key={shownPage} data-shown={shownPage} className="page-in min-h-0 flex-1">
           {pages[shownPage]}
         </div>
         {shownPage === "home" && layout.ticker && settings.news.enabled && !kidsOn && !simpleOn && <NewsTicker />}
@@ -1451,6 +1496,16 @@ export default function App() {
         {petOn && shownPage === "home" && !jellyfin && !screensaver && <Pet kind={settings.fun.pet} name={settings.fun.petName || t(settings.fun.pet === "oryx" ? "Reem" : "Saqr")} layout={layout.id} mood={mood} />}
         {intro && !adhan && <Intro key={intro.id} kind={intro.kind} words={intro.words} volume={isQuietTime(new Date(), schedule.today) ? 0 : 0.7} onDone={() => setIntro(null)} />}
       </Suspense>
+      {speeding && !adhan && (
+        <Suspense fallback={null}>
+          <SpeedRun go={go} onDone={(r) => {
+            // The last few versions, to compare.
+            update("speed", (old = {}) => Object.fromEntries([...Object.entries(old).filter(([v]) => v !== __APP_VERSION__), [__APP_VERSION__, r]].slice(-6)));
+            setSpeeding(false);
+            go("settings", "system");
+          }} />
+        </Suspense>
+      )}
       {shared && (
         <Suspense fallback={null}>
           <SharedView key={shared.key} share={shared} controlRef={sharedCtl} onState={onSharedState} onClose={closeShared} />

@@ -28,7 +28,7 @@ const timeOk = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const words = (v, max = 200) => String(v || "").trim().slice(0, max);
 
 /** What's on now on these tuner channels, or {} when the TV takes too long to say. */
-function programmes(ids) {
+export function programmes(ids) {
   if (!ids.length || !isAndroid() || !android().tvPrograms) return Promise.resolve({});
   return new Promise((done) => {
     const off = listen("tv-programs", (p) => finish(p));
@@ -73,7 +73,7 @@ function colours(s) {
 }
 
 /** Actions for useAdminBridge's `extra`. */
-export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, report, where, share, media, family, onNote }) {
+export function panelActions({ settings: s, update, apps, t, lang, toast, showNote, setSimple, go, report, where, share, media, family, onNote, ask }) {
   const dish = () => (s.iptv?.show === "net" ? [] : satelliteChannels(tunerChannels().channels, s.iptv, lang));
   const favs = s.iptv?.favorites || [];
   const favUrls = new Set(favs.map((c) => c.url));
@@ -147,7 +147,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
         tiles: Array.from({ length: MAX_TILES }, (_, i) => (s.simple?.tiles || DEFAULT_TILES)[i] || ""),
         choices: tileChoices(apps, pt, s.iptv?.custom).map((c) => [c.value, c.label]),
       },
-      notes: (s.notes?.list || []).map((n) => ({ id: n.id, text: pt(n.text), time: n.time, days: n.days || EVERY_DAY, on: n.on !== false })),
+      notes: (s.notes?.list || []).map((n) => ({ id: n.id, text: pt(n.text), time: n.time, days: n.days || EVERY_DAY, date: n.date || "", on: n.on !== false })),
       hidden: [...(s.iptv?.hiddenChannels || []).map((h) => ({ key: h.key, name: h.name })), ...deadList(s.iptv).map((h) => ({ key: h.key, name: h.name, dead: true }))],
       lock: { on: !!s.lock?.on, pin: s.lock?.pin || "", simple: !!s.lock?.simple },
       call: { on: !!help.call, clips: help.clips !== false, name: help.name || "", webhook: !!discordUrl(help.discord), topic: s.notify?.topic || "" },
@@ -163,6 +163,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       did("react", name);
       return { ok: true };
     },
+    "panel.ask": ({ text, lang: code }, who) => ask(words(text, 300), { who, code, basic: personOf(s.admin, who).basic }),
     "panel.fun": ({ what }) => {
       if (!["badges", "story"].includes(what)) return { error: "No such page" };
       if (isAndroid()) android().toFront();

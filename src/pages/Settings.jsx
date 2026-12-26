@@ -566,7 +566,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <PcControlsList />
         </>)}
         <LockRows settings={settings} update={update} />
-        <SpeedTest settings={settings} update={update} />
+        <SpeedTest settings={settings} />
         <SectionTitle>Setup</SectionTitle>
         <ActionRow label="Run the setup again" hint="Language, city, permissions, channels and Simple mode, step by step" Icon={RotateCcw} onAction={() => update("setup.done", false)} />
         <SectionTitle>Power</SectionTitle>

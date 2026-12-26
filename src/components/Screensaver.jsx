@@ -30,7 +30,7 @@ export default function Screensaver({ mode, settings, schedule, wallpapers, fall
 
   return (
     <div className="fixed inset-0 z-[60] cursor-none overflow-hidden bg-black text-white">
-      <div className="h-full w-full" style={{ animation: "fade-up 1.2s ease both" }}>
+      <div className="h-full w-full" style={{ animation: "fade-up 1.2s ease backwards" }}>
       {mode === "photos" && (
         <>
           <Background images={wallpapers} fallback={fallback} interval={25} onChange={setCaption} scrim={false} />

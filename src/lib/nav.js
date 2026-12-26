@@ -140,32 +140,31 @@ export function moveFocus(dir) {
   return false;
 }
 
-// A short scroll animation (the engine's "smooth" scroll is slow to start).
+// A short scroll animation. On a TV (Chromium) the engine's own is used: it
+// runs on the graphics side, so it stays even while the page is busy, and a
+// new press carries on from where the last one is. Elsewhere (WebKit on the
+// laptop, slow to start) a small one of ours.
 const gliding = new WeakMap();
+const NATIVE = typeof window !== "undefined" && (!!window.YousufAndroid || !!window.chrome);
 function glide(el, dy, dx) {
-  const prev = gliding.get(el);
-  if (prev) cancelAnimationFrame(prev.raf);
+  // Measured from where it is now, also in the middle of a movement.
+  const toY = el.scrollTop + dy;
+  const toX = el.scrollLeft + dx;
+  if (NATIVE) return el.scrollTo({ top: toY, left: toX, behavior: "smooth" });
+  cancelAnimationFrame(gliding.get(el));
   const fromY = el.scrollTop;
   const fromX = el.scrollLeft;
-  const toY = (prev ? prev.toY : fromY) + dy;
-  const toX = (prev ? prev.toX : fromX) + dx;
-  if (document.documentElement.classList.contains("fx-performance")) {
-    el.scrollTop = toY;
-    el.scrollLeft = toX;
-    gliding.delete(el);
-    return;
-  }
   const t0 = performance.now();
   const D = 170;
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / D);
+    const k = Math.min(1, Math.max(0, (t - t0) / D));
     const e = 1 - Math.pow(1 - k, 3);
     el.scrollTop = fromY + (toY - fromY) * e;
     el.scrollLeft = fromX + (toX - fromX) * e;
-    if (k < 1) gliding.set(el, { raf: requestAnimationFrame(step), toY, toX });
+    if (k < 1) gliding.set(el, requestAnimationFrame(step));
     else gliding.delete(el);
   };
-  gliding.set(el, { raf: requestAnimationFrame(step), toY, toX });
+  gliding.set(el, requestAnimationFrame(step));
 }
 
 // Scrolls only real scroll areas (never the page shell sideways), keeping a

@@ -2,15 +2,9 @@ import { memo, useEffect, useState } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Moon, Sun } from "lucide-react";
 import { fetchText } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
-import { CACHE, fromCache, readCache } from "../lib/weather";
+import { CACHE, LABELS, fromCache, readCache } from "../lib/weather";
 
 // Today's weather from Open-Meteo (free, no account), refreshed every 30 min.
-const LABELS = {
-  0: "Clear sky", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy", 45: "Fog", 48: "Fog",
-  51: "Drizzle", 53: "Drizzle", 55: "Drizzle", 61: "Rain", 63: "Rain", 65: "Heavy rain",
-  71: "Snow", 73: "Snow", 75: "Snow", 80: "Showers", 81: "Showers", 82: "Heavy showers",
-  95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
-};
 function WeatherIcon({ code, day, className }) {
   const props = { className, strokeWidth: 1.8 };
   if (code <= 1) return day ? <Sun {...props} /> : <Moon {...props} />;

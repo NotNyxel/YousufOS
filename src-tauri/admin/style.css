@@ -173,6 +173,11 @@ img.cam, video.cam { display: block; width: 100%; aspect-ratio: 16 / 9; object-f
 .info .d { font-size: 13px; }
 .info .pre { white-space: pre-wrap; font-size: 14.5px; overflow-wrap: anywhere; }
 
+.ask { margin: 0 0 16px; }
+.said { display: flex; flex-wrap: wrap; gap: 8px; }
+.said:not(:empty) { margin-top: 10px; }
+.said p { width: 100%; margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--panel); white-space: pre-line; font-weight: 600; }
+
 .reacts { display: flex; justify-content: space-between; margin: 0 0 14px; }
 .reacts button { flex: 1; height: 48px; font-size: 25px; border-radius: 14px; }
 .reacts button:active { background: var(--panel); }

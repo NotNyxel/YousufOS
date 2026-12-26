@@ -61,7 +61,7 @@ function Hero({ client, item, t, compact = false }) {
   const logo = client.image(item, "Logo", { height: 220 });
   const title = item.Type === "Episode" ? item.SeriesName : item.Name;
   return (
-    <div key={item.Id} className={`flex flex-col justify-end px-[4.5rem] pb-[1.4rem] ${compact ? "h-[30vh]" : "h-[40vh]"}`} style={{ animation: "fade-up 260ms ease both" }}>
+    <div key={item.Id} className={`flex flex-col justify-end px-[4.5rem] pb-[1.4rem] ${compact ? "h-[30vh]" : "h-[40vh]"}`} style={{ animation: "fade-up 260ms ease backwards" }}>
       {logo ? (
         <img src={logo} alt={title} className="mb-[0.9rem] max-h-[7rem] max-w-[30rem] object-contain object-left rtl:object-right" />
       ) : (

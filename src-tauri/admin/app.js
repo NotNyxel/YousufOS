@@ -330,6 +330,27 @@
     return h("div", { class: "tv-box" }, el, h("div", { class: "btns" }, home?.canSee ? look : null, here));
   }
 
+  // Ask the TV: a sentence in either language. The keyboard's microphone works too.
+  function askBar() {
+    const box = h("input", { type: "text", maxlength: "300", placeholder: "Ask the TV: a channel, a reminder, a question…", "aria-label": "Ask the TV", autocomplete: "off", enterkeyhint: "send", dir: "auto" });
+    const out = h("div", { class: "said", role: "status" });
+    const ask = async (text) => {
+      if (!text.trim()) return;
+      out.replaceChildren(h("p", { class: "muted" }, "…"));
+      try {
+        const r = await call("panel.ask", { text });
+        out.replaceChildren(...(r.say ? [h("p", { dir: "auto" }, r.say)] : []), ...(r.choices || []).map((c) => h("button", { class: "btn small", dir: "auto", onclick: () => ask(c.text) }, c.label)));
+        if (r.done) box.value = "";
+        soon();
+      } catch (e) {
+        out.replaceChildren(h("p", { dir: "auto" }, e.message));
+      }
+    };
+    const TRY = ["When is Maghrib?", "Remind me in 20 minutes to check the oven", "Add milk to the shopping list", "Turn off the TV in 30 minutes"];
+    box.addEventListener("focus", () => !out.children.length && out.replaceChildren(...TRY.map((x) => h("button", { class: "btn small", onclick: () => { box.value = T(x); box.focus(); } }, x))));
+    return h("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); box.blur(); ask(box.value); } }, h("div", { class: "field" }, box, h("button", { class: "btn primary" }, "Ask")), out);
+  }
+
   function remoteView() {
     const b = (cls, name, label, kid) => held(h("button", { class: cls, "aria-label": label }, kid), name);
     const pad = h("div", { class: "pad" },
@@ -363,6 +384,7 @@
     });
     return h("div", { class: "wrap remote" },
       littleTv(),
+      askBar(),
       elsewhere,
       h("div", { class: "cluster", dir: "ltr" }, rocker("Vol", "volup", "Volume up", "voldown", "Volume down"), pad, rocker("Ch", "prev", "Channel up", "next", "Channel down")),
       h("div", { class: "keys" }, k("back", "Back"), k("home", "Home"), k("menu", "Menu"), k("playpause", "Play"), home?.android ? k("mute", "Mute") : null),
@@ -879,7 +901,7 @@
       const days = new Set(n?.days || [0, 1, 2, 3, 4, 5, 6]);
       return h("div", { class: "row edit" },
         text,
-        h("div", { class: "days" }, ...DAYS.map((d, i) => h("button", { class: days.has(i) ? "on" : "", "aria-pressed": String(days.has(i)), onclick: (e) => {
+        n?.date ? null : h("div", { class: "days" }, ...DAYS.map((d, i) => h("button", { class: days.has(i) ? "on" : "", "aria-pressed": String(days.has(i)), onclick: (e) => {
           days.has(i) ? days.delete(i) : days.add(i);
           e.currentTarget.classList.toggle("on", days.has(i));
           e.currentTarget.setAttribute("aria-pressed", String(days.has(i)));
@@ -891,7 +913,7 @@
     const list = h("div", { class: "list" }, ...home.notes.map((n) => {
       const el = h("div", { class: "row" },
         h("button", { class: "ch-main", "aria-label": T`Edit ${n.text}`, onclick: () => (el.nextElementSibling?.classList.contains("edit") ? el.nextElementSibling.remove() : el.after(edit(n))) },
-          h("span", { class: "grow" }, h("span", { class: "t", dir: "auto" }, n.text), h("span", { class: "d" }, `${n.time}, ${daysOf(n.days)}`))),
+          h("span", { class: "grow" }, h("span", { class: "t", dir: "auto" }, n.text), h("span", { class: "d" }, `${n.time}, ${n.date ? new Date(`${n.date}T12:00`).toLocaleDateString(LANG === "ar" ? "ar-AE" : "en-GB", { weekday: "long", day: "numeric", month: "long" }) : daysOf(n.days)}`))),
         toggle(n.on, n.text, (on) => call("panel.noteOn", { id: n.id, on })),
       );
       return el;

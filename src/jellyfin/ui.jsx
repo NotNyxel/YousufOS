@@ -195,7 +195,7 @@ export function Backdrop({ src, dim = 0.55 }) {
             src={l.src.replace(/^blur:/, "")}
             alt=""
             className={`absolute inset-0 h-full w-full object-cover ${l.src.startsWith("blur:") ? "scale-110 opacity-60 blur-[3rem]" : ""}`}
-            style={{ animation: i === layers.length - 1 && layers.length > 1 ? "jf-fade 600ms ease both" : undefined }}
+            style={{ animation: i === layers.length - 1 && layers.length > 1 ? "jf-fade 600ms ease backwards" : undefined }}
           />
         ) : null,
       )}

@@ -101,13 +101,13 @@ function details(s, where, before) {
     ["Screen", where + (s.simple?.active ? " (Simple mode)" : "")],
     ["Layout", s.layout || "classic"],
     ["Last channel", s.iptv?.lastWatched?.name || ""],
-    ["Speed test", speed ? `${speed.fps} fps, longest pause ${speed.slow} ms` : ""],
+    ["Speed test", speed ? [`${speed.fps} fps, longest pause ${speed.slow} ms`, speed.step && `press ${speed.step} ms, worst ${speed.worst} ms`, speed.opens && `pages ${Object.entries(speed.opens).map(([k, v]) => `${k} ${v}`).join(", ")} ms`, speed.gpu && `${speed.gpu}, WebView ${speed.web}, ×${speed.dpr}`, `effects ${s.effects}`].filter(Boolean).join("\n") : ""],
     ["Free memory", isAndroid() && android().freeMemory ? `${android().freeMemory()} MB` : ""],
     ["Buttons pressed", (before.keys || []).slice(-15).join("\n")],
     ["What happened before", (before.steps || []).join("\n")],
   ].filter(([, v]) => v);
 }
-const LONG = new Set(["Buttons pressed", "What happened before"]);
+const LONG = new Set(["Speed test", "Buttons pressed", "What happened before"]);
 
 /**
  * Sends a report everywhere that's set up, and keeps it on the TV.

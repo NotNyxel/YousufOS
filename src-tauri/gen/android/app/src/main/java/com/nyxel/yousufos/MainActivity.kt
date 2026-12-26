@@ -87,6 +87,16 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  @Deprecated("Android's old callback, still the simplest here")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    @Suppress("DEPRECATION")
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == 7302) {
+      val heard = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
+      Bridge.emit("spoken", org.json.JSONObject().put("text", heard).toString())
+    }
+  }
+
   override fun onPause() {
     super.onPause()
     stopBack()
@@ -233,7 +243,7 @@ class MainActivity : TauriActivity() {
     }
     val key = Keys.forLauncher(event.keyCode)
     if (key != null) {
-      if (event.action == KeyEvent.ACTION_DOWN) Bridge.emit("gamepad-key", org.json.JSONObject.quote(key))
+      if (event.action == KeyEvent.ACTION_DOWN) Bridge.arrow(key, !first)
       return true
     }
     return super.dispatchKeyEvent(event)

@@ -22,7 +22,7 @@ export function NoteRows({ settings, update, preview }) {
     return formatTime(new Date(2026, 0, 1, h, m), settings.clock24, locale);
   };
   const dayName = (d, style = "long") => new Date(2026, 0, 4 + d).toLocaleDateString(locale, { weekday: style }); // 4 January 2026: a Sunday
-  const days = (n) => ((n.days || EVERY_DAY).length === 7 ? t("Every day") : (n.days || []).map((d) => dayName(d, "short")).join(", ") || t("No days"));
+  const days = (n) => n.date ? new Date(`${n.date}T12:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }) : ((n.days || EVERY_DAY).length === 7 ? t("Every day") : (n.days || []).map((d) => dayName(d, "short")).join(", ") || t("No days"));
   const add = () => {
     const id = Date.now().toString(36);
     update("notes.list", (l = []) => [...l, { id, text: NOTE_TEXTS[0], time: "08:00", days: EVERY_DAY, sound: true, on: true }]);
@@ -50,8 +50,8 @@ export function NoteRows({ settings, update, preview }) {
             setEditing(null);
             preview(note);
           }} />
-          <SectionTitle>Days</SectionTitle>
-          {EVERY_DAY.map((d) => (
+          {!note.date && <SectionTitle>Days</SectionTitle>}
+          {!note.date && EVERY_DAY.map((d) => (
             <ToggleRow key={d} label={dayName(d)} value={(note.days || EVERY_DAY).includes(d)}
               onChange={(v) => change({ days: v ? [...(note.days || EVERY_DAY), d].sort() : (note.days || EVERY_DAY).filter((x) => x !== d) })} />
           ))}
