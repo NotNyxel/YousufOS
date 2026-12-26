@@ -48,7 +48,7 @@ function ButtonTester({ onClose }) {
         {seen.map((k, i) => (
           <div key={k.at} className={`flex items-baseline gap-[1.2rem] rounded-[1rem] px-[1rem] py-[0.6rem] ${i === 0 ? "bg-accent/20" : "opacity-70"}`}>
             <span className="min-w-0 flex-1 truncate text-[1.5rem] font-bold">{k.name}</span>
-            <span dir="ltr" className="tabular text-[1.1rem] text-ink-dim">code {k.code} · scan {k.scan} · {k.via}</span>
+            <span dir="ltr" className="tabular text-[1.1rem] text-ink-dim">code {k.code} · scan {k.scan} · {k.via} · {k.device || "no device"}</span>
           </div>
         ))}
       </div>
@@ -106,9 +106,13 @@ export default function RemoteButtons({ settings, update, action = "default" }) 
       <ActionRow
         label="Work in every app"
         Icon={ShieldCheck}
-        hint={everywhere ? t("On: your buttons also work inside YouTube, Netflix and other apps") : stuck ? t("Turn on “YousufOS remote buttons” in the list that opened, then come back") : t("Off: press to turn it on. Needed for the Google Assistant button")}
+        hint={everywhere ? t("On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off") : stuck ? t("Turn on “YousufOS remote buttons” in the list that opened, then come back") : t("Off: press to turn it on. Needed for the Google Assistant button")}
         onAction={() => {
-          if (everywhere) return;
+          if (everywhere) {
+            android().keyServiceDisable?.();
+            setTimeout(() => setEverywhere(!!android().keyServiceOn()), 800);
+            return;
+          }
           if (android().keyServiceEnable()) setTimeout(() => setEverywhere(!!android().keyServiceOn()), 1500);
           else {
             setStuck(true);

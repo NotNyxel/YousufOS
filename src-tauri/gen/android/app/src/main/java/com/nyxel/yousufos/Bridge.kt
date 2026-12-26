@@ -531,7 +531,17 @@ class JsApi(private val act: MainActivity) {
 
   /** Switches that on; false: Android wants it done in its Accessibility settings (or adb). */
   @JavascriptInterface
-  fun keyServiceEnable(): Boolean = KeyService.enable(act)
+  fun keyServiceEnable(): Boolean {
+    act.getSharedPreferences("remote", 0).edit().putBoolean("keysOff", false).apply()
+    return KeyService.enable(act)
+  }
+
+  /** Off, and it stays off (see MainActivity.keepKeys). */
+  @JavascriptInterface
+  fun keyServiceDisable() {
+    act.getSharedPreferences("remote", 0).edit().putBoolean("keysOff", true).apply()
+    KeyService.disable()
+  }
 
   /** A button pressed while YousufOS was starting. */
   @JavascriptInterface

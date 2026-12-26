@@ -89,11 +89,15 @@ class KeyService : AccessibilityService() {
       val me = ComponentName(ctx, KeyService::class.java).flattenToString()
       val cr = ctx.contentResolver
       val on = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').filter { it.isNotEmpty() }
-      if (me !in on) Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (on + me).joinToString(":"))
+      // On in the list but not running (it crashed): off and on again starts it.
+      if (me in on && !running) Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (on - me).joinToString(":"))
+      Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (on - me + me).joinToString(":"))
       Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
       true
     } catch (_: SecurityException) {
       false
     }
+
+    fun disable() { me?.disableSelf() }
   }
 }

@@ -1514,5 +1514,6 @@
   "On: reports also go to your Discord server. Press to turn it off": "مفعّل: تصل البلاغات أيضًا إلى خادم Discord. اضغط لإيقافه",
   "A button anyone can press when something goes wrong: your phone gets the details": "زر يضغطه أي شخص عند حدوث مشكلة، فتصل التفاصيل إلى هاتفك",
   "Kept in memory and thrown away unless someone sends a report. Never other apps, and nothing while a PIN or password is typed": "تبقى في الذاكرة وتُحذف ما لم يُرسل بلاغ. لا تشمل التطبيقات الأخرى ولا وقت كتابة الرموز وكلمات المرور",
-  "Report a bug now": "أبلغ عن مشكلة الآن"
+  "Report a bug now": "أبلغ عن مشكلة الآن",
+  "On: your buttons also work inside YouTube, Netflix and other apps. Press to turn it off": "مفعّل: تعمل أزرارك أيضًا داخل YouTube وNetflix والتطبيقات الأخرى. اضغط لإيقافه"
 }

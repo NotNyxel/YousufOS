@@ -6,6 +6,12 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.8.1 · 26 December 2026
+
+- **The remote's set-up buttons stay on.** Android can switch YousufOS's button service off, for example when the TV force-stops the app. YousufOS now turns it back on by itself when it's allowed to (the adb permission). *Work in every app* (Settings → System → Remote buttons) can now also turn it off, and then it stays off.
+- **The keyboard button** on ClassPro remotes is told apart from the real 0 by its own code, so pressing it soon after a number works too.
+- The button tester also shows which device a button came from.
+
 ## 2.8.0 · 26 December 2026
 
 **Report a bug** takes the place of *Call me*, and anyone can use it:

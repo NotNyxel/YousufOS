@@ -35,13 +35,21 @@ class MainActivity : TauriActivity() {
     fullScreen()
     // The TV woke from standby: "When the TV turns on" (Settings) needs to know for how long it was off.
     registerReceiver(power, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
-    // Allowed with adb (WRITE_SECURE_SETTINGS is only ever given for this): set-up buttons work everywhere.
-    if (checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      // Once: whoever switches it off in the TV's settings keeps it off.
-      val p = getSharedPreferences("remote", 0)
-      if (!p.getBoolean("autoKeys", false) && KeyService.enable(this)) p.edit().putBoolean("autoKeys", true).apply()
-    }
     handleIntent(intent, starting = true)
+  }
+
+  /**
+   * Set-up buttons work everywhere once that's allowed with adb (WRITE_SECURE_SETTINGS
+   * is only ever given for this). Checked each time YousufOS is in front: Android
+   * switches the service off whenever the TV force-stops the app. Whoever turns
+   * it off in YousufOS (Work in every app) keeps it off.
+   */
+  private fun keepKeys() {
+    if (KeyService.running || checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+    // After a start the TV may just not have got to it yet.
+    window.decorView.postDelayed({
+      if (!KeyService.running && !getSharedPreferences("remote", 0).getBoolean("keysOff", false)) KeyService.enable(this)
+    }, 4000)
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -65,6 +73,7 @@ class MainActivity : TauriActivity() {
     super.onResume()
     Bridge.main = this
     Bridge.mainResumed = true
+    keepKeys()
     Bridge.emit("android-resume", "{}")
   }
 
@@ -271,13 +280,16 @@ object Keys {
    * has no use for it. It switches Simple mode.
    */
   private fun simpleButton(e: KeyEvent) =
-    e.scanCode == 512 && e.device?.name?.contains("MStar", true) == true && android.os.SystemClock.uptimeMillis() - lastDigit > 2500
+    e.scanCode == 512 && e.device?.name?.contains("MStar", true) == true && (zeroIsOther || android.os.SystemClock.uptimeMillis() - lastDigit > 2500)
 
   // Some of these remotes send the same code for the real 0. Right after another
   // number ("1", "0") it's a 0; on its own no channel starts with it.
   @Volatile private var lastDigit = 0L
+  /** The real 0 came with another code (ClassPro: 26), so 512 can only be the keyboard button. */
+  @Volatile private var zeroIsOther = false
   fun noteDigit(e: KeyEvent) {
     if (e.action != KeyEvent.ACTION_DOWN) return
+    if (e.keyCode == KeyEvent.KEYCODE_0 && e.scanCode !in intArrayOf(0, 512) && e.device?.name?.contains("MStar", true) == true) zeroIsOther = true
     val now = android.os.SystemClock.uptimeMillis()
     if (e.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 || e.scanCode in 513..521 || (e.scanCode == 512 && now - lastDigit <= 2500)) lastDigit = now
   }
