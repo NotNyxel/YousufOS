@@ -23,7 +23,7 @@ const falconFocus = {
   name: "falcon-focus",
   enforce: "post",
   generateBundle(_, bundle) {
-    for (const f of Object.values(bundle)) if (f.type === "asset" && f.fileName.endsWith(".css")) f.source = String(f.source).replace(/:focus(?![-\w])/g, ":is(:where(html:not(.falcon) *):focus,.fz)");
+    for (const f of Object.values(bundle)) if (f.type === "asset" && f.fileName.endsWith(".css")) f.source = String(f.source).replace(/:focus(?![-\w])/g, ":is(:where(html:not(.falcon) *):focus,.fz)").replace(/\[data-reads-rtl\]/g, ":dir(rtl)");
   },
 };
 

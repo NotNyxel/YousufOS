@@ -112,6 +112,7 @@ export default function SimpleHome({ now, settings, update, schedule, apps, go, 
 
   return (
     <div ref={outer} data-simple className="flex h-full items-center justify-center overflow-hidden">
+    <div className="light-wash" />
     <div ref={inner} className={`flex shrink-0 flex-col items-center px-[1rem] ${rows ? "gap-[2.2rem]" : "gap-[3.2rem]"}`}>
       <div className={`flex items-center ${rows ? "gap-[2.6rem]" : "flex-col"}`}>
         <HeroClock now={now} settings={settings} size={rows ? "row" : "md"} />

@@ -137,6 +137,7 @@ export function moveFocus(dir) {
     focusDefault();
     return true;
   }
+  if (within(dir, cur)) return true;
   const to = lead(dir, cur, items);
   if (!to) return false;
   if (to === "click") cur.click();
@@ -202,6 +203,23 @@ function reveal(el) {
     }
     if (top || left) glide(p, top, left);
   }
+}
+
+/** Taller than what it scrolls in (the longest verse): first through the rest of it, then on to the next one. */
+function within(dir, el) {
+  if (dir !== "up" && dir !== "down") return false;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (p.dataset.navOwn !== undefined || p.scrollHeight <= p.clientHeight + 1 || !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) continue;
+    const r = el.getBoundingClientRect();
+    const pr = p.getBoundingClientRect();
+    if (r.height <= pr.height * 0.8) return false;
+    const pad = Math.min(pr.height * 0.12, 120);
+    const rest = dir === "down" ? Math.min(r.bottom - pr.bottom + pad, p.scrollHeight - p.clientHeight - p.scrollTop) : Math.min(pr.top + pad - r.top, p.scrollTop);
+    if (rest < 8) return false;
+    glide(p, Math.min(rest, pr.height * 0.6) * (dir === "down" ? 1 : -1), 0);
+    return true;
+  }
+  return false;
 }
 
 export function focusEl(el) {

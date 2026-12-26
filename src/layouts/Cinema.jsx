@@ -41,7 +41,7 @@ function Slides({ slides }) {
     <div className="flex min-w-0 flex-1 flex-col items-start justify-end">
       <div key={s.id} className="fade-up max-w-[62rem]">
         <div className="text-[1.15rem] font-bold uppercase tracking-[0.16em] text-accent">{s.kicker}</div>
-        <div dir="auto" className={`mt-[0.6rem] line-clamp-2 font-bold leading-[1.15] tracking-tight text-ink ${s.long ? "text-[2.6rem]" : "text-[4.4rem]"}`} style={{ textShadow: "0 0.2rem 1.6rem var(--hero-shadow)", ...(s.quran ? { fontFamily: "var(--mushaf-font)", lineHeight: 1.7, fontWeight: 400 } : null) }}>{s.title}</div>
+        <div dir="auto" className={`mt-[0.6rem] line-clamp-2 font-bold leading-[1.15] tracking-tight text-ink ${s.long ? "text-[2.6rem]" : "text-[4.4rem]"}`} style={{ textShadow: "0 0.2rem 1.6rem var(--hero-shadow)", ...(s.quran ? { fontFamily: "var(--mushaf-font)", lineHeight: 1.7, fontWeight: 400, paddingTop: "0.8em", marginTop: "-0.4em" } : null) }}>{s.title}</div>
         {s.text && <div dir="auto" className="mt-[0.6rem] line-clamp-2 text-[1.45rem] text-ink-dim">{s.text}</div>}
         {s.bar}
       </div>
@@ -86,7 +86,7 @@ function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, 
     <div className="light-wash" />
     <div className="shade" />
     <div className="no-scrollbar h-full overflow-y-auto ps-[5rem] pe-[4rem]" onScroll={shade}>
-      <div className="flex h-[35rem] items-end gap-[3rem] pt-[1rem]" data-nav-top>
+      <div className="flex h-[min(35rem,calc(100vh-21.5rem))] items-end gap-[3rem] pt-[1rem]" data-nav-top>
         <Slides slides={slides} />
         <div className="shrink-0 pb-[0.4rem] text-end" style={{ textShadow: "0 0.15rem 1.2rem var(--hero-shadow)" }}>
           {eid && <div className="mb-[0.8rem] inline-block rounded-full bg-accent px-[1.2rem] py-[0.4rem] text-[1.05rem] font-bold text-on-accent">{t(`${eid} Mubarak`)}</div>}
@@ -97,7 +97,8 @@ function Cinema({ now, settings, schedule, apps, onLaunch, go, eid, onJellyfin, 
         </div>
       </div>
 
-      <div data-nav-top className="glass mt-[2.4rem] grid auto-cols-fr grid-flow-col gap-[1.2rem] rounded-[2rem] p-[1.4rem]">
+      {/* (With only a few apps the tiles keep their size, or one alone would fill the screen.) */}
+      <div data-nav-top style={pinned.length < 5 ? { width: `${pinned.length * 20}%` } : undefined} className="glass mt-[2.4rem] grid auto-cols-fr grid-flow-col gap-[1.2rem] rounded-[2rem] p-[1.4rem]">
         {pinned.map((app, i) => (
           <AppButton key={app.id} app={app} onLaunch={onLaunch} isDefault={i === 0}
             className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[1.25rem] shadow-lg focus:z-10 focus:scale-[1.12] focus:shadow-[0_1.6rem_3rem_rgb(0_0_0/0.55)] focus:ring-[0.2rem] focus:ring-white" />

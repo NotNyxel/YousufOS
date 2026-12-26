@@ -104,7 +104,7 @@ function Quran({ settings, update, open, onOpened }) {
         ))}
       </div>
 
-      <div className="no-scrollbar mt-[1.4rem] min-h-0 flex-1 overflow-y-auto pb-[4rem] pe-[0.5rem]">
+      <div className="no-scrollbar -mx-[1rem] mt-[0.6rem] min-h-0 flex-1 overflow-y-auto pb-[4rem] pe-[1.5rem] ps-[1rem] pt-[0.8rem]">
         {tab === "surahs" && <SurahGrid q={q} onOpen={(s) => setReader({ index: s.start })} />}
         {tab === "juz" && <JuzGrid q={q} onOpen={(i) => setReader({ index: i })} />}
         {tab === "bookmarks" && <Bookmarks q={q} list={qs.bookmarks || []} onOpen={(i) => setReader({ index: i })} />}
@@ -206,7 +206,7 @@ function Bookmarks({ q, list, onOpen }) {
             <span className="w-[14rem] shrink-0 text-[1.1rem] font-bold">
               {lang === "ar" ? r.surah.ar : r.surah.en} {r.surah.n}:{r.ayah}
             </span>
-            <span className="line-clamp-1 flex-1 text-[1.4rem]" dir="rtl" style={{ fontFamily: "var(--mushaf-font)" }}>
+            <span className="-mt-[0.9em] line-clamp-1 flex-1 pt-[0.9em] text-[1.4rem]" dir="rtl" style={{ fontFamily: "var(--mushaf-font)" }}>
               {q.ayahs[i].text}
             </span>
           </button>

@@ -18,6 +18,22 @@ const shell = () => document.querySelector("main")?.parentElement;
 
 /** The photo behind the home screen, once for each. */
 let ground = { key: "", sent: "" };
+const asLink = (blob) => new Promise((ok, no) => {
+  const f = new FileReader();
+  f.onload = () => ok(f.result);
+  f.onerror = no;
+  f.readAsDataURL(blob);
+});
+/** The picture's own file, as it is: nothing to draw or pack again. null: not possible here. */
+async function fileOf(src) {
+  try {
+    const r = await fetch(src);
+    const b = r.ok && (await r.blob());
+    return b && /^image\/(jpeg|png|webp)/.test(b.type) && b.size < 8e6 ? await asLink(b) : null;
+  } catch {
+    return null;
+  }
+}
 async function sendGround(again) {
   const img = [...(shell()?.querySelector("[data-falcon-ground]")?.querySelectorAll("img") || [])].filter((i) => i.src && i.closest("[data-falcon-skip]")?.style.visibility !== "hidden").sort((a, b) => (+b.parentElement.style.zIndex || 0) - (+a.parentElement.style.zIndex || 0))[0];
   if (!img?.naturalWidth) return;
@@ -25,6 +41,14 @@ async function sendGround(again) {
   if (key === ground.key) return;
   ground.key = key;
   try {
+    // (Only our own wallpapers: a photo may have to be turned first, which the page knows how to do.)
+    const plain = img.src.startsWith(location.origin) && getComputedStyle(img).filter === "none" && (await fileOf(img.src));
+    if (ground.key !== key) return;
+    if (plain) {
+      android().falconGround(key, plain);
+      ground.sent = key;
+      return again();
+    }
     const [W, H] = [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio];
     const c = document.createElement("canvas");
     c.width = W;
@@ -36,12 +60,7 @@ async function sendGround(again) {
     const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
     x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.88));
-    const link = await new Promise((ok, no) => {
-      const f = new FileReader();
-      f.onload = () => ok(f.result);
-      f.onerror = no;
-      f.readAsDataURL(blob);
-    });
+    const link = await asLink(blob);
     if (ground.key !== key) return;
     android().falconGround(key, link);
   } catch {
@@ -198,7 +217,6 @@ export function useFalcon({ on, name }) {
       } finally {
         nav.classList.remove("falcon-open");
       }
-      forget(nav);
       menu.stale = false;
       menu.nodes = m.nodes;
       const ops = [];

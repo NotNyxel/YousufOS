@@ -359,7 +359,7 @@ function Browser({ client, auth, settings, t, onClose, onOpenWeb, signOut, setTo
               <ChevronLeft className="h-[1.2rem] w-[1.2rem] rtl:rotate-180" /> {t("Back")}
             </button>
           ) : (
-            <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-[0.6rem] overflow-x-auto py-[0.4rem]">
+            <nav className="no-scrollbar -mx-[0.5rem] flex min-w-0 flex-1 items-center gap-[0.6rem] overflow-x-auto px-[0.5rem] py-[0.4rem]">
               <Pill active={tab === "home"} onClick={() => setTab("home")}>
                 <span className="flex items-center gap-[0.45rem]">
                   <House className="h-[1.1rem] w-[1.1rem]" /> {t("Home")}

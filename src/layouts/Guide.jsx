@@ -29,6 +29,7 @@ function Guide({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPl
   const clock = (at) => formatTime(new Date(at), settings.clock24, locale);
   return (
     <div className="flex h-full gap-[2.4rem] pb-[2.6rem] ps-[9rem] pe-[3.5rem] pt-[2.6rem]">
+      <div className="light-wash" />
       <div className="flex min-w-0 flex-1 flex-col gap-[1.4rem]">
         <button data-nav data-nav-default data-channel onClick={() => (first ? play(first) : go("livetv"))}
           className="glass-strong ring-out relative flex min-h-0 flex-[1.15] items-stretch gap-[2rem] rounded-[1.8rem] p-[2.4rem] text-start text-ink focus:z-10 focus:scale-[1.015]">
@@ -66,7 +67,7 @@ function Guide({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onPl
             );
           })}
           <button data-nav onClick={() => go("livetv")} className={`${CARD} justify-between`}>
-            <LayoutGrid className="h-[2rem] w-[2rem] text-accent" />
+            <LayoutGrid className="only-roomy h-[2rem] w-[2rem] shrink-0 text-accent" />
             <span className="block"><span className="block text-[1.45rem] font-bold">{t("All channels")}</span>{dish.length > 0 && <span className="tabular block text-[1.15rem] text-ink-dim">{dish.length}</span>}</span>
           </button>
         </div>

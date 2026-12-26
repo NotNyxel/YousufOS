@@ -245,7 +245,7 @@ export function LibraryView({ client, lib, open, play, setBackdrop, t, version, 
           )}
         </div>
       </div>
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-[4.5rem] pb-[6rem] pt-[0.8rem]">
+      <div className="no-scrollbar -mt-[0.5rem] min-h-0 flex-1 overflow-y-auto px-[4.5rem] pb-[6rem] pt-[1.3rem]">
         {loading ? (
           <Spinner className="mx-auto mt-[4rem]" />
         ) : !items.length ? (
@@ -487,7 +487,7 @@ function SeriesDetails({ client, item, play, t, version, onKey, initialSeason, o
         {episodes.loading && !episodes.data ? (
           <Spinner className="ms-[4.5rem]" />
         ) : (
-          <div className="no-scrollbar flex gap-[1.3rem] overflow-x-auto px-[4.5rem] pb-[1.4rem] pt-[0.6rem]">
+          <div className="no-scrollbar flex gap-[1.3rem] -mt-[0.5rem] overflow-x-auto px-[4.5rem] pb-[1.4rem] pt-[1.1rem]">
             {episodes.data?.map((ep) => (
               <div key={ep.Id} className="w-[24rem] shrink-0">
                 <Card client={client} item={ep} shape="wide" fluid label={`${ep.IndexNumber}. ${ep.Name}`} sub={runtime(ep.RunTimeTicks)} onOpen={playEpisode} onKey={(e) => onKey(e, ep, () => open(ep))} />
@@ -710,7 +710,7 @@ export function SearchView({ client, open, t, onKey, setBackdrop }) {
           </button>
         </div>
       </div>
-      <div className="no-scrollbar min-w-0 flex-1 overflow-y-auto pb-[6rem]">
+      <div className="no-scrollbar -ms-[1rem] min-w-0 flex-1 overflow-y-auto pb-[6rem] ps-[1rem]">
         {busy && <Spinner className="ms-[1rem]" />}
         {!busy && results && !results.length && <div className="text-[1.3rem] text-white/60">{t("No results for “{q}”", { q })}</div>}
         {!results && !busy && <div className="pt-[1rem] text-[1.2rem] text-white/45">{t("Type at least two letters.")}</div>}

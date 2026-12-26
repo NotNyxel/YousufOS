@@ -169,9 +169,16 @@ export function gradient(css, x, y, w, h, k = 1) {
 }
 
 // ---- Styles, kept until something changes -------------------------------------------
-const styles = new WeakMap();
+let styles = new WeakMap();
 const words = new WeakMap(); // a piece of text -> its lines, measured from its element's corner
-const kept = new WeakMap(); // a button -> what it looked like
+let kept = new WeakMap(); // a button -> what it looked like
+// The side menu is always described open, so what's known of it is kept apart from the page's.
+let aside = { styles: new WeakMap(), kept: new WeakMap() };
+function swap() {
+  const now = { styles, kept };
+  ({ styles, kept } = aside);
+  aside = now;
+}
 const looks = new WeakMap(); // ...and what it was like the last time it was described in full
 let age = 0; // everything from before is stale (the theme or the language changed)
 export const forgetAll = () => {
@@ -182,13 +189,10 @@ export const forgetAll = () => {
 export function forget(e) {
   if (!e) return;
   if (e.nodeType !== 1) return forget(e.parentElement);
-  styles.delete(e);
-  kept.delete(e);
-  for (const c of e.getElementsByTagName("*")) {
-    styles.delete(c);
-    kept.delete(c);
-  }
-  for (let p = e.parentElement; p; p = p.parentElement) kept.delete(p);
+  const all = [styles, kept, aside.styles, aside.kept];
+  for (const m of all) m.delete(e);
+  for (const c of e.getElementsByTagName("*")) for (const m of all) m.delete(c);
+  for (let p = e.parentElement; p; p = p.parentElement) kept.delete(p), aside.kept.delete(p);
 }
 
 const SHADOW = /(rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)|oklch\([^)]*\)|#[0-9a-f]+)/i;
@@ -210,38 +214,67 @@ const FACES = {
   Amiri: "amiri", "Amiri Quran": "mushaf", "Manrope Variable": "ui", "Noto Kufi Arabic Variable": "kufi", "Inter Variable": "inter", "Outfit Variable": "outfit", "Cairo Variable": "cairo",
   Tajawal: "tajawal", "IBM Plex Sans Arabic": "plex", "Readex Pro Variable": "readex", "Scheherazade New": "scheherazade", "Noto Naskh Arabic Variable": "naskh",
 };
+/** Words of its own (not only in things inside it). */
+function hasWords(e) {
+  for (let n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.data.trim()) return true;
+  return false;
+}
+const SQUARE = ["0px", "0px", "0px", "0px"];
+const NONE = [0, 0, 0, 0];
+// Asking for a value costs more than anything else here, so only what this one can use: most are plain
+// boxes, without words, an edge or round corners.
 function look(e) {
   const s = getComputedStyle(e);
-  const hidden = s.visibility === "hidden";
-  const none = s.display === "none";
-  if (none) return { none };
+  if (s.display === "none") return { none: true };
+  const tag = e.tagName;
+  const words = hasWords(e) || tag === "text";
+  const overX = s.overflowX;
+  const overY = s.overflowY;
+  const clip = /hidden|clip|auto|scroll/.test(overX + overY);
+  const edge = s.borderWidth !== "0px";
+  const [tr, sc, ro, tl, filter, cp, shadow, image] = [s.transform, s.scale, s.rotate, s.translate, s.filter, s.clipPath, s.boxShadow, s.backgroundImage];
   const o = {
-    age, hidden, o: +s.opacity, z: s.zIndex === "auto" || s.position === "static" ? 0 : +s.zIndex || 0, fixed: s.position === "fixed",
-    bg: argb(s.backgroundColor), img: s.backgroundImage === "none" ? "" : s.backgroundImage,
-    bw: [px(s.borderTopWidth), px(s.borderRightWidth), px(s.borderBottomWidth), px(s.borderLeftWidth)],
-    rad: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius],
-    clip: /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY), sx: /auto|scroll/.test(s.overflowX), sy: /auto|scroll/.test(s.overflowY),
-    sh: shadows(s.boxShadow), tr: s.transform === "none" ? "" : s.transform, sc: s.scale === "none" ? "" : s.scale, ro: s.rotate === "none" ? "" : s.rotate, tl: s.translate === "none" ? "" : s.translate,
-    size: px(s.fontSize), wt: +s.fontWeight || 400, c: argb(s.color), rtl: s.direction === "rtl",
-    ls: px(s.letterSpacing), up: s.textTransform, tn: /tabular/.test(s.fontVariantNumeric), more: s.textOverflow === "ellipsis", clamp: +s.webkitLineClamp || 0,
-    cp: /^polygon\(/.test(s.clipPath) ? `M${s.clipPath.slice(8, -1).split(",").map((q) => q.trim().split(/\s+/).map(px).join(" ")).join("L")}z` : "",
-    fam: s.fontFamily, st: s.fontStyle, tsh: s.textShadow === "none" ? null : shadows(s.textShadow)?.[0], ul: /underline/.test(s.textDecorationLine), lh: s.lineHeight,
+    age, words, hidden: s.visibility === "hidden", o: +s.opacity, z: s.zIndex === "auto" || s.position === "static" ? 0 : +s.zIndex || 0, fixed: s.position === "fixed",
+    bg: argb(s.backgroundColor), img: image === "none" ? "" : image,
+    bw: edge ? [px(s.borderTopWidth), px(s.borderRightWidth), px(s.borderBottomWidth), px(s.borderLeftWidth)] : NONE,
+    clip, sx: /auto|scroll/.test(overX), sy: /auto|scroll/.test(overY), tall: overY === "visible", wide: overX === "visible",
+    sh: shadows(shadow), tr: tr === "none" ? "" : tr, sc: sc === "none" ? "" : sc, ro: ro === "none" ? "" : ro, tl: tl === "none" ? "" : tl,
+    rtl: s.direction === "rtl",
+    cp: /^polygon\(/.test(cp) ? `M${cp.slice(8, -1).split(",").map((q) => q.trim().split(/\s+/).map(px).join(" ")).join("L")}z` : "",
   };
-  if (o.bw.some((n) => n)) {
+  o.rad = (clip || edge || o.bg || o.img || o.sh || tag === "IMG" || tag === "CANVAS") && s.borderRadius !== "0px" ? [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius] : SQUARE;
+  if (clip) {
+    o.more = s.textOverflow === "ellipsis";
+    o.clamp = +s.webkitLineClamp || 0;
+  }
+  if (edge) {
     o.bc = [argb(s.borderTopColor), argb(s.borderRightColor), argb(s.borderBottomColor), argb(s.borderLeftColor)];
     o.bs = s.borderTopStyle;
   }
   if (o.img && /url\(/.test(o.img)) o.pos = [s.backgroundSize, s.backgroundPosition];
-  if (s.filter !== "none" && !/^(drop-shadow|brightness|saturate|none)/.test(s.filter)) odd.add(`filter ${s.filter}`);
-  if (/brightness|grayscale/.test(s.filter)) o.dim = +(/brightness\(([\d.]+)\)/.exec(s.filter)?.[1] ?? 1);
-  const own = FACES[s.fontFamily.split(",")[0].replace(/["']/g, "").trim()];
-  o.face = own || "ui";
-  if (!own) odd.add(`font ${s.fontFamily.split(",")[0]}`);
+  if (filter !== "none") {
+    if (!/^(drop-shadow|brightness|saturate)/.test(filter)) odd.add(`filter ${filter}`);
+    if (/^drop-shadow/.test(filter)) o.drop = shadows(filter.slice(12, -1))?.[0];
+    if (/brightness|grayscale/.test(filter)) o.dim = +(/brightness\(([\d.]+)\)/.exec(filter)?.[1] ?? 1);
+  }
+  if (words) {
+    const shade = s.textShadow;
+    Object.assign(o, {
+      size: px(s.fontSize), wt: +s.fontWeight || 400, c: argb(s.color), ls: px(s.letterSpacing), up: s.textTransform, tn: /tabular/.test(s.fontVariantNumeric),
+      fam: s.fontFamily, st: s.fontStyle, tsh: shade === "none" ? null : shadows(shade)?.[0], ul: /underline/.test(s.textDecorationLine),
+    });
+    // (Zoomed: a document from a phone. Places are measured as they are, a letter's size isn't.)
+    const big = e.currentCSSZoom || 1;
+    if (big !== 1) [o.size, o.ls] = [o.size * big, o.ls * big];
+    const first = o.fam.split(",")[0].replace(/["']/g, "").trim();
+    o.face = FACES[first] || (/serif$/.test(o.fam) && !/sans-serif$/.test(o.fam) || /times|cambria|georgia|garamond|palatino|book|roman/i.test(first) ? "serif" : "sans");
+    if (!FACES[first] && !e.closest(".shared-doc")) odd.add(`font ${first}`);
+  }
   return o;
 }
 const styleOf = (e) => {
   let s = styles.get(e);
-  if (!s || s.age !== age) styles.set(e, (s = look(e)));
+  if (!s || s.age !== age || (s.words === false && hasWords(e))) styles.set(e, (s = look(e)));
   if (s.none) s.age = age;
   return s;
 };
@@ -269,6 +302,13 @@ function lines(node) {
   if (!all.length) return [];
   const text = node.data;
   const one = (r, t) => ({ t, left: r.left, top: r.top, width: r.width, height: r.height });
+  // ("Next: " before a name: the space at its end isn't part of the word, or the word is stretched over it.)
+  const trimmed = text.trim();
+  if (trimmed && trimmed.length < text.length) {
+    const from = text.indexOf(trimmed);
+    range.setStart(node, from);
+    range.setEnd(node, from + trimmed.length);
+  }
   if (all.every((r) => Math.abs(r.top - all[0].top) < 2)) return [one(range.getBoundingClientRect(), text.replace(/\s+/g, " ").trim())];
   const out = [];
   for (const w of text.matchAll(/\S+/g)) {
@@ -490,6 +530,9 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
         return;
       }
       const n = { r, o: [] };
+      // Half there: the whole of it at once, not each part by itself (an icon would shine through its tile).
+      const dim = s.o > 0 && s.o < 1 && (s.bg || s.img) ? s.o : 0;
+      if (dim) n.a = +dim.toFixed(3);
       item.n = n;
       place(e, n, at);
       const own = { layer: { id, items: [{ o: n.o }], n: 0 }, dx: c.dx, dy: c.dy, a: a / (s.o || 1), clip: c.clip, cut: null, zoom, node: n };
@@ -498,7 +541,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       kept.set(e, now);
       if (far) return;
       wait.push(now);
-      inner(e, s, { ...own, a }, rect, at, zoom);
+      inner(e, s, { ...own, a: dim ? own.a : a }, rect, at, zoom);
       // The same as it was: then it's the same highlighted, too.
       now.text = JSON.stringify(n);
       const was = looks.get(e);
@@ -559,7 +602,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       const rad = radii(s, r, zoom);
       const own = rad ? { clip: [...b, rad] } : clip;
       const f = getComputedStyle(e);
-      put(layer, { img: picture(e.currentSrc || e.src, b[2], b[3], api), b, fit: f.objectFit, ...(f.objectPosition !== "50% 50%" ? { pos: f.objectPosition.split(" ").map((v) => px(v) / 100) } : {}), ...(a < 1 ? { a: +a.toFixed(3) } : {}), ...(s.dim != null && s.dim < 1 ? { dim: s.dim } : {}), ...own }, b);
+      put(layer, { img: picture(e.currentSrc || e.src, b[2], b[3], api), b, fit: f.objectFit, ...(f.objectPosition !== "50% 50%" ? { pos: f.objectPosition.split(" ").map((v) => px(v) / 100) } : {}), ...(a < 1 ? { a: +a.toFixed(3) } : {}), ...(s.dim != null && s.dim < 1 ? { dim: s.dim } : {}), ...(s.drop ? { ds: [round(s.drop.x * k), round(s.drop.y * k), round(s.drop.b * k), s.drop.c] } : {}), ...own }, b);
       return;
     }
     if (tag === "CANVAS") {
@@ -588,6 +631,9 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       const scrolls = !c.lit && !c.node && ((s.sy && e.scrollHeight > e.clientHeight + 1) || (s.sx && e.scrollWidth > e.clientWidth + 1));
       const edge = [b[0] + s.bw[3] * k, b[1] + s.bw[0] * k, b[2] - (s.bw[1] + s.bw[3]) * k, b[3] - (s.bw[0] + s.bw[2]) * k].map(round);
       if (scrolls) return scroller(e, s, c, edge, rad);
+      // Only cut at the sides (words with "…"): letters may hang out below.
+      if (s.tall) { edge[1] = round(edge[1] - 200); edge[3] = round(edge[3] + 400); }
+      if (s.wide) { edge[0] = round(edge[0] - 400); edge[2] = round(edge[2] + 800); }
       const now = c.clip ? cross(c.clip, [...edge, rad]) : [...edge, rad];
       next = { ...c, clip: now, cut: s.more || s.clamp || /hidden|clip/.test("hidden") ? { l: r[0], t: r[1], r: r[0] + r[2], b: r[1] + r[3], more: s.more || !!s.clamp, clamp: s.clamp } : c.cut };
     }
@@ -614,10 +660,11 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const y = Math.max(p[1], q[1]);
     const w = Math.min(p[0] + p[2], q[0] + q[2]) - x;
     const h = Math.min(p[1] + p[3], q[1] + q[3]) - y;
-    // The corners are the ones of whichever it's really cut by.
-    const same = x === q[0] && y === q[1] && w >= q[2] - 0.5 && h >= q[3] - 0.5;
-    const other = x === p[0] && y === p[1] && w >= p[2] - 0.5 && h >= p[3] - 0.5;
-    return [round(x), round(y), round(Math.max(0, w)), round(Math.max(0, h)), same ? q[4] : other ? p[4] : 0];
+    // Each corner is round where it's the corner of either one.
+    const near = (a, b) => Math.abs(a - b) <= 0.5;
+    const turn = [[x, y, 0, 0], [x + w, y, 1, 0], [x + w, y + h, 1, 1], [x, y + h, 0, 1]].map(([cx, cy, i, j], n) =>
+      Math.max(...[p, q].map((o) => (o[4] && near(o[0] + i * o[2], cx) && near(o[1] + j * o[3], cy) ? (Array.isArray(o[4]) ? o[4][n] : o[4]) : 0))));
+    return [round(x), round(y), round(Math.max(0, w)), round(Math.max(0, h)), turn.every((v) => v === turn[0]) ? turn[0] : turn];
   };
 
   /** Corners: 0, one number, or four when they differ. */
@@ -680,8 +727,13 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
   const svg = (e, s, c, b, clip) => {
     const v = (e.getAttribute("viewBox") || `0 0 ${px(e.getAttribute("width")) || 24} ${px(e.getAttribute("height")) || 24}`).split(/[\s,]+/).map(Number);
     let own = null;
-    const shapes = [];
-    const letters = [];
+    let shapes = [];
+    const parts = []; // shapes and words, in the order they're painted
+    const lettered = (op, r) => {
+      if (shapes.length) parts.push(shapes);
+      shapes = [];
+      parts.push([op, r]);
+    };
     for (const p of e.querySelectorAll("path,circle,ellipse,line,polyline,polygon,rect,text")) {
       if (p.closest("defs,clipPath,mask")) continue;
       const q = getComputedStyle(p);
@@ -693,7 +745,11 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
         const m = p.getScreenCTM?.();
         const [left, top, w, h] = c.map ? c.map(r.left, r.top, r.width, r.height) : [r.left, r.top, r.width, r.height];
         const color = faded(argb(q.fill), o * +q.fillOpacity);
-        if (color && w) letters.push([{ t: p.textContent.trim(), x: round((left + c.dx) * k), y: round((top + c.dy + h * feet(q1)) * k), w: round(w * k), z: round(q1.size * (m ? Math.hypot(m.a, m.b) : 1) * k), wt: q1.wt, c: color, ...clip }, [round((left + c.dx) * k), round((top + c.dy) * k), round(w * k), round(h * k)]]);
+        // Where its letters stand (the height of its box is rounded to whole units, and a unit can be a square of a board).
+        const start = m && p.getNumberOfChars() ? p.getStartPositionOfChar(0) : null;
+        const y = start ? m.b * start.x + m.d * start.y + m.f : 0;
+        const stand = !start ? top + h * feet(q1) : c.map ? c.map(0, y, 0, 0)[1] : y;
+        if (color && w) lettered({ t: p.textContent.trim(), x: round((left + c.dx) * k), y: round((stand + c.dy) * k), w: round(w * k), z: round(q1.size * (m ? Math.hypot(m.a, m.b) : 1) * k), wt: q1.wt, c: color, ...clip }, [round((left + c.dx) * k), round((top + c.dy) * k), round(w * k), round(h * k)]);
         continue;
       }
       const m = p.getCTM?.();
@@ -710,7 +766,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       }
       if (shape.d && (shape.fill || shape.stroke)) shapes.push(shape);
     }
-    if (!shapes.length) return letters.forEach(([op, r]) => put(c.layer, op, r));
+    if (shapes.length) parts.push(shapes);
     // Turned as a whole (an arrow pointing the other way).
     let rot = s.ro ? px(s.ro) * (/turn/.test(s.ro) ? 360 : 1) : 0;
     let flip = 0;
@@ -726,8 +782,10 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       b = [b[0] + (b[2] - w) / 2, b[1] + (b[3] - h) / 2, w, h].map(round);
     }
     const slice = /slice/.test(e.getAttribute("preserveAspectRatio") || "") ? { slice: 1 } : /none/.test(e.getAttribute("preserveAspectRatio") || "") ? { slice: 2 } : null;
-    put(c.layer, { at: b, view: v, shapes, ...slice, ...(rot ? { rot: round(rot) } : {}), ...(flip ? { flip } : {}), ...clip }, b);
-    for (const [op, r] of letters) put(c.layer, op, r);
+    for (const x of parts) {
+      if (x[0].t !== undefined) put(c.layer, x[0], x[1]);
+      else put(c.layer, { at: b, view: v, shapes: x, ...slice, ...(rot ? { rot: round(rot) } : {}), ...(flip ? { flip } : {}), ...clip }, b);
+    }
   };
   const fillOf = (e, css, o) => {
     const g = e.querySelector(/#([^")]+)/.exec(css)?.[0] || "none") || document.querySelector(/#[^")]+/.exec(css)?.[0] || "none");
@@ -822,7 +880,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const rest = { ...s, tr: "", ro: "", sc: "", tl: "" };
     styles.set(e, rest);
     try {
-      const next = { ...c, layer, a: c.a, still: 1, clip: null };
+      const next = { ...c, layer, a: c.a, still: 1, clip: null, held: [...(c.held || []), e] };
       const at = (b) => [round((b[0] + c.dx) * k), round((b[1] + c.dy) * k), round(b[2] * k), round(b[3] * k)];
       if (e.tagName === "svg") inner(e, rest, next, () => [r.left, r.top, r.width, r.height], at, c.zoom);
       else inner(e, rest, { ...next, still: 0 }, () => [r.left, r.top, r.width, r.height], at, c.zoom);
@@ -841,11 +899,15 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
   const list = rest ? [] : lit ? wait : wait.filter((w) => w.e === active);
   const later = !rest && list.length < wait.length;
   if (list.length) {
+    // (Inside something that's moved or scaled as a whole: measured as if it weren't, as before.)
+    const held = [...new Set(list.flatMap((w) => w.c.held || []))].map((e) => [e, e.style.cssText]);
+    for (const [e] of held) for (const p of ["transform", "rotate", "scale", "translate"]) e.style.setProperty(p, "none", "important");
     for (const w of list) w.e.classList.add("fz");
     try {
       for (const w of list) highlighted(w);
     } finally {
       for (const w of list) w.e.classList.remove("fz");
+      for (const [e, was] of held) e.style.cssText = was;
     }
   }
   function highlighted(w) {
@@ -920,6 +982,10 @@ export function moved(e) {
 
 /** The side menu: always described open, with its words; Falcon.kt opens and closes it. */
 export function describeMenu(nav, opts) {
-  const s = describe(nav, null, { ...opts, rest: true });
-  return s;
+  swap();
+  try {
+    return describe(nav, null, { ...opts, rest: true });
+  } finally {
+    swap();
+  }
 }

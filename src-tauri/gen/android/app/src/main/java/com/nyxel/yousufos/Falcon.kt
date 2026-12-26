@@ -85,7 +85,13 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
   // ------------------------------------------------------------- from the interface
   fun ground(key: String, data: String) = then {
     val b = android.util.Base64.decode(data.substring(data.indexOf(',') + 1), android.util.Base64.DEFAULT)
-    val o = BitmapFactory.Options().apply { if (android.os.Build.VERSION.SDK_INT >= 26 && !soft) inPreferredConfig = Bitmap.Config.HARDWARE }
+    // (A photo from a camera is far bigger than the screen.)
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(b, 0, b.size, size)
+    val screen = resources.displayMetrics
+    var less = 1
+    while (size.outWidth / (less * 2) >= screen.widthPixels && size.outHeight / (less * 2) >= screen.heightPixels) less *= 2
+    val o = BitmapFactory.Options().apply { inSampleSize = less; if (android.os.Build.VERSION.SDK_INT >= 26 && !soft) inPreferredConfig = Bitmap.Config.HARDWARE }
     val p = BitmapFactory.decodeByteArray(b, 0, b.size, o) ?: return@then null;
     { ground.put(key, p) }
   }
@@ -113,12 +119,13 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
   private class Chunk(val ops: List<Op>) : Thing() { val r = Scene.bounds(ops) }
   class Node(
     val r: RectF, val ops: List<Op>, val lit: List<Op>, val cap: List<Op>, val grow: Float, val pivot: Int, val dx: Float, val dy: Float,
-    val trap: String, val line: String, val enter: String, val first: Boolean, val bar: Int, val adj: Boolean, val keys: String, val off: Boolean, val top: Boolean, val rowY: Float, val rowH: Float,
+    val trap: String, val line: String, val enter: String, val first: Boolean, val bar: Int, val adj: Boolean, val keys: String, val off: Boolean, val top: Boolean, val rowY: Float, val rowH: Float, val dim: Float,
   )
   private class Button(val n: Node, val o: JSONObject) : Thing()
   private class Layer(val head: JSONObject) : Thing() {
     val clip = head.optJSONArray("b")?.let { Scene.rect(it) }
-    val round = head.optJSONArray("b")?.let { b -> if (b.optJSONArray(4) != null) 0f else b.optDouble(4, 0.0).toFloat() } ?: 0f
+    /** Its corners: two numbers for each, or none when they're square. */
+    val round = head.optJSONArray("b")?.let { b -> FloatArray(8) { i -> (b.optJSONArray(4)?.optDouble(i / 2, 0.0) ?: b.optDouble(4, 0.0)).toFloat() } }?.takeIf { it.max() > 1f }
     val sc = head.optJSONArray("sc")?.let { floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) }
     val max = head.optJSONArray("max")?.let { floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) } ?: floatArrayOf(0f, 0f)
     val high = head.optInt("hi"); val rtl = head.has("rtl"); val snap = head.has("snap"); val own = head.has("own")
@@ -142,7 +149,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
       Scene.rect(n.getJSONArray("r")), ops ?: Scene.read(act, n.optJSONArray("o")), if (l != null) Scene.read(act, l.optJSONArray("o")) else Scene.read(act, n.optJSONArray("o")) + frame(n.getJSONArray("r")), Scene.read(act, l?.optJSONArray("cap")),
       l?.optDouble("g", 1.0)?.toFloat() ?: 1f, l?.optInt("px", -1) ?: -1, d?.optDouble(0)?.toFloat() ?: 0f, d?.optDouble(1)?.toFloat() ?: 0f,
       n.optString("tr"), n.optString("ln"), n.optString("en"), n.has("first"), n.optInt("bar"), n.has("adj"), n.optString("keys"), n.has("off"), n.has("top"),
-      rw?.optDouble(0)?.toFloat() ?: 0f, rw?.optDouble(1)?.toFloat() ?: -1f,
+      rw?.optDouble(0)?.toFloat() ?: 0f, rw?.optDouble(1)?.toFloat() ?: -1f, n.optDouble("a", 1.0).toFloat(),
     )
   }
   /** Until its own highlighted look has come: a line round it. */
@@ -359,6 +366,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     if (where == "page") {
       val n = nodes[cursor]?.n
       if (n == null || way < 2 && (n.adj || 'x' in n.keys) || way >= 2 && 'y' in n.keys || n.bar > 0 && way >= 2) return pass(way, again)
+      if (way >= 2 && within(way)) return rest()
       val to = lead(way)
       if (to == "menu") {
         if (again) return // holding Left stops at the page's edge
@@ -431,6 +439,26 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     if (e.isNotEmpty() && e != cur.n.enter) nodes.entries.firstOrNull { it.value.n.enter == e && it.value.n.first && !it.value.n.off }?.let { return it.key }
     return best
   }
+  /** Taller than what it scrolls in (the longest verse): first through the rest of it (nav.js: within). */
+  private fun within(way: Int): Boolean {
+    val p = nodes[cursor] ?: return false
+    var s: Sheet? = p.sheet
+    while (s != null) {
+      val b = s.clip
+      if (s.scrolls && !s.own && b != null && s.maxY > 1) {
+        val r = seen(p)
+        val pr = RectF(b).also { q -> var o = s!!.over; while (o != null) { if (o.scrolls) q.offset(-o.toX, -o.toY); o = o.over } }
+        if (r.height() <= pr.height() * 0.8f) return false
+        val pad = minOf(pr.height() * 0.12f, 120 * k)
+        val left = if (way == 3) minOf(r.bottom - pr.bottom + pad, s.maxY - s.toY) else minOf(pr.top + pad - r.top, s.toY)
+        if (left < 8 * k) return false
+        s.scroll(s.toX, s.toY + minOf(left, pr.height() * 0.6f) * (if (way == 3) 1 else -1), true)
+        return true
+      }
+      s = s.over
+    }
+    return false
+  }
   /** Scrolls whatever it's in until it shows with some room around it (nav.js: reveal). */
   private fun reveal(id: String) {
     val p = nodes[id] ?: return
@@ -478,11 +506,17 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
       tag = key
       invalidate()
     }
+    /** The middle of it, in the shape of the screen. */
+    private fun part(b: Bitmap): android.graphics.Rect {
+      val z = maxOf(width / b.width.toFloat(), height / b.height.toFloat())
+      val w = (width / z).toInt().coerceIn(1, b.width); val h = (height / z).toInt().coerceIn(1, b.height)
+      return android.graphics.Rect((b.width - w) / 2, (b.height - h) / 2, (b.width + w) / 2, (b.height + h) / 2)
+    }
     override fun onDraw(c: Canvas) {
       whole.set(0f, 0f, width.toFloat(), height.toFloat())
       val k = if (from == 0L) 1f else ((System.nanoTime() - from) / 9e8f).coerceIn(0f, 1f)
-      if (k < 1f) old?.let { p.alpha = 255; c.drawBitmap(it, null, whole, p) } else old = null
-      now?.let { p.alpha = (k * 255).toInt(); c.drawBitmap(it, null, whole, p) }
+      if (k < 1f) old?.let { p.alpha = 255; c.drawBitmap(it, part(it), whole, p) } else old = null
+      now?.let { p.alpha = (k * 255).toInt(); c.drawBitmap(it, part(it), whole, p) }
       if (k < 1f) postInvalidateOnAnimation()
     }
   }
@@ -509,7 +543,11 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     }
     override fun onDraw(c: Canvas) {
       c.translate(-left.toFloat(), -top.toFloat())
+      // Half there: all of it faded together, as one picture.
+      val faded = !lit && node.dim < 1f
+      if (faded) c.saveLayerAlpha(Scene.bounds(node.ops), (node.dim * 255).toInt())
       for (o in if (lit) node.lit else node.ops) o.draw(c)
+      if (faded) c.restore()
     }
     override fun hasOverlappingRendering() = false
     fun lit(v: Boolean, atOnce: Boolean) {
@@ -634,7 +672,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
         translationZ = if (l.high > 0) 1f + l.high else 0f
         val b = l.clip
         clipBounds = b?.let { android.graphics.Rect(Math.floor(it.left.toDouble()).toInt(), Math.floor(it.top.toDouble()).toInt(), Math.ceil(it.right.toDouble()).toInt(), Math.ceil(it.bottom.toDouble()).toInt()) }
-        cut = if (b != null && l.round > 1) Path().apply { addRoundRect(b, l.round, l.round, Path.Direction.CW) } else null
+        cut = if (b != null && l.round != null) Path().apply { addRoundRect(b, l.round, Path.Direction.CW) } else null
         l.pv?.let { pivotX = it[0]; pivotY = it[1] }
         if (l.play != null) {
           if (was?.play?.id != l.play.id) l.play.step(l.tx ?: STILL, l.alpha).also { apply(l.play.out) }
@@ -801,7 +839,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
       m = s
       cursor = s.items.indexOfFirst { it.id == id }.let { if (it >= 0) it else s.items.indexOfFirst { i -> i.on }.coerceAtLeast(0) }
       val w = resources.displayMetrics.widthPixels.toFloat()
-      rail.shader = LinearGradient(if (s.rtl) w else 0f, 0f, if (s.rtl) w - 9 * s.u else 9 * s.u, 0f, 0x59000000, 0, Shader.TileMode.CLAMP)
+      rail.shader = LinearGradient(if (s.rtl) w else 0f, 0f, if (s.rtl) w - 9 * s.u else 9 * s.u, 0f, if (Color.red(s.canvas) + Color.green(s.canvas) + Color.blue(s.canvas) > 384) 0 else 0x59000000 /* (not on a light theme) */, 0, Shader.TileMode.CLAMP)
       invalidate()
     }
     fun open(v: Boolean) {

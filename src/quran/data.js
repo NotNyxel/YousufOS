@@ -1,6 +1,7 @@
 // The Qur'an text that ships with YousufOS (public/quran/, built by
 // scripts/fetch-quran-full.py) plus translations and tafsir downloaded on the TV.
 import { invoke, isTauri } from "../lib/platform";
+import { onTheWord } from "../lib/waqf";
 
 export const TOTAL = 6236;
 export const PAGES = 604;
@@ -23,7 +24,7 @@ export function loadQuran() {
           start += count;
           return s;
         });
-        const ayahs = d.ayahs.map(([text, juz, page, hizb, sajda], i) => ({ i, text, juz, page, hizb, sajda: !!sajda }));
+        const ayahs = d.ayahs.map(([text, juz, page, hizb, sajda], i) => ({ i, text: onTheWord(text), juz, page, hizb, sajda: !!sajda }));
         const pageStart = [];
         const juzStart = [];
         ayahs.forEach((a, i) => {

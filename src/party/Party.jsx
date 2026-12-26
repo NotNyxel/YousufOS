@@ -342,6 +342,14 @@ export default function Party({ paused, onPlayingChange }) {
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, []);
+  // All the games are to fit on one screen, so a very big interface is held back a little here.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const own = html.style.getPropertyValue("--ui-scale");
+    if (!(+own > 1.12)) return;
+    html.style.setProperty("--ui-scale", "1.12");
+    return () => html.style.setProperty("--ui-scale", own);
+  }, []);
   const game = PLAY.find((g) => g.id === on.game);
   const Screen = SCREENS[on.game];
   const flying = party.flying.map((f) => <span key={f.id} onAnimationEnd={() => party.landed(f.id)} className="party-fly pointer-events-none absolute bottom-[1rem] text-[4.4rem]" style={{ left: `${f.x}%` }}>{f.face}</span>);

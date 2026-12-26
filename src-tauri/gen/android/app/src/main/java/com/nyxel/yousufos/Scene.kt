@@ -44,6 +44,8 @@ object Faces {
   private val steps = mapOf("tajawal" to intArrayOf(400, 500, 700), "plex" to intArrayOf(300, 400, 600, 700), "scheherazade" to intArrayOf(400, 700))
 
   @Synchronized fun get(ctx: Context, family: String, weight: Int): Typeface {
+    // A document from a phone names fonts that aren't here: Android's own then, as in the page.
+    if (family == "sans" || family == "serif") return made.getOrPut("$family${weight >= 600}") { Typeface.create(if (family == "sans") Typeface.SANS_SERIF else Typeface.SERIF, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL) }
     val list = files[family] ?: files["ui"]!!
     val step = steps[family]
     val w = if (step != null) step.minByOrNull { abs(it - weight) }!! else if (list[0][0] == '+') weight.coerceIn(200, 900) else 400
@@ -103,8 +105,10 @@ object Pictures {
         val b = when {
           q.src.startsWith("data:") && !q.src.startsWith("data:image/svg") -> decode(bytes(q.src), q)
           f?.exists() == true -> decode(f.readBytes(), q).also { f.setLastModified(System.currentTimeMillis()) }
+          // A file on the TV (one of the family's photos).
+          q.src.startsWith("http://asset.localhost/") -> decode(File(android.net.Uri.decode(q.src.removePrefix("http://asset.localhost/"))).readBytes(), q)
           // (The app's own files have an address too, one that only the page can open.)
-          Regex("^https?://(?!tauri\\.localhost|asset\\.localhost|ipc\\.localhost|localhost)").containsMatchIn(q.src) && !Regex("\\.svg(\\?|$)").containsMatchIn(q.src) -> load(q.src)?.let { d -> decode(d, q)?.also { keep(f, d) } }
+          Regex("^https?://(?!([\\w-]+\\.)?localhost)").containsMatchIn(real(q.src)) && !Regex("\\.svg(\\?|$)").containsMatchIn(q.src) -> load(real(q.src))?.let { d -> decode(d, q)?.also { keep(f, d) } }
           else -> null
         }
         if (b != null) {
@@ -122,6 +126,8 @@ object Pictures {
       }
     }
   }
+  /** Posters reach the page through the app's relay ("/-/http/server/…"); from here the server itself can be asked. */
+  private fun real(src: String) = Regex("^http://iptv\\.localhost/-/(https?)/(.+)$").find(src)?.let { "${it.groupValues[1]}://${it.groupValues[2]}" } ?: src
   private fun bytes(data: String) = android.util.Base64.decode(data.substring(data.indexOf(',') + 1), android.util.Base64.DEFAULT)
   /** From the page. */
   fun put(id: String, data: String) = work.execute {
@@ -382,6 +388,34 @@ object Scene {
     return sh
   }
 
+  /** The shape of a picture that's shown at [at], blurred by [blur] (small: a blur has no detail). Where it goes: [to]. */
+  private fun shadow(m: Bitmap, at: RectF, blur: Float, to: RectF): Bitmap? = try {
+    val z = minOf(1f, 48f / maxOf(at.width(), at.height()))
+    val edge = Math.ceil(blur * z * 1.5).toInt() + 1
+    val w = Math.ceil((at.width() * z).toDouble()).toInt(); val h = Math.ceil((at.height() * z).toDouble()).toInt()
+    val flat = Bitmap.createBitmap(w + 2 * edge, h + 2 * edge, Bitmap.Config.ARGB_8888)
+    Canvas(flat).drawBitmap(m, null, RectF(edge.toFloat(), edge.toFloat(), (edge + w).toFloat(), (edge + h).toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+    val a = IntArray(flat.width * flat.height).also { flat.getPixels(it, 0, flat.width, 0, 0, flat.width, flat.height) }
+    val soft = soften(FloatArray(a.size) { (a[it] ushr 24).toFloat() }, flat.width, flat.height, blur * z)
+    to.set(at.left - edge / z, at.top - edge / z, at.left - edge / z + flat.width / z, at.top - edge / z + flat.height / z)
+    // (All shadows here are black; how strong is the paint's business.)
+    flat.setPixels(IntArray(a.size) { soft[it].toInt().coerceIn(0, 255) shl 24 }, 0, flat.width, 0, 0, flat.width, flat.height)
+    flat
+  } catch (_: Throwable) { null }
+  /** Gauss, one way and then the other. */
+  private fun soften(a: FloatArray, w: Int, h: Int, s: Float): FloatArray {
+    val n = Math.ceil(s * 2.5).toInt().coerceAtLeast(1)
+    val g = FloatArray(2 * n + 1) { Math.exp(-((it - n) * (it - n)) / (2.0 * maxOf(0.3f, s) * maxOf(0.3f, s))).toFloat() }
+    val sum = g.sum()
+    fun pass(from: FloatArray, dx: Int, dy: Int) = FloatArray(from.size) { i ->
+      val x = i % w; val y = i / w
+      var v = 0f
+      for (j in -n..n) { val u = x + j * dx; val t = y + j * dy; if (u in 0 until w && t in 0 until h) v += from[t * w + u] * g[j + n] }
+      v / sum
+    }
+    return pass(pass(a, 1, 0), 0, 1)
+  }
+
   private fun image(o: JSONObject, p: Paint): Op {
     val b = rect(o.getJSONArray("b"))
     val fit = o.optString("fit")
@@ -398,6 +432,12 @@ object Scene {
     val all = RectF(whole)
     val some = RectF()
     var last: Bitmap? = null
+    // The shadow a logo throws: its own shape, blurred.
+    val ds = o.optJSONArray("ds")
+    var shade: Bitmap? = null
+    val under = RectF()
+    val dark = ds?.let { Paint(Paint.FILTER_BITMAP_FLAG).apply { color = color(it.optString(3)); alpha = alpha * p.alpha / 255 } }
+    ds?.let { all.union(all.left + f(it, 0) - f(it, 2) * 2, all.top + f(it, 1) - f(it, 2) * 2, all.right + f(it, 0) + f(it, 2) * 2, all.bottom + f(it, 1) + f(it, 2) * 2) }
     return Op(false, all, name) { c ->
       val m = Pictures.find(name) ?: return@Op
       if (m !== last) {
@@ -412,6 +452,10 @@ object Scene {
         some.set(at)
         some.intersect(b)
         p.shader = BitmapShader(m, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(at.width() / m.width, at.height() / m.height); postTranslate(at.left, at.top) }) }
+      }
+      if (ds != null && dark != null) {
+        if (shade == null) shade = shadow(m, at, f(ds, 2), under)
+        shade?.let { q -> c.drawBitmap(q, null, RectF(under).apply { offset(f(ds, 0), f(ds, 1)) }, dark) }
       }
       // Drawn as the shape itself, so round corners stay smooth.
       if (round == null) c.drawRect(some, p)

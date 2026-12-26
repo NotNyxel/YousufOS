@@ -37,6 +37,7 @@ function Mosaic({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onP
   const story = settings.news.enabled ? news.items[Math.floor(now.getTime() / 60000) % Math.max(1, news.items.length)] : null;
   return (
     <div className="h-full pb-[2.6rem] ps-[9rem] pe-[3.5rem] pt-[2.6rem]">
+      <div className="light-wash" />
       <div className="grid h-full gap-[1.2rem]" style={{ gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gridTemplateRows: "repeat(7, minmax(0, 1fr))" }}>
         <Tile area="1 / 1 / 4 / 6" Icon={Tv} label={ch ? t("Keep watching") : t("Live TV")} isDefault onClick={() => (ch ? play(ch) : go("livetv"))} className="text-white" style={{ background: "linear-gradient(140deg,#1f4e8c,#142c54)" }}>
           <span className="mt-auto block w-full">
@@ -67,7 +68,7 @@ function Mosaic({ now, settings, schedule, apps, onLaunch, go, eid, ramadan, onP
 
         <Tile area="3 / 6 / 6 / 13" Icon={BookOpenText} label={`${t("Ayah of the day")} · ${lang === "ar" ? a.surahAr : a.surah} ${a.ref}`} onClick={() => go("quran")} className="text-white" style={{ background: "linear-gradient(140deg,#1d6b4f,#0f3a2c)" }}>
           <span className="flex min-h-0 w-full flex-1 flex-col justify-center">
-            <span dir="rtl" className="line-clamp-3 text-start text-[2.1rem] leading-[1.85]" style={{ fontFamily: "var(--mushaf-font)" }}>{a.ar}</span>
+            <span dir="rtl" className="-mt-[0.9em] line-clamp-3 pt-[0.9em] text-start text-[2.1rem] leading-[1.85]" style={{ fontFamily: "var(--mushaf-font)" }}>{a.ar}</span>
             {lang !== "ar" && <span dir="ltr" className="mt-[0.5rem] line-clamp-2 text-[1.15rem] opacity-80">{a.en}</span>}
           </span>
         </Tile>

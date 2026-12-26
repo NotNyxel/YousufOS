@@ -26,6 +26,7 @@ function Home({ now, settings, schedule, apps, wallpaper, onLaunch, go, eid, onJ
   const compact = row;
   return (
     <div className="relative flex h-full flex-col">
+      <div className="light-wash" />
       <header className="flex items-start justify-between ps-[9rem] pe-[3.5rem] pt-[2.6rem]">
         <div className="pt-[0.6rem]">
           {eid && (

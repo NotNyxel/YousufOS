@@ -46,7 +46,7 @@ function Sidebar({ page, onPreview, onChoose, now, nextPrayer, clock, kids, onEx
       className="group/side pointer-events-none fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col items-stretch px-[1.05rem] py-[2.2rem]"
     >
       {/* soft edge so the icons read on bright photos */}
-      <div className="absolute inset-y-0 start-0 -z-20 w-[9rem] bg-gradient-to-r from-black/35 to-transparent rtl:bg-gradient-to-l" />
+      <div className="absolute inset-y-0 start-0 -z-20 w-[9rem] bg-gradient-to-r from-black/35 to-transparent rtl:bg-gradient-to-l [[data-scheme=light]_&]:hidden" />
       <div className="side-dim fixed inset-0 -z-10 bg-black/45 opacity-0 transition-opacity duration-200 group-focus-within/side:opacity-100" />
       <div className="side-panel blur-panel absolute inset-y-[0.9rem] start-[0.9rem] end-[0.35rem] rounded-[1.8rem] border border-line bg-[color-mix(in_srgb,var(--canvas)_93%,transparent)] shadow-2xl" />
 
@@ -75,7 +75,7 @@ function Sidebar({ page, onPreview, onChoose, now, nextPrayer, clock, kids, onEx
           <Item id="settings" label={t("Settings")} Icon={Settings} active={page === "settings"} onPreview={onPreview} onChoose={onChoose} />
         )}
         {nextPrayer && (
-          <div className="side-label ps-[1.1rem] pt-[0.4rem]">
+          <div className="only-roomy side-label ps-[1.1rem] pt-[0.4rem]">
             <div className="whitespace-nowrap text-[0.85rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">{t("Next prayer")}</div>
             <div className="whitespace-nowrap text-[1.1rem] font-semibold text-ink">
               {nextPrayer} <span className="text-accent">· {now}</span>

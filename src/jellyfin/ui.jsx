@@ -120,7 +120,7 @@ export function Row({ title, items, client, onOpen, onFocusItem, onKey, shape, w
         <h2 className="text-[1.45rem] font-bold tracking-tight">{title}</h2>
         {action}
       </div>
-      <div className="no-scrollbar flex gap-[1.3rem] overflow-x-auto px-[4.5rem] pb-[1.4rem] pt-[0.6rem]">
+      <div className="no-scrollbar flex gap-[1.3rem] -mt-[0.5rem] overflow-x-auto px-[4.5rem] pb-[1.4rem] pt-[1.1rem]">
         {items.map((it, i) => (
           <Card
             key={it.Id}

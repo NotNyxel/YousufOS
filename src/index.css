@@ -44,6 +44,22 @@
   color-scheme: dark;
 }
 
+/* Words that are cut short with "…" are only cut at the sides: Arabic letters
+   hang lower than Latin ones, and lost their dots at the bottom of a tight line. */
+@layer base {
+  .truncate { min-width: 0; }
+  /* (Two or three lines: a little room under the last one, not enough to show the next.) */
+  :where(.line-clamp-1, .line-clamp-2, .line-clamp-3, .line-clamp-4) { padding-bottom: 0.08em; margin-bottom: -0.08em; }
+  /* An Arabic name in an English screen starts where the others start (and the other way round). */
+  [dir="auto"] { text-align: -webkit-match-parent; }
+}
+.truncate { overflow-x: clip; overflow-y: visible; }
+/* ([data-reads-rtl] becomes :dir(rtl) in vite.config.js: the CSS tool turns a plain one into a guess by language.) */
+:is(.line-clamp-1, .line-clamp-2, .line-clamp-3, .line-clamp-4)[data-reads-rtl] { padding-bottom: 0.17em; margin-bottom: -0.17em; }
+:is(.line-clamp-1, .line-clamp-2, .line-clamp-3, .line-clamp-4):is(.leading-tight, .leading-snug, .leading-\[1\.15\], .leading-\[1\.2\], .leading-\[1\.3\])[data-reads-rtl] { line-height: 1.45; }
+
+.ui-big .only-roomy { display: none; }
+
 /* 10-foot UI: 1rem = 16px on a 1920-wide screen, scales with the TV. */
 html {
   font-size: calc(100vw / 120 * var(--ui-scale));

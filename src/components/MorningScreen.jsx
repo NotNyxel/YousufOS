@@ -43,7 +43,7 @@ export default function MorningScreen({ now, settings, schedule, onClose }) {
       <div className="mt-[2.4rem] grid flex-1 grid-cols-[1fr_1.3fr] gap-[2.4rem]">
         <div className="space-y-[1.4rem]">
           {settings.showWeather !== false && (
-            <div className="rounded-[1.6rem] bg-white/[0.06] p-[1.6rem] ring-1 ring-white/10">
+            <div className="rounded-[1.6rem] bg-white/[0.06] p-[1.6rem] ring-1 ring-white/10 [--ink-dim:rgb(255_255_255/0.72)] empty:hidden">
               <Weather lat={loc.lat} lng={loc.lng} />
             </div>
           )}

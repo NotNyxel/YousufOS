@@ -6,6 +6,26 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.0.0 · 27 December 2026
+
+**Falcon Mode is complete**
+- Every screen has been drawn by the TV and compared with the original in blocks of 5 × 5 pixels: all pages and settings, Jellyfin, the windows, the games, photos and documents from a phone, in English and Arabic, dark and light.
+- Fixed along the way: square corners on Jellyfin's posters, the highlight in Simple mode when its buttons are made smaller to fit, app icons shining through their tile, the pieces in Ludo, Word documents coming out too small, and a missing space in "سورة البقرة".
+- Less work for the TV: Jellyfin's posters and the wallpapers no longer go through the web engine, and describing a screen asks for about half as much.
+
+**Arabic**
+- Letters that hang low (ي, ج, ح) lost their dots or tails in channel names, programmes and large titles. They're whole now, everywhere.
+- The pause marks in the Qur'an (ۖ ۗ ۚ) sit on their word, as in a printed mushaf. They used to come from another font, small and beside it.
+- An Arabic name in an English screen starts where the other names start.
+
+**Fixed**
+- A verse taller than the screen (2:282) can be read to its end: Down goes through the rest of it first.
+- Light themes: the clock, the date and the side menu were dark on a dark picture on four of the home screens.
+- Outlines cut off at the edge in Jellyfin and in the list of surahs.
+- Cinema with only one or two apps no longer fills the screen with them.
+- A very large interface size: the games' page, the side menu and Cinema fit again.
+- The morning screen showed an empty bar when there was no weather.
+
 ## 3.8.0 · 27 December 2026
 
 **A page for updates**

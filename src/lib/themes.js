@@ -72,6 +72,7 @@ export function applyTheme(root, s, accent) {
   set("--hero-glow", light ? "rgb(255 255 255 / 0.55)" : "rgb(0 0 0 / 0.38)");
   set("--hero-shadow", light ? "rgb(255 255 255 / 0.5)" : "rgb(0 0 0 / 0.45)");
   set("--ui-scale", String((s.uiScale ?? 100) / 100));
+  root.classList.toggle("ui-big", (s.uiScale ?? 100) > 115); // (what there's no room for then stays away: index.css)
   root.style.colorScheme = t.scheme;
   root.classList.toggle("fx-full", s.effects === "full");
   root.classList.toggle("fx-performance", s.effects === "performance");
