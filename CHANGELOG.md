@@ -11,7 +11,7 @@ The source code in this repository starts with 1.7.0. Earlier versions are avail
 **A new Live TV page**, one for everyone, in place of the choice between cards and a list:
 
 - **Categories down the side**, all in view, in place of the row that ran off the screen.
-- **Thin rows** with the number, the name and what's on: about twice as many channels at once, with a logo only where there is one.
+- **Thin rows** with the number, the name and what's on, easy to read from the sofa, with a logo only where there is one.
 - **The highlighted channel on the right**: what's on, until when, and what's next.
 - **A live preview** (Android TV) under it: stay on a channel for a second and its picture starts, from the dish or the internet. *Settings → Live TV → Live preview*: picture only, with sound, or off.
 - **Recent**: the last channels watched, on their own.
