@@ -6,6 +6,7 @@ import { allChannels, matchChannels, quickChannels } from "./channels";
 import { inviteLink, readBot, sendDm } from "./discord";
 import { canReport, discordUrl, enableReports, freezeClip, sendReport } from "./help";
 import { EVERY_DAY } from "./notes";
+import { did } from "../fun/stats";
 import { boardActions } from "./board";
 import { LEAGUES, coming, matchName, teamName, teamsOf, usualChannel } from "./matches";
 import { makeT } from "../i18n";
@@ -21,6 +22,7 @@ import { personOf } from "./admin-bridge";
 import { kindOf } from "./documents";
 import { ACCENTS } from "./settings-store";
 
+const REACTIONS = ["😂", "❤️", "👏", "😮", "🔥", "⚽", "🤲", "😴"];
 const PAGES = ["home", "livetv", "apps", "prayer", "quran", "news", "search", "settings"];
 const timeOk = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const words = (v, max = 200) => String(v || "").trim().slice(0, max);
@@ -89,7 +91,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
   const followed = s.matches?.teams || [];
   const matchSet = (patch) => update("matches", (m = {}) => ({ ...m, ...patch(m) }));
   return {
-    ...boardActions({ settings: s, update, words, person: (who) => personOf(s.admin, who), onNote }),
+    ...boardActions({ settings: s, update, words, person: (who) => personOf(s.admin, who), onNote, did }),
     // ---------------------------------------------------- football
     "match.get": ({ lang: code }) => {
       const pt = words4(code);
@@ -150,6 +152,23 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       lock: { on: !!s.lock?.on, pin: s.lock?.pin || "", simple: !!s.lock?.simple },
       call: { on: !!help.call, clips: help.clips !== false, name: help.name || "", webhook: !!discordUrl(help.discord), topic: s.notify?.topic || "" },
     }); },
+    "panel.react": ({ emoji }, who) => {
+      if (s.fun?.reactions === false) return { error: "Reactions are off. They're in Settings, Fun." };
+      if (!REACTIONS.includes(emoji)) return { error: "Not possible" };
+      const name = personOf(s.admin, who).name || "";
+      const where = isAndroid() && android().front ? android().front() : "main";
+      if (where === "other") return { error: "Reactions show over YousufOS and what it plays, not over other apps." };
+      if (where !== "main" && android().react) android().react(emoji, name);
+      else window.dispatchEvent(new CustomEvent("yos-react", { detail: { emoji, name } }));
+      did("react", name);
+      return { ok: true };
+    },
+    "panel.fun": ({ what }) => {
+      if (!["badges", "story"].includes(what)) return { error: "No such page" };
+      if (isAndroid()) android().toFront();
+      window.dispatchEvent(new CustomEvent("yos-fun", { detail: what }));
+      return { ok: true };
+    },
     "panel.go": ({ page }) => {
       if (!PAGES.includes(page)) return { error: "No such page" };
       if (isAndroid()) android().toFront();
@@ -293,6 +312,7 @@ export function panelActions({ settings: s, update, apps, t, lang, toast, showNo
       const list = (Array.isArray(items) ? items : []).slice(0, 200).map((x) => ({ id: String(x?.id || ""), name: words(x?.name, 120) })).filter((x) => /^[0-9a-f]{32}$/.test(x.id));
       if (!list.length) return { error: "Nothing was sent." };
       const by = personOf(s.admin, who).name || "";
+      did("file", by, list.length);
       if (kind === "photos") share.show({ key: list[0].id, kind, items: list, by });
       else if (kind === "video" || kind === "audio") {
         const files = [];

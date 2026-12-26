@@ -17,7 +17,7 @@ export const birthdays = (list = [], now) => list.map((b) => ({ ...b, date: next
 export const recentNotes = (list = [], now) => list.filter((n) => now - n.at < 14 * DAY);
 
 /** What a phone may do with it; words(): trims and shortens. onNote: tells the TV. */
-export function boardActions({ settings, update, words, person, onNote }) {
+export function boardActions({ settings, update, words, person, onNote, did }) {
   const b = { ...EMPTY, ...settings.board };
   const put = (key, fn) => update("board", (old = {}) => ({ ...EMPTY, ...old, [key]: fn(old[key] || []) }));
   const ok = { ok: true };
@@ -29,6 +29,7 @@ export function boardActions({ settings, update, words, person, onNote }) {
       const p = person(who);
       put("notes", (l) => [...l, { id: id(), text: m, by: p.name || "", color: p.color || "", at: Date.now() }].slice(-30));
       onNote(p.name, m);
+      did("note", p.name);
       return ok;
     },
     "board.noteDelete": ({ id: i }) => (put("notes", (l) => l.filter((x) => x.id !== i)), ok),
@@ -38,6 +39,7 @@ export function boardActions({ settings, update, words, person, onNote }) {
       if (!items.length) return { error: "Write what to buy first." };
       const by = person(who).name || "";
       put("shopping", (l) => [...l, ...items.filter((x) => !l.some((o) => !o.done && o.text.toLowerCase() === x.toLowerCase())).map((x) => ({ id: id(), text: x, by, done: false }))].slice(-100));
+      did("item", by, items.length);
       return ok;
     },
     "board.itemDone": ({ id: i, done }) => (put("shopping", (l) => l.map((x) => (x.id === i ? { ...x, done: !!done } : x))), ok),

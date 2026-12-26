@@ -430,5 +430,10 @@
  "Playing": "يعمل الآن",
  "Games": "الألعاب",
  "Prayer": "الصلاة",
- "Search": "البحث"
+ "Search": "البحث",
+ "Reactions": "تفاعلات",
+ "Badges": "الأوسمة",
+ "Your family's year": "سنة عائلتكم",
+ "Reactions are off. They're in Settings, Fun.": "التفاعلات متوقفة. تجدونها في الإعدادات، مرح.",
+ "Reactions show over YousufOS and what it plays, not over other apps.": "تظهر التفاعلات فوق YousufOS وما يشغّله، وليس فوق التطبيقات الأخرى."
 }

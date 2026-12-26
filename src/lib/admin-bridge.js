@@ -30,6 +30,17 @@ export function settingsSchema(s, t) {
       ],
     },
     {
+      title: t("Fun"),
+      items: [
+        { key: "fun.sky", label: t("A living sky"), hint: t("A drawn wallpaper that follows the sun, the moon and the weather"), type: "toggle", value: !!s.fun?.sky },
+        { key: "fun.pet", label: t("A little friend on the home screen"), type: "select", value: s.fun?.pet || "off", options: [["off", t("Nobody")], ["falcon", t("A falcon")], ["oryx", t("An oryx")]] },
+        { key: "fun.petName", label: t("Its name"), type: "text", value: s.fun?.petName || "" },
+        { key: "fun.intro", label: t("A welcome when the TV turns on"), type: "toggle", value: !!s.fun?.intro },
+        { key: "fun.reactions", label: t("Reactions from phones"), type: "toggle", value: s.fun?.reactions !== false },
+        { key: "fun.badges", label: t("Badges"), type: "toggle", value: s.fun?.badges !== false },
+      ],
+    },
+    {
       title: t("TV"),
       items: [
         { key: "startup.open", label: t("When the TV turns on, open"), type: "select", value: s.startup?.open || "home", options: startupOptions(s, t).map((o) => [o.value, o.label]) },
@@ -127,7 +138,7 @@ export const personOf = (admin, caller) => {
 // Everything a phone without full control may ask for.
 const FOR_EVERYONE = new Set([
   "status", "apps", "openApp", "cast", "channels", "playChannel", "pip", "pipStop", "sleep.set",
-  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report",
+  "panel.home", "panel.go", "panel.channels", "panel.watch", "panel.here", "panel.fav", "panel.share", "panel.shareDo", "panel.media", "panel.message", "people.list", "people.me", "panel.report", "panel.react", "panel.fun",
   "board.get", "board.note", "board.noteDelete", "board.item", "board.itemDone", "board.clear", "board.birthday", "board.birthdayDelete",
   "match.get", "match.teams", "match.follow", "match.set", "match.channel",
 ]);
@@ -231,7 +242,8 @@ export function useAdminBridge(ctx) {
             update("help", (h = {}) => ({ ...h, discord: url, call: true }));
             return { ok: true };
           }
-          if (args.key === "help.call") enableReports(update, !!args.value);
+          if (args.key === "fun.petName") update("fun.petName", String(args.value || "").trim().slice(0, 20));
+          else if (args.key === "help.call") enableReports(update, !!args.value);
           else update(args.key, args.value);
           return { ok: true };
         }

@@ -31,6 +31,8 @@ import { usePcControls } from "./lib/pc-controls";
 import SimpleHome from "./components/SimpleHome";
 import FamilyBoard from "./components/FamilyBoard";
 import MatchSoon from "./components/MatchSoon";
+import { birthdays } from "./lib/board";
+import { useCounting, zapped } from "./fun/stats";
 import { useFamily } from "./lib/family";
 import { dueMatches, matchName } from "./lib/matches";
 import ReportBug from "./components/ReportBug";
@@ -61,6 +63,10 @@ import { applyTheme } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
 import { ISTIGHFAR, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
 
+const Fun = lazy(() => import("./fun/Fun"));
+const Sky = lazy(() => import("./fun/Sky"));
+const Pet = lazy(() => import("./fun/Pet"));
+const Intro = lazy(() => import("./fun/Intro"));
 const SharedView = lazy(() => import("./components/SharedView"));
 const DEFAULT_IMAGE_DIR = "~/Pictures/YousufOS";
 // Red, green, yellow and blue on the TV remote.
@@ -550,6 +556,47 @@ export default function App() {
     else if (front !== "other") setSoonMatch(m);
   }, [family.matches, minute, before, toPhones, loaded, settings.notify, i18n.lang, t]);
 
+  // ---- For fun ----------------------------------------------------------------
+  const petOn = !!settings.fun?.pet && settings.fun.pet !== "off" && !simpleOn;
+  const bornToday = useMemo(() => birthdays(settings.board?.birthdays, minuteNow).filter((b) => b.in === 0).map((b) => b.name), [settings.board?.birthdays, minuteNow]);
+  const nextMatch = family.matches[0];
+  const mood = useMemo(() => {
+    const h = minuteNow.getHours();
+    const soon = nextMatch && nextMatch.at - minuteNow < 3 * 3600e3;
+    return { asleep: h >= 23 || h < 6, birthday: bornToday[0], match: soon ? matchName(nextMatch, i18n.lang) : "", live: soon && nextMatch.at <= minuteNow };
+  }, [minuteNow, bornToday, nextMatch, i18n.lang]);
+  const [intro, setIntro] = useState(null);
+  const welcome = useRef(() => {});
+  useEffect(() => {
+    welcome.current = () => {
+      const d = new Date();
+      const flag = d.getMonth() === 11 && (d.getDate() === 2 || d.getDate() === 3);
+      const kind = eid ? "eid" : bornToday.length ? "birthday" : flag ? "flag" : "plain";
+      setIntro({ id: Date.now(), kind, words: eid ? t(`${eid} Mubarak`) : bornToday.length ? t("Happy birthday, {name}!", { name: bornToday[0] }) : flag ? t("Happy National Day") : "" });
+    };
+  });
+  const introOn = !!settings.fun?.intro;
+  useEffect(() => {
+    const now = () => welcome.current();
+    window.addEventListener("yos-intro", now);
+    return () => window.removeEventListener("yos-intro", now);
+  }, []);
+  useEffect(() => {
+    if (!loaded || !introOn) return;
+    // The TV has just started, or woke up after a while.
+    if (!isAndroid() || +android().upTime?.() < 4 * 60000) welcome.current();
+    const off = listen("tv-on", (s) => +s > 300 && (android().front?.() ?? "main") === "main" && welcome.current());
+    return () => off.then((f) => f());
+    // Only for how it was when it started: turning it on in Settings shows nothing by itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+  const watchedUrl = settings.iptv?.lastWatched?.url;
+  const lastUrl = useRef(watchedUrl);
+  useEffect(() => {
+    if (lastUrl.current && watchedUrl !== lastUrl.current) zapped();
+    lastUrl.current = watchedUrl;
+  }, [watchedUrl]);
+
   // Android TV: come to the front at prayer time even when another app is open.
   const alarmKey = settings.adhan.enabled ? schedule.today.fajr.getTime() + "-" + schedule.tomorrow.fajr.getTime() : "off";
   const today = minuteNow.toDateString();
@@ -626,6 +673,18 @@ export default function App() {
 
   // ---- Kids profile: daily minutes and bedtime ------------------------------
   const lockReason = useMemo(() => kidsLock(new Date(minute * 60000), kids), [minute, kids]);
+  // Counted for the badges and the year's story: what's on, while someone is there.
+  useCounting(minute, () => {
+    if (screensaver || lockReason || (isAndroid() && android().screenOn?.() === false)) return null;
+    const front = isAndroid() ? android().front?.() : "";
+    if (front === "tuner") return { channel: settings.iptv?.lastWatched?.name };
+    if (front === "player") return { channel: live.current?.name };
+    if (front === "other") return { app: lastApp?.name };
+    if (jfPlaying) return { app: "Jellyfin" };
+    if (liveTvPlaying) return { channel: settings.iptv?.lastWatched?.name };
+    if (appOpen) return { app: lastApp?.name };
+    return {};
+  });
   const counted = useRef(0);
   useEffect(() => {
     if (!kidsOn || !loaded || lockReason || screensaver || counted.current === minute) return;
@@ -1279,7 +1338,7 @@ export default function App() {
     onSleep: () => setSleepMenu(true),
     settings: jfSettings,
     apps,
-    wallpaper,
+    wallpaper: settings.fun?.sky ? null : wallpaper,
     onLaunch,
     eid,
     ramadan,
@@ -1335,7 +1394,8 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <Background images={wallpapers} fallback={builtIn} interval={settings.backgrounds.interval} onChange={setWallpaper} />
+      {settings.fun?.sky && !simpleOn ? <Suspense fallback={null}><Sky now={minuteNow} schedule={schedule} location={settings.location} still={settings.effects === "performance"} /></Suspense>
+        : <Background images={wallpapers} fallback={builtIn} interval={settings.backgrounds.interval} onChange={setWallpaper} />}
       {page !== "home" && <div className="page-veil pointer-events-none absolute inset-0" style={{ animation: "page-in 300ms ease both" }} />}
 
       {!simpleOn && layout.nav !== "none" && <Nav
@@ -1386,6 +1446,11 @@ export default function App() {
         />
       )}
       {page !== "quran" && !jellyfin && <NowReciting onOpen={() => go("quran")} />}
+      <Suspense fallback={null}>
+        {loaded && <Fun settings={settings} update={update} home={shownPage === "home" && !simpleOn && !jellyfin} quiet={!!(adhan || lockReason || screensaver || intro)} />}
+        {petOn && shownPage === "home" && !jellyfin && !screensaver && <Pet kind={settings.fun.pet} name={settings.fun.petName || t(settings.fun.pet === "oryx" ? "Reem" : "Saqr")} layout={layout.id} mood={mood} />}
+        {intro && !adhan && <Intro key={intro.id} kind={intro.kind} words={intro.words} volume={isQuietTime(new Date(), schedule.today) ? 0 : 0.7} onDone={() => setIntro(null)} />}
+      </Suspense>
       {shared && (
         <Suspense fallback={null}>
           <SharedView key={shared.key} share={shared} controlRef={sharedCtl} onState={onSharedState} onClose={closeShared} />

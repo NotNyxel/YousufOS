@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Moon, Sun } from "lucide-react";
 import { fetchText } from "../lib/platform";
 import { useI18n } from "../lib/settings-store";
+import { CACHE, fromCache, readCache } from "../lib/weather";
 
 // Today's weather from Open-Meteo (free, no account), refreshed every 30 min.
 const LABELS = {
@@ -20,39 +21,6 @@ function WeatherIcon({ code, day, className }) {
   if (code >= 71 && code <= 77) return <CloudSnow {...props} />;
   if (code >= 95) return <CloudLightning {...props} />;
   return <CloudRain {...props} />;
-}
-
-// The forecast is kept for 16 days (the most Open-Meteo gives), so the
-// weather still shows when the internet is down. Back online: it refreshes.
-const CACHE = "yousufos.weather";
-const near = (a, b) => Math.abs(a - b) < 0.05;
-
-function readCache(lat, lng) {
-  try {
-    const c = JSON.parse(localStorage.getItem(CACHE) || "null");
-    return c && near(c.lat, lat) && near(c.lng, lng) ? c : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Weather for now from the saved forecast (null when it has run out). */
-function fromCache(c, now = new Date()) {
-  if (!c?.hourly?.time) return null;
-  // Hourly times are local to the place ("2026-11-16T18:00"); compare as local.
-  const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const hourKey = `${key(now)}T${String(now.getHours()).padStart(2, "0")}:00`;
-  const i = c.hourly.time.indexOf(hourKey);
-  const di = c.daily.time.indexOf(key(now));
-  if (i < 0 || di < 0) return null;
-  return {
-    temp: Math.round(c.hourly.temperature_2m[i]),
-    code: c.hourly.weather_code[i],
-    day: !!c.hourly.is_day[i],
-    hi: Math.round(c.daily.temperature_2m_max[di]),
-    lo: Math.round(c.daily.temperature_2m_min[di]),
-    saved: true,
-  };
 }
 
 function Weather({ lat, lng }) {

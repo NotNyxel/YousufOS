@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.10.0 · 26 December 2026
+
+Just for fun. Anything that changes how the TV looks is off until someone turns it on, in the new *Settings → Fun* (also on the phone panel).
+
+- **A living sky**: a drawn wallpaper of the desert that follows your own prayer times. It gets light at Fajr, turns gold at Maghrib, and has stars and the real moon at night. When it rains outside, it rains on the TV.
+- **A little friend**: a falcon or an oryx on the home screen, with a name you choose. It sleeps at night, wears a hat on birthdays, knows when your team plays, and hides if you poke it too much.
+- **A welcome when the TV turns on**: a short animation with a tune, different on Eid, National Day and birthdays. Silent at night, and any button skips it.
+- **Reactions from phones**: tap 😂 or ⚽ under the remote on the phone and it floats up the TV, over channels and films too.
+- **Badges**: 18 silly things to earn, on the Games page.
+- **Your family's year**: the most watched channel, the latest night, who filled the shopping list. It counts from this version on. What's counted stays on this TV and goes nowhere else, not even into backups or bug reports.
+- **Secret codes**: some four-digit numbers typed on the home screen do something. One of them is a game.
+
 ## 2.9.0 · 26 December 2026
 
 - **The phone panel in Arabic.** It follows the phone's own language, right to left; More → Language changes it. Each phone has its own, whatever the TV uses.

@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search } from "lucide-react";
+import { PartyPopper, Baby, Cctv, Palette, MapPin, MonitorPlay, House, AppWindow, Tv, Pencil, BellRing, Languages, Music, Image as ImageIcon, Newspaper, Cpu, Play, LocateFixed, Globe, RefreshCw, LogOut, Power, RotateCcw, Moon, Smartphone, MonitorCog, Accessibility, Search } from "lucide-react";
 import { OptionRow, ToggleRow, SliderRow, ActionRow, SectionTitle } from "../components/controls";
 import { BackupRows, LockRows, LiveProxyRows, MorningRows, PhoneSection, PipRows, UpdatesRows } from "./SettingsExtra";
 import { CamerasSection, KidsSection, RamadanRows } from "./SettingsMore";
@@ -27,6 +27,7 @@ import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalo
 import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { keyLabel } from "../lib/remote";
+import FunSection from "./SettingsFun";
 import RemoteButtons from "./RemoteButtons";
 import { PcControlsList } from "../components/PcHelp";
 import SpeedTest from "../components/SpeedTest";
@@ -43,6 +44,7 @@ const GROUPS = [
       { id: "backgrounds", label: "Backgrounds", Icon: ImageIcon },
       { id: "screensaver", label: "Screensaver", Icon: MonitorPlay },
       { id: "language", label: "Language", Icon: Languages },
+      { id: "fun", label: "Fun", Icon: PartyPopper },
     ],
   },
   {
@@ -542,6 +544,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
         <PipRows settings={settings} update={update} />
       </>
     ),
+    fun: <FunSection settings={settings} update={update} />,
     phone: <PhoneSection settings={settings} update={update} setStatus={setStatus} />,
     cameras: <CamerasSection settings={settings} update={update} actions={actions} />,
     kids: <KidsSection settings={settings} update={update} setStatus={setStatus} actions={actions} />,

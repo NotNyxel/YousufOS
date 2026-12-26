@@ -366,6 +366,14 @@
       elsewhere,
       h("div", { class: "cluster", dir: "ltr" }, rocker("Vol", "volup", "Volume up", "voldown", "Volume down"), pad, rocker("Ch", "prev", "Channel up", "next", "Channel down")),
       h("div", { class: "keys" }, k("back", "Back"), k("home", "Home"), k("menu", "Menu"), k("playpause", "Play"), home?.android ? k("mute", "Mute") : null),
+      h("div", { class: "reacts", "aria-label": "Reactions" }, ...["😂", "❤️", "👏", "😮", "🔥", "⚽", "🤲", "😴"].map((emoji) => h("button", { "aria-label": emoji, onclick: safe(async (e) => {
+        buzz();
+        const b = e.currentTarget;
+        b.classList.remove("sent");
+        void b.offsetWidth;
+        b.classList.add("sent");
+        await call("panel.react", { emoji });
+      }) }, emoji))),
       seg(list, first, (id) => { store.set("drawer", id); open(id); }),
       drawer,
     );
@@ -834,6 +842,7 @@
     const pages = () => [
       h("h2", {}, "Open on the TV"),
       h("div", { class: "btns" }, ...([["home", "Home"], ["livetv", "Live TV"], ["quran", "Qur'an"], ["prayer", "Prayer times"], ["news", "News"]].concat(home.basic ? [] : [["settings", "Settings"]])).map(([page, l]) => h("button", { class: "btn small", onclick: safe(async () => { await call("panel.go", { page }); soon(); }) }, l))),
+      h("div", { class: "btns gap" }, ...[["badges", "Badges"], ["story", "Your family's year"]].map(([what, l]) => h("button", { class: "btn small", onclick: safe(async () => { await call("panel.fun", { what }); toast("Look at the TV"); }) }, l))),
     ];
     const build = () => home.basic ? [messageCard(), ...pages()] : [
       messageCard(),

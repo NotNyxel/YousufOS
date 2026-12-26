@@ -173,6 +173,12 @@ img.cam, video.cam { display: block; width: 100%; aspect-ratio: 16 / 9; object-f
 .info .d { font-size: 13px; }
 .info .pre { white-space: pre-wrap; font-size: 14.5px; overflow-wrap: anywhere; }
 
+.reacts { display: flex; justify-content: space-between; margin: 0 0 14px; }
+.reacts button { flex: 1; height: 48px; font-size: 25px; border-radius: 14px; }
+.reacts button:active { background: var(--panel); }
+.reacts .sent { animation: sent 0.5s ease-out; }
+@keyframes sent { 40% { transform: translateY(-16px) scale(1.35); } }
+
 /* Family */
 .tick i { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid var(--faint); }
 .tick.done i { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }

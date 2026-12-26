@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Blocks as BlocksIcon, Brain, Grid3x3, Hash, Trophy, Worm } from "lucide-react";
+import { Award, Blocks as BlocksIcon, CalendarHeart, Brain, Grid3x3, Hash, Trophy, Worm } from "lucide-react";
 import Snake from "../games/Snake";
 import Blocks from "../games/Blocks";
 import Game2048 from "../games/Game2048";
@@ -125,6 +125,11 @@ function Games({ settings, update, onPlayingChange }) {
               )}
             </div>
           </button>
+        ))}
+      </div>
+      <div className="mt-[2rem] flex gap-[1.4rem]">
+        {[["badges", "Badges", Award], ["story", "Your family's year", CalendarHeart]].map(([id, label, Icon]) => (
+          <button key={id} data-nav onClick={() => window.dispatchEvent(new CustomEvent("yos-fun", { detail: id }))} className="glass flex items-center gap-[1rem] rounded-full px-[2rem] py-[1rem] text-[1.3rem] font-semibold focus:ring-[0.22rem] focus:ring-ink"><Icon className="h-[1.7rem] w-[1.7rem] text-accent" />{t(label)}</button>
         ))}
       </div>
       {open && (

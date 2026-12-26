@@ -689,6 +689,39 @@ class JsApi(private val act: MainActivity) {
   @JavascriptInterface
   fun clipDrop() = Recorder.drop()
 
+  /** Is the TV's screen on? (YousufOS keeps running in standby.) */
+  @JavascriptInterface
+  fun screenOn(): Boolean = (act.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+
+  /** An emoji from a phone, floating up over the channel or film that's on. */
+  @JavascriptInterface
+  fun react(emoji: String, name: String) = ui {
+    val a: Activity = Bridge.player ?: Bridge.tuner ?: return@ui
+    val root = a.window.decorView as? android.view.ViewGroup ?: return@ui
+    if (root.findViewsWithText("react").size > 14) return@ui
+    val d = a.resources.displayMetrics
+    val v = android.widget.TextView(a).apply {
+      tag = "react"
+      text = if (name.isEmpty()) emoji else "$emoji\n$name"
+      gravity = android.view.Gravity.CENTER
+      setTextColor(android.graphics.Color.WHITE)
+      setShadowLayer(8f, 0f, 2f, android.graphics.Color.BLACK)
+      val s = android.text.SpannableString(text)
+      s.setSpan(android.text.style.RelativeSizeSpan(3.2f), 0, emoji.length, 0)
+      text = s
+      textSize = 15f
+      alpha = 0f
+    }
+    val lp = android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.END)
+    lp.marginEnd = (d.widthPixels * (0.05 + Math.random() * 0.24)).toInt()
+    lp.bottomMargin = d.heightPixels / 14
+    root.addView(v, lp)
+    v.animate().alpha(1f).translationY(-d.heightPixels * 0.18f).setDuration(700).withEndAction {
+      v.animate().alpha(0f).translationY(-d.heightPixels * 0.62f).setDuration(2600).withEndAction { root.removeView(v) }.start()
+    }.start()
+  }
+  private fun android.view.ViewGroup.findViewsWithText(t: String) = (0 until childCount).map { getChildAt(it) }.filter { it.tag == t }
+
   /** Volume up/down (shows the TV's own volume bar). Returns the level 0-100. */
   @JavascriptInterface
   fun volume(step: Int): Int {

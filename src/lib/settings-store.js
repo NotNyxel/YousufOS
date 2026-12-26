@@ -105,6 +105,8 @@ export const DEFAULTS = {
   // The family board (lib/board.js) and the football teams the family follows (lib/matches.js).
   board: { notes: [], shopping: [], birthdays: [] },
   matches: { teams: [], before: 15, phones: false, channels: {} },
+  // For fun (src/fun): what changes the look is off until someone wants it.
+  fun: { sky: false, pet: "off", petName: "", intro: false, badges: true, reactions: true },
   // Speed test results: {version: {fps, slow, start, free}}.
   speed: {},
   // Settings behind a PIN (off unless turned on); simple: also to leave Simple mode.
