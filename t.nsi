@@ -2,16 +2,16 @@ Unicode true
 ManifestDPIAware true
 ManifestDPIAwareness PerMonitorV2
 !include MUI2.nsh
-!include "w/hooks.nsh"
+!include "w\hooks.nsh"
 Name "YousufOS"
 BrandingText "YousufOS"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\YousufOS"
 RequestExecutionLevel user
-!define MUI_ICON "w/icon.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "w/sidebar.bmp"
+!define MUI_ICON "w\icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "w\sidebar.bmp"
 !define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_BITMAP "w/header.bmp"
+!define MUI_HEADERIMAGE_BITMAP "w\header.bmp"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -27,5 +27,5 @@ FunctionEnd
 !insertmacro MUI_LANGUAGE "English"
 Section
   SetOutPath $INSTDIR
-  File /oname=a.ico "w/icon.ico"
+  File /oname=a.ico "w\icon.ico"
 SectionEnd
