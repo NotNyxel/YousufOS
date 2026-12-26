@@ -124,7 +124,9 @@ export function gradient(css, x, y, w, h, k = 1) {
     const [near, far] = [[Math.min(cx - x, x + w - cx), Math.min(cy - y, y + h - cy)], [Math.max(cx - x, x + w - cx), Math.max(cy - y, y + h - cy)]];
     const circle = /circle/.test(how);
     let [rx, ry] = /closest-side/.test(how) ? near : far;
-    if (/closest-side|farthest-side/.test(how)) { if (circle) rx = ry = /closest/.test(how) ? Math.min(rx, ry) : Math.max(rx, ry); }
+    const own = how.replace(/ ?at .*/, "").match(/-?[\d.]+(%|px)/g);
+    if (own) [rx, ry] = [place(own[0], w), place(own[1] || own[0], own[1] ? h : w)];
+    else if (/closest-side|farthest-side/.test(how)) { if (circle) rx = ry = /closest/.test(how) ? Math.min(rx, ry) : Math.max(rx, ry); }
     else if (circle) rx = ry = Math.hypot(rx, ry);
     else [rx, ry] = [rx * Math.SQRT2, ry * Math.SQRT2];
     long = rx;
@@ -222,6 +224,7 @@ function look(e) {
     sh: shadows(s.boxShadow), tr: s.transform === "none" ? "" : s.transform, sc: s.scale === "none" ? "" : s.scale, ro: s.rotate === "none" ? "" : s.rotate, tl: s.translate === "none" ? "" : s.translate,
     size: px(s.fontSize), wt: +s.fontWeight || 400, c: argb(s.color), rtl: s.direction === "rtl",
     ls: px(s.letterSpacing), up: s.textTransform, tn: /tabular/.test(s.fontVariantNumeric), more: s.textOverflow === "ellipsis", clamp: +s.webkitLineClamp || 0,
+    cp: /^polygon\(/.test(s.clipPath) ? `M${s.clipPath.slice(8, -1).split(",").map((q) => q.trim().split(/\s+/).map(px).join(" ")).join("L")}z` : "",
     fam: s.fontFamily, st: s.fontStyle, tsh: s.textShadow === "none" ? null : shadows(s.textShadow)?.[0], ul: /underline/.test(s.textDecorationLine), lh: s.lineHeight,
   };
   if (o.bw.some((n) => n)) {
@@ -356,7 +359,7 @@ export function takeAnimations() {
     const own = typeof t.duration === "number" && t.duration > 0 && frames.some((f) => f.transform || f.opacity != null || f.rotate || f.scale || f.translate);
     const spec = own && {
       // The keyframes that leave something out take it from the element itself.
-      k: frames.map((f) => [f.computedOffset, packed(moves([f.translate && `translate(${f.translate.replace(" ", ",")})`, f.rotate && `rotate(${f.rotate})`, f.scale && `scale(${f.scale.replace(" ", ",")})`, f.transform].filter((v) => v && v !== "none").join(" "), e, k, rem)), f.opacity == null ? -1 : +f.opacity, ease(f.easing)]),
+      k: frames.map((f) => [f.computedOffset, !(f.translate || f.rotate || f.scale || f.transform) ? 0 : packed(moves([f.translate && `translate(${f.translate.replace(" ", ",")})`, f.rotate && `rotate(${f.rotate})`, f.scale && `scale(${f.scale.replace(" ", ",")})`, f.transform].filter((v) => v && v !== "none").join(" "), e, k, rem)), f.opacity == null ? -1 : +f.opacity, ease(f.easing)]),
       d: t.duration, w: t.delay || 0, n: t.iterations === Infinity ? -1 : t.iterations, alt: /alternate/.test(t.direction) ? 1 : 0,
       fill: /forwards|both/.test(t.fill) ? 1 : 0, at: performance.timeOrigin + performance.now() - (a.currentTime || 0), id: ++count,
     };
@@ -380,6 +383,7 @@ export function takeAnimations() {
  *   {i: name, o: [things to draw]}            words, boxes, pictures (Scene.kt)
  *   {i, n: {r, o, lit, ...}}                  a button, as it is and as it is highlighted
  *   {i, l: {b?, sc?, tx?, an?, items}}        a part that scrolls, moves or is cut off as one
+ *   {i, d: {r, n, roll, idle}}                a die
  *   {i: "ground"} / {i: "menu"}               the wallpaper, the side menu
  */
 export function describe(root, menu, { api, rest = false, lit = true }) {
@@ -431,8 +435,22 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
 
     // Moves, turns or grows: a layer of its own, measured as if it didn't.
     const inline = e.style?.transform && e.style.transform !== "none";
-    const turned = s.ro || (s.tr && !/^matrix\([-\d.]+, 0, 0, [-\d.]+,/.test(s.tr));
+    const turned = s.ro || /-/.test(s.sc) || (s.tr && !/^matrix\([-\d.]+, 0, 0, [-\d.]+,/.test(s.tr));
     if (!c.lit && !c.still && tag !== "path" && (spec || inline || (turned && tag !== "svg")) && !e.matches("[data-nav]")) return moving(e, s, c, spec);
+
+    // Over everything (a window, a message): as one, so a highlighted card under it stays under it.
+    if (s.fixed && s.z >= 40 && !c.lit && !c.above && !e.matches("[data-nav]")) {
+      const layer = shell(idOf(e));
+      c.layer.items.push({ i: layer.id, l: { hi: s.z, items: layer.items } });
+      return walk(e, { ...c, layer, above: 1 });
+    }
+
+    // Dice: drawn there as what they are.
+    if (e.dataset?.die !== undefined && !c.lit) {
+      const r = e.getBoundingClientRect();
+      c.layer.items.push({ i: idOf(e), d: { r: [round((r.left + c.dx) * k), round((r.top + c.dy) * k), round(r.width * k), round(r.height * k)], n: +e.dataset.die || 1, roll: +e.dataset.roll || 0, idle: e.dataset.idle ? 1 : 0 } });
+      return;
+    }
 
     // Far from what shows: buttons keep their place (the arrows need it), nothing is drawn yet.
     let far = false;
@@ -528,7 +546,10 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const clip = c.clip || c.lb ? { ...(c.clip ? { clip: c.clip } : {}), ...(c.lb ? { lb: 1 } : {}) } : null;
     if (tag === "svg") {
       const r = rect();
-      if (r[2] && !s.hidden) svg(e, s, c, at(r), clip);
+      if (r[2] && !s.hidden) {
+        if (s.bg || s.sh || s.bc) boxes(e, s, c, at(r), radii(s, r, zoom), clip);
+        svg(e, s, c, at(r), clip);
+      }
       return;
     }
     if (tag === "IMG") {
@@ -542,10 +563,12 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       return;
     }
     if (tag === "CANVAS") {
+      if (e.closest("[data-falcon]")) throw new Error("a game of its own"); // (the hidden one: 60 pictures a second)
       const r = rect();
       if (!r[2]) return;
       const b = at(r);
-      put(layer, { img: canvas(e, api), b, fit: "fill", ...clip }, b);
+      if (s.bg) boxes(e, { ...s, bc: null }, c, b, radii(s, r, zoom), clip);
+      put(layer, { img: canvas(e, api), b, fit: "fill", clip: c.clip ? cross(c.clip, [...b, radii(s, r, zoom)]) : [...b, radii(s, r, zoom)] }, b);
       return;
     }
     const solid = s.bg || s.img || s.sh || s.bc;
@@ -609,11 +632,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const { a, layer } = c;
     const box = [...b, rad];
     if (s.sh) for (const h of s.sh.toReversed()) {
-      if (h.in) {
-        // A line along one side, or all round.
-        if (!h.b) put(layer, h.s ? { box: [...b, rad], s: faded(h.c, a), w: round(h.s * k), ...clip } : { box: h.y < 0 ? [b[0], round(b[1] + b[3] + h.y * k), b[2], round(-h.y * k), 0] : [b[0], b[1], b[2], round(h.y * k), 0], c: faded(h.c, a), ...clip }, b);
-        continue;
-      }
+      if (h.in) continue;
       const g = h.s * k;
       const r = [round(b[0] - g + h.x * k), round(b[1] - g + h.y * k), round(b[2] + 2 * g), round(b[3] + 2 * g)];
       const more = Array.isArray(rad) ? rad.map((n) => (n ? round(n + g) : 0)) : rad ? round(Math.max(0, rad + g)) : 0;
@@ -621,7 +640,8 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       else put(layer, { box: [...r, more], c: faded(h.c, a), hole: box, ...clip }, r);
     }
     const back = faded(s.bg, a);
-    if (back) put(layer, { box, c: back, ...clip }, b);
+    if (back && s.cp) put(layer, { at: b, view: [0, 0, 100, 100], slice: 2, shapes: [{ d: s.cp, fill: back, stroke: "", width: 0 }], ...clip }, b);
+    else if (back) put(layer, { box, c: back, ...clip }, b);
     if (s.img) for (const g of parts(s.img).reverse()) {
       const link = /^url\("?(.*?)"?\)$/s.exec(g);
       if (link) {
@@ -633,6 +653,10 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       const d = gradient(g, b[0], b[1], b[2], b[3], k);
       if (d) put(layer, { box, g: { ...d, stops: d.stops.map(([p, q]) => [p, faded(q, a)]) }, ...clip }, b);
       else if (!/^none/.test(g)) odd.add(`background ${g.slice(0, 60)}`);
+    }
+    // Lines on the inside, over what's behind it: along one side, or all round.
+    if (s.sh) for (const h of s.sh) if (h.in && !h.b) {
+      put(layer, h.s ? { box: [...b, rad], s: faded(h.c, a), w: round(h.s * k), ...clip } : { box: h.y < 0 ? [b[0], round(b[1] + b[3] + h.y * k), b[2], round(-h.y * k), 0] : [b[0], b[1], b[2], round(h.y * k), 0], c: faded(h.c, a), ...clip }, b);
     }
     if (s.bc) {
       const [t, r, d, l] = s.bw.map((n) => round(n * k));
@@ -657,13 +681,19 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const v = (e.getAttribute("viewBox") || `0 0 ${px(e.getAttribute("width")) || 24} ${px(e.getAttribute("height")) || 24}`).split(/[\s,]+/).map(Number);
     let own = null;
     const shapes = [];
+    const letters = [];
     for (const p of e.querySelectorAll("path,circle,ellipse,line,polyline,polygon,rect,text")) {
       if (p.closest("defs,clipPath,mask")) continue;
       const q = getComputedStyle(p);
       let o = c.a * +q.opacity;
       for (let g = p.parentElement; g && g !== e; g = g.parentElement) o *= +(g.getAttribute("opacity") || g.style?.opacity || 1);
       if (p.tagName === "text") {
-        odd.add("svg text");
+        const r = p.getBoundingClientRect();
+        const q1 = styleOf(p);
+        const m = p.getScreenCTM?.();
+        const [left, top, w, h] = c.map ? c.map(r.left, r.top, r.width, r.height) : [r.left, r.top, r.width, r.height];
+        const color = faded(argb(q.fill), o * +q.fillOpacity);
+        if (color && w) letters.push([{ t: p.textContent.trim(), x: round((left + c.dx) * k), y: round((top + c.dy + h * feet(q1)) * k), w: round(w * k), z: round(q1.size * (m ? Math.hypot(m.a, m.b) : 1) * k), wt: q1.wt, c: color, ...clip }, [round((left + c.dx) * k), round((top + c.dy) * k), round(w * k), round(h * k)]]);
         continue;
       }
       const m = p.getCTM?.();
@@ -680,7 +710,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       }
       if (shape.d && (shape.fill || shape.stroke)) shapes.push(shape);
     }
-    if (!shapes.length) return;
+    if (!shapes.length) return letters.forEach(([op, r]) => put(c.layer, op, r));
     // Turned as a whole (an arrow pointing the other way).
     let rot = s.ro ? px(s.ro) * (/turn/.test(s.ro) ? 360 : 1) : 0;
     let flip = 0;
@@ -697,6 +727,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     }
     const slice = /slice/.test(e.getAttribute("preserveAspectRatio") || "") ? { slice: 1 } : /none/.test(e.getAttribute("preserveAspectRatio") || "") ? { slice: 2 } : null;
     put(c.layer, { at: b, view: v, shapes, ...slice, ...(rot ? { rot: round(rot) } : {}), ...(flip ? { flip } : {}), ...clip }, b);
+    for (const [op, r] of letters) put(c.layer, op, r);
   };
   const fillOf = (e, css, o) => {
     const g = e.querySelector(/#([^")]+)/.exec(css)?.[0] || "none") || document.querySelector(/#[^")]+/.exec(css)?.[0] || "none");
@@ -780,13 +811,18 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
     const o = getComputedStyle(e).transformOrigin.split(" ").map(px);
     const layer = shell(id);
     const tx = moves([s.tl && `translate(${s.tl.replace(" ", ",")})`, s.ro && `rotate(${s.ro})`, s.sc && `scale(${s.sc.replace(" ", ",")})`, s.tr].filter(Boolean).join(" "), e, k, rem);
+    // The page's keyframes come on top of where it is by itself.
+    const own = moves([s.tl && `translate(${s.tl.replace(" ", ",")})`, s.ro && `rotate(${s.ro})`, s.sc && `scale(${s.sc.replace(" ", ",")})`].filter(Boolean).join(" "), e, k, rem);
+    const base = packed(own);
+    if (spec) spec = { ...spec, k: spec.k.map(([p, m, ...more]) => [p, m ? m.map((v, i) => (i < 5 ? round(v + base[i]) : +(v * base[i]).toFixed(4))) : packed(tx), ...more]) };
     const item = { i: id, l: { tx: packed(tx), pv: [round((r.left + c.dx + o[0]) * k), round((r.top + c.dy + o[1]) * k)], ...(spec ? { an: spec } : {}), ...(s.o < 1 && !(spec && s.o === 0) ? { a: s.o } : {}), items: layer.items } };
-    c.layer.items.push(item); // no r: it can be anywhere, so nothing painted later goes under it
+    // (Its edges move with it; those it's cut off at don't.)
+    c.layer.items.push(c.clip && c.clip[2] * c.clip[3] < innerWidth * innerHeight * k * k * 0.98 ? { i: `${id}w`, l: { b: c.clip, items: [item] } } : item); // no r: it can be anywhere, so nothing painted later goes under it
     nodes.set(id, e);
     const rest = { ...s, tr: "", ro: "", sc: "", tl: "" };
     styles.set(e, rest);
     try {
-      const next = { ...c, layer, a: c.a, still: 1, clip: c.clip };
+      const next = { ...c, layer, a: c.a, still: 1, clip: null };
       const at = (b) => [round((b[0] + c.dx) * k), round((b[1] + c.dy) * k), round(b[2] * k), round(b[3] * k)];
       if (e.tagName === "svg") inner(e, rest, next, () => [r.left, r.top, r.width, r.height], at, c.zoom);
       else inner(e, rest, { ...next, still: 0 }, () => [r.left, r.top, r.width, r.height], at, c.zoom);
@@ -798,7 +834,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
 
   const top = shell("top");
   walk(root, { layer: top, dx: 0, dy: 0, a: 1, clip: null, cut: null, zoom: 1 });
-  for (const e of document.body.children) if (e.id !== "root" && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(e.tagName)) walk(e, { layer: top, dx: 0, dy: 0, a: 1, clip: null, cut: null, zoom: 1 });
+  if (!rest) for (const e of document.body.children) if (e.id !== "root" && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(e.tagName)) walk(e, { layer: top, dx: 0, dy: 0, a: 1, clip: null, cut: null, zoom: 1 });
 
   // ---- Highlighted: every button that isn't known yet, all at once -----------------
   // (The one that's highlighted now at once, the others after the page is up.)

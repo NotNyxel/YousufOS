@@ -555,13 +555,13 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     ...(canFalcon() && {
       experimental: (
         <>
-          <p className="px-[1.5rem] pb-[1rem] text-[1.1rem] leading-relaxed text-ink-dim">{t("New things that are still being tried out. They come in the small updates (3.6.1, 3.6.2…); if one misbehaves, switch it off here.")}</p>
-          <ToggleRow label="Falcon Mode" hint="The TV draws these pages itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
-            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "" }, iptv: { nativeOff: "" } })} />
+          <p className="px-[1.5rem] pb-[1rem] text-[1.1rem] leading-relaxed text-ink-dim">{t("New things that are still being tried out. They come in the small updates (3.7.1, 3.7.2…); if one misbehaves, switch it off here.")}</p>
+          <ToggleRow label="Falcon Mode" hint="The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
+            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "", stops: null }, iptv: { nativeOff: "" } })} />
           <div className="px-[1.5rem] pt-[0.8rem] text-[1.05rem] leading-relaxed text-ink-dim">
-            <div>{t("Rebuilt so far: Live TV, the side menu, and the home screen (Classic, Guide, Mosaic and Calm layouts).")}</div>
-            <div>{t("Everything else works as before, until its turn comes.")}</div>
-            {falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__ && <div className="mt-[0.6rem] text-accent">{t("The home screen is on the older version for now, because the TV stopped. Switch Falcon Mode off and on to try again.")}</div>}
+            <div>{t("All the pages, menus and games, in every layout and language. Only a video that plays inside a page is still shown by the web engine.")}</div>
+            <div>{t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report.")}</div>
+            {falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__ && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
           </div>
         </>
       ),

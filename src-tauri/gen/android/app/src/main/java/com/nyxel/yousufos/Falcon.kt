@@ -115,30 +115,31 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     val r: RectF, val ops: List<Op>, val lit: List<Op>, val cap: List<Op>, val grow: Float, val pivot: Int, val dx: Float, val dy: Float,
     val trap: String, val line: String, val enter: String, val first: Boolean, val bar: Int, val adj: Boolean, val keys: String, val off: Boolean, val top: Boolean, val rowY: Float, val rowH: Float,
   )
-  private class Button(val n: Node) : Thing()
+  private class Button(val n: Node, val o: JSONObject) : Thing()
   private class Layer(val head: JSONObject) : Thing() {
     val clip = head.optJSONArray("b")?.let { Scene.rect(it) }
     val round = head.optJSONArray("b")?.let { b -> if (b.optJSONArray(4) != null) 0f else b.optDouble(4, 0.0).toFloat() } ?: 0f
     val sc = head.optJSONArray("sc")?.let { floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) }
     val max = head.optJSONArray("max")?.let { floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) } ?: floatArrayOf(0f, 0f)
-    val rtl = head.has("rtl"); val snap = head.has("snap"); val own = head.has("own")
+    val high = head.optInt("hi"); val rtl = head.has("rtl"); val snap = head.has("snap"); val own = head.has("own")
     val tx = head.optJSONArray("tx")?.let { a -> FloatArray(7) { i -> a.optDouble(i, 0.0).toFloat() } }
     val pv = head.optJSONArray("pv")?.let { floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) }
     val alpha = head.optDouble("a", 1.0).toFloat()
     val play = head.optJSONObject("an")?.let { Play(it) }
   }
+  private class Cube(val r: RectF, val n: Int, val roll: Int, val idle: Boolean) : Thing()
   private object Wall : Thing()
   private object Side : Thing()
   /** A thing in its place. */
   private class Spot(val id: String, val t: Thing, val kids: List<Spot>?)
 
   private val known = HashMap<String, Thing>()
-  private fun node(n: JSONObject): Node {
+  private fun node(n: JSONObject, ops: List<Op>? = null): Node {
     val l = n.optJSONObject("lit")
     val d = l?.optJSONArray("d")
     val rw = n.optJSONArray("rw")
     return Node(
-      Scene.rect(n.getJSONArray("r")), Scene.read(act, n.optJSONArray("o")), if (l != null) Scene.read(act, l.optJSONArray("o")) else Scene.read(act, n.optJSONArray("o")) + frame(n.getJSONArray("r")), Scene.read(act, l?.optJSONArray("cap")),
+      Scene.rect(n.getJSONArray("r")), ops ?: Scene.read(act, n.optJSONArray("o")), if (l != null) Scene.read(act, l.optJSONArray("o")) else Scene.read(act, n.optJSONArray("o")) + frame(n.getJSONArray("r")), Scene.read(act, l?.optJSONArray("cap")),
       l?.optDouble("g", 1.0)?.toFloat() ?: 1f, l?.optInt("px", -1) ?: -1, d?.optDouble(0)?.toFloat() ?: 0f, d?.optDouble(1)?.toFloat() ?: 0f,
       n.optString("tr"), n.optString("ln"), n.optString("en"), n.has("first"), n.optInt("bar"), n.has("adj"), n.optString("keys"), n.has("off"), n.has("top"),
       rw?.optDouble(0)?.toFloat() ?: 0f, rw?.optDouble(1)?.toFloat() ?: -1f,
@@ -158,7 +159,10 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     if (id == "menu") return@mapNotNull Spot(id, Side, null)
     if (x is JSONObject) {
       x.optJSONArray("o")?.let { known[id] = Chunk(Scene.read(act, it)) }
-      x.optJSONObject("n")?.let { known[id] = Button(node(it)) }
+      x.optJSONObject("n")?.let { known[id] = Button(node(it), it) }
+      x.optJSONObject("d")?.let { known[id] = Cube(Scene.rect(it.getJSONArray("r")), it.optInt("n", 1), it.optInt("roll"), it.optInt("idle") == 1) }
+      // Only how it looks highlighted is new.
+      x.optJSONObject("q")?.let { q -> (known[id] as? Button)?.let { b -> known[id] = Button(node(b.o.put("lit", q), b.n.ops), b.o) } }
       x.optJSONObject("l")?.let { known[id] = Layer(it) }
     }
     val t = known[id] ?: return@mapNotNull null
@@ -243,7 +247,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
   private var litId = ""
   private fun paint(atOnce: Boolean) {
     menu.open(where == "menu")
-    val now = if (where == "page") cursor else ""
+    val now = if (where == "page" && !raw && scoped?.contains(cursor) != false) cursor else ""
     if (now != litId) {
       views[litId]?.lit(false, atOnce)
       litId = now
@@ -563,7 +567,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
   private val beat = object : Choreographer.FrameCallback {
     override fun doFrame(t: Long) {
       ticking = false
-      if (!on || !isShown) return
+      if (!on || !isShown || windowVisibility != VISIBLE) return // (another app is in front)
       val it = playing.iterator()
       while (it.hasNext()) if (!it.next().step()) it.remove()
       tick()
@@ -576,6 +580,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     ticking = true
     Choreographer.getInstance().postFrameCallback(beat)
   }
+  override fun onWindowVisibilityChanged(s: Int) { super.onWindowVisibilityChanged(s); if (s == VISIBLE) tick() }
   override fun onVisibilityChanged(v: View, s: Int) { super.onVisibilityChanged(v, s); if (s == VISIBLE) tick() }
 
   /** A part of the screen: things in order, some of which are parts themselves. It can scroll, or move as one. */
@@ -626,6 +631,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
       val was = layer
       layer = l
       if (was !== l) {
+        translationZ = if (l.high > 0) 1f + l.high else 0f
         val b = l.clip
         clipBounds = b?.let { android.graphics.Rect(Math.floor(it.left.toDouble()).toInt(), Math.floor(it.top.toDouble()).toInt(), Math.ceil(it.right.toDouble()).toInt(), Math.ceil(it.bottom.toDouble()).toInt()) }
         cut = if (b != null && l.round > 1) Path().apply { addRoundRect(b, l.round, l.round, Path.Direction.CW) } else null
@@ -668,6 +674,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     private var slideFor = 50f
     private val now = FloatArray(7)
     fun slide(m: FloatArray) {
+      if (soft) return apply(m, layer?.alpha ?: 1f)
       val t = android.os.SystemClock.uptimeMillis()
       if (slideTo != null) slideFor = (slideFor * 0.7f + (t - slideAt).toFloat().coerceIn(16f, 120f) * 0.3f)
       slideFrom = floatArrayOf(translationX, translationY, rotation, rotationX, rotationY, scaleX, scaleY)
@@ -696,6 +703,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
           is Wall -> ground
           is Side -> menu.also { hasMenu = true }
           is Chunk -> (byId[s.id] as? ChunkView ?: ChunkView(context)).also { c -> if (c.ops !== t.ops) { c.ops = t.ops; c.r = t.r; c.invalidate(); inside.fit(c) } }
+          is Cube -> (byId[s.id] as? DieView ?: DieView(context)).also { d -> d.r.set(t.r); inside.fit(d); d.put(t.n, t.roll, t.idle) }
           is Button -> (byId[s.id] as? NodeView ?: NodeView(context)).also { n -> n.put(t.n); inside.fit(n); views[s.id] = n; nodes[s.id] = Place(t.n, this) }
           is Layer -> (byId[s.id] as? Sheet ?: Sheet(context)).also { q -> q.name = s.id; q.over = this; sheets[s.id] = q; q.put(t); q.put(s.kids!!) }
         }
@@ -735,7 +743,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) fit(getChildAt(i)) }
     fun fit(v: View) {
-      val r = when (v) { is ChunkView -> v.r; is NodeView -> v.node.r; else -> null }
+      val r = when (v) { is ChunkView -> v.r; is NodeView -> v.node.r; is DieView -> v.r; else -> null }
       val (l, t, w, h) = if (r == null) intArrayOf(0, 0, width, height).toList() else {
         val x = Math.floor(r.left.toDouble()).toInt(); val y = Math.floor(r.top.toDouble()).toInt()
         listOf(x, y, Math.ceil(r.right.toDouble()).toInt() - x, Math.ceil(r.bottom.toDouble()).toInt() - y)

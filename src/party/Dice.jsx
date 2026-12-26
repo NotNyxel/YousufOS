@@ -5,7 +5,7 @@ const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6,
 /** n: what it shows; roll: a number that changes with each throw; idle: waiting to be thrown. */
 export default function Dice({ n, roll, idle, size = 11 }) {
   return (
-    <span data-die={idle ? 0 : n || 0} className="dice" style={{ "--s": `${size}rem` }}>
+    <span data-die={idle ? 0 : n || 0} data-roll={roll || 0} data-idle={idle ? 1 : undefined} className="dice" style={{ "--s": `${size}rem` }}>
       <span key={`s${roll}`} className={`dice-shadow ${roll && !idle ? "thrown" : ""}`} />
       <span key={roll} className={`dice-toss ${roll && !idle ? "thrown" : ""} ${idle ? "idle" : ""}`}>
         <span className={`dice-cube to-${n || 1}`}>

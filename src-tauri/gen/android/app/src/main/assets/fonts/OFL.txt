@@ -1,4 +1,12 @@
 manrope.ttf
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)
+Copyright 2019 The Readex Pro Project Authors (https://github.com/ThomasJockin/readexpro)
+Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+Copyright (c) 2018 Boutros International (Tajawal)
+Copyright 2019 IBM Corp., with Reserved Font Name "Plex"
+Copyright (c) 1994-2026, SIL Global, with Reserved Font Names "Scheherazade" and "SIL"
 Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
 Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope)
 

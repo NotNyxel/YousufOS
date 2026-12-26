@@ -61,7 +61,7 @@ import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
-import { falconAll, useFalcon } from "./lib/falcon";
+import { falconAll, falconOn, useFalcon } from "./lib/falcon";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -1185,11 +1185,17 @@ export default function App() {
     const trail = android().lastTrail?.() || "";
     const hung = h?.at > (settings.hangSeen || 0);
     if (!hung && !trail) return;
-    const falcon = /Falcon/.test(trail);
-    const live = (trail && !falcon) || h?.where === "livetv";
-    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}), ...(falcon ? { experimental: { homeOff: __APP_VERSION__ } } : {}) });
+    // (A trail alone can also mean the plug, or an update that was put in at that
+    // moment: Falcon Mode only counts what the TV itself noticed. Twice is once too often.)
+    const falcon = falconOn(settings) && !/Live TV/i.test(trail) && h?.where !== "livetv";
+    const was = settings.experimental?.stops;
+    const stops = falcon && hung ? { v: __APP_VERSION__, n: (was?.v === __APP_VERSION__ ? was.n : 0) + 1 } : was;
+    const off = falcon && hung && stops.n >= 2;
+    const live = !falcon && ((trail && /Live TV/i.test(trail)) || h?.where === "livetv");
+    if (!hung && !live) return;
+    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}), ...(falcon ? { experimental: { stops, ...(off ? { homeOff: __APP_VERSION__ } : {}) } } : {}) });
     const where = trail.trim().split("\n").pop().replace(/^\d+ ms: /, "");
-    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : falcon ? t("The TV stopped in Falcon Mode, so it's off for the home screen until the next update.") : t("YousufOS stopped responding and was started again.")), 2500);
+    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : off ? t("YousufOS stopped twice in Falcon Mode, so it's off until the next update.") : t("YousufOS stopped responding and was started again.")), 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 

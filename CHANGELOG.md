@@ -6,6 +6,23 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.7.0 · 26 December 2026
+
+**Falcon Mode draws everything**
+- Not only the home screen: every page, menu, window and game is now drawn by the TV itself, in Kotlin. Apps, Search, Games, Prayer, Qur'an, Cameras, News, Settings, all six home layouts, Simple mode, Kids, the Adhan, the screensaver, the sleep timer, the keyboard and all the games, in every language, theme and font.
+- Nothing swaps in or out any more. In 3.6.1 the TV's version was laid over the page and taken away again on pages that weren't ready, which made more work than it saved and could freeze while switching pages quickly. Now the page behind is never painted at all, and only what changed is sent to the TV.
+- Scrolling is the TV's own as well: lists glide with the highlight.
+- The 3D dice are drawn by the TV too.
+- It switches itself off only if YousufOS really stopped twice in it, not when an update or the power happened to come in between.
+
+**Checked**
+- 75 screens compared with the page behind them in blocks of 5 × 5 pixels, and over 1,100 presses of the arrows: they lead where they did before.
+
+**Fixed**
+- The name under an app belonged to another app after the first change.
+- The verse numbers of the Qur'an sit inside their ornament on Android.
+- Closing a window left nothing highlighted in some cases.
+
 ## 3.6.1 · 26 December 2026
 
 **Falcon Mode (experimental, Android TV)**

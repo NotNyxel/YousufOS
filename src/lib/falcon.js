@@ -81,7 +81,7 @@ export function useFalcon({ on, name }) {
 
     /** The tree, with only the names of what the TV has already. */
     const pack = (items, seen) => items.map((x) => {
-      if (!x.o && !x.n && !x.l) return x.i;
+      if (!x.o && !x.n && !x.l && !x.d) return x.i;
       seen.add(x.i);
       if (x.l) {
         const { items: kids, ...head } = x.l;
@@ -92,16 +92,19 @@ export function useFalcon({ on, name }) {
       }
       if (x.n) {
         if (sent.get(x.i) === x.n) return x.i;
-        const text = JSON.stringify(x.n);
-        const same = sent.get(`${x.i}~`) === text;
+        const { lit: high, ...calm } = x.n;
+        const [text, more] = [JSON.stringify(calm), high ? JSON.stringify(high) : ""];
+        const [same, known] = [sent.get(`${x.i}~`) === text, sent.get(`${x.i}^`) === more];
         sent.set(x.i, x.n);
         sent.set(`${x.i}~`, text);
-        return same ? x.i : { i: x.i, n: x.n };
+        if (more || !same) sent.set(`${x.i}^`, more);
+        // Often only the highlighted look is new.
+        return !same ? { i: x.i, n: x.n } : known || !more ? x.i : { i: x.i, q: high };
       }
-      const text = JSON.stringify(x.o);
+      const text = JSON.stringify(x.o || x.d);
       if (sent.get(x.i) === text) return x.i;
       sent.set(x.i, text);
-      return { i: x.i, o: x.o };
+      return x;
     });
 
     const atNow = () => {
@@ -140,7 +143,7 @@ export function useFalcon({ on, name }) {
         nodes = s.nodes;
         const seen = new Set();
         const k = pack(s.items, seen);
-        for (const id of sent.keys()) if (!seen.has(id.replace(/~$/, ""))) sent.delete(id);
+        for (const id of sent.keys()) if (!seen.has(id.replace(/[~^]$/, ""))) sent.delete(id);
         // A window is open: only its buttons count.
         const scopes = document.querySelectorAll("[data-nav-scope]");
         const scope = scopes[scopes.length - 1];
@@ -219,6 +222,15 @@ export function useFalcon({ on, name }) {
     const again = () => plan(24);
     look.current = again;
 
+    const sliding = new Set();
+    let slideTimer = 0;
+    let slidAt = 0;
+    const slide = () => {
+      slideTimer = 0;
+      slidAt = performance.now();
+      if (shown) api.falconMoves(JSON.stringify([...sliding].filter((e) => e.isConnected).map((e) => [idOf(e), moved(e)])));
+      sliding.clear();
+    };
     /** What changed: forget how that looked. True when it could be seen. */
     const heed = (records) => {
       let some = false;
@@ -227,6 +239,7 @@ export function useFalcon({ on, name }) {
         const e = r.target.nodeType === 1 ? r.target : r.target.parentElement;
         if (!e || e === html) continue;
         if (r.type === "attributes") {
+          if (r.oldValue === e.getAttribute(r.attributeName)) continue; // written again, the same
           if (/^(data-nav-default|tabindex|aria-|title$)/.test(r.attributeName) || r.attributeName === "class" && r.oldValue?.replace(/ ?\b(fz|falcon-open)\b/g, "") === (e.getAttribute("class") || "").replace(/ ?\b(fz|falcon-open)\b/g, "")) continue;
           if (r.attributeName === "style" && !e.matches("[data-nav]")) {
             // Only slid or turned: the TV moves the part it has.
@@ -244,14 +257,18 @@ export function useFalcon({ on, name }) {
         forget(r.type === "attributes" && e.classList.contains("peer") ? e.parentElement : e);
         if (!e.parentElement?.checkVisibility || e.parentElement.checkVisibility()) some = true;
       }
-      if (slid.length && shown) api.falconMoves(JSON.stringify([...new Set(slid)].map((e) => [idOf(e), moved(e)])));
+      if (slid.length && shown) {
+        for (const e of slid) sliding.add(e);
+        // 30 times a second is plenty: the TV draws what's in between.
+        slideTimer ||= setTimeout(slide, Math.max(0, 30 - (performance.now() - slidAt)));
+      }
       return some;
     };
     const eye = new MutationObserver((l) => {
       if (now.current.on && heed(l)) again();
     });
-    const root = document.getElementById("root");
-    eye.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true });
+    eye.observe(document.body, // (windows and games aren't inside #root)
+      { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true });
     const all = () => {
       forgetAll();
       menu.stale = true;
@@ -339,6 +356,7 @@ export function useFalcon({ on, name }) {
     return () => {
       alive = false;
       clearTimeout(timer);
+      clearTimeout(slideTimer);
       eye.disconnect();
       outside.disconnect();
       sheets.disconnect();

@@ -36,9 +36,9 @@ object Faces {
   private val made = HashMap<String, Typeface>()
   /** What each is made of: the first file that has a letter draws it. "+" in front: thickness can be anything. */
   private val files = mapOf(
-    "ui" to listOf("+manrope", "+kufi"), "kufi" to listOf("+kufi", "+manrope"), "amiri" to listOf("amiri"), "mushaf" to listOf("mushaf", "amiri"),
-    "inter" to listOf("+inter", "+kufi"), "outfit" to listOf("+outfit", "+kufi"), "cairo" to listOf("+cairo"), "readex" to listOf("+readex"),
-    "tajawal" to listOf("tajawal"), "plex" to listOf("plex"), "scheherazade" to listOf("scheherazade"), "naskh" to listOf("+naskh"),
+    "ui" to listOf("+manrope", "+kufi", "+manrope-ext"), "kufi" to listOf("+kufi", "+manrope"), "amiri" to listOf("amiri"), "mushaf" to listOf("mushaf", "amiri"),
+    "inter" to listOf("+inter", "+kufi", "+inter-ext"), "outfit" to listOf("+outfit", "+kufi", "+manrope-ext"), "cairo" to listOf("+cairo", "+cairo-ar"), "readex" to listOf("+readex", "+readex-ar"),
+    "tajawal" to listOf("tajawal", "tajawal-ar"), "plex" to listOf("plex", "plex-ar"), "scheherazade" to listOf("scheherazade"), "naskh" to listOf("+naskh"),
   )
   /** Drawn ones that come in a few thicknesses instead. */
   private val steps = mapOf("tajawal" to intArrayOf(400, 500, 700), "plex" to intArrayOf(300, 400, 600, 700), "scheherazade" to intArrayOf(400, 700))
@@ -187,6 +187,7 @@ object Pictures {
 class Op(val words: Boolean, val r: RectF, val pic: String? = null, val draw: (Canvas) -> Unit)
 
 object Scene {
+  private val VERSE = Regex("\\u06DD[\\u0660-\\u0669]+")
   fun color(s: String, d: Int = 0) = try { Color.parseColor(s) } catch (_: Exception) { d }
   private fun f(a: JSONArray, i: Int) = a.optDouble(i, 0.0).toFloat()
   fun rect(a: JSONArray) = RectF(f(a, 0), f(a, 1), f(a, 0) + f(a, 2), f(a, 1) + f(a, 3))
@@ -294,6 +295,7 @@ object Scene {
       o.optJSONArray("sh")?.let { s -> t.setShadowLayer(maxOf(0.5f, f(s, 2) * 0.5f), 0f, f(s, 1), color(s.getString(0))) }
       val w = o.getDouble("w").toFloat()
       var s = o.getString("t")
+      if (VERSE.matches(s)) return verse(o, s, t)
       val is0 = t.measureText(s)
       // The same letters, laid out by another engine: exactly as wide as there.
       if (o.has("cut")) { if (is0 > w) s = TextUtils.ellipsize(s.removeSuffix("…") + if (s.endsWith("…")) "…" else "", t, w, TextUtils.TruncateAt.END).toString() }
@@ -349,6 +351,21 @@ object Scene {
       )
     }
     return Op(false, at, null, clipped(o, at) { c -> for ((path, paint) in parts) c.drawPath(path, paint) })
+  }
+
+  /** The end of a verse: its number in the middle of the ornament. (Android's own letters put it beside.) */
+  private fun verse(o: JSONObject, s: String, t: TextPaint): Op {
+    val left = o.getDouble("x").toFloat(); val y = o.getDouble("y").toFloat(); val w = o.getDouble("w").toFloat()
+    val ring = s.take(1)
+    val n = s.drop(1)
+    val box = android.graphics.Rect().also { t.getTextBounds(ring, 0, 1, it) }
+    val small = TextPaint(t).apply { textSize = t.textSize * if (n.length > 2) 0.42f else 0.52f; textAlign = Paint.Align.CENTER }
+    val own = android.graphics.Rect().also { small.getTextBounds(n, 0, n.length, it) }
+    val x = left + (w - t.measureText(ring)) / 2
+    val cx = x + box.exactCenterX()
+    val cy = y + box.exactCenterY() - own.exactCenterY()
+    val all = RectF(left - 4, y + box.top - 4, left + w + 4, y + box.bottom + 4)
+    return Op(true, all, null, clipped(o, all) { c -> c.drawText(ring, x, y, t); c.drawText(n, cx, cy, small) })
   }
 
   private fun svgFill(g: JSONObject, own: RectF, m: Matrix): Shader {
