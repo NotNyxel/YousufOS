@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
 import { GRACE, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
-import { KINDS, pickQuestions } from "./questions";
+import { KINDS, QUIZ, pickQuestions } from "./questions";
 
 const [MANY, ASK, SHOW] = [10, 18, 6];
 const SHAPES = ["#d8434c", "#2f74d0", "#c98a12", "#23875d"];
@@ -19,7 +19,7 @@ export default function Trivia({ party, paused, onOver }) {
   const [questions] = useState(() => {
     const list = pickQuestions(MANY, lately());
     try {
-      localStorage.setItem("yousufos.quiz", JSON.stringify([...list.map((q) => q.i), ...lately()].slice(0, 50)));
+      localStorage.setItem("yousufos.quiz", JSON.stringify([...new Set([...list.map((q) => q.i), ...lately()])].slice(0, QUIZ.length)));
     } catch {
       /* asked again sooner */
     }

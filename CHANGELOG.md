@@ -6,7 +6,26 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
-## 3.4.0
+## 3.5.0 · 26 December 2026
+
+**Eight more games**, sixteen now
+- With the phone as a joystick: Football, Push off, Pass the bomb, Musical chairs and Paint the floor.
+- Colour memory, How many? and Who's most likely? (مين فينا؟).
+- Someone alone gets three players of the TV's own in the joystick games.
+
+**Drawing**
+- Four sizes, sixteen colours, a bucket to fill, an eraser, undo and redo.
+- Lines are smooth curves, and appear on the TV as if drawn by hand instead of in jumps.
+- Letters appear on the phones too as time runs out, and at the end everyone votes for the best picture.
+- A big sheet of paper on tablets and computers.
+
+**Camel race** is no longer just tapping: jump over what's in the way. A perfect jump gives a sprint.
+
+**Less repetition**
+- The quiz has 260 questions (it had 85), with riddles as a new kind. What you've been asked comes back last.
+- Twice as many things to draw, words for Out of the loop and facts for Bluff.
+
+## 3.4.0 · 26 December 2026
 
 **Live TV**
 - The fast Live TV page could open itself again and again when the TV closed it, which most likely is what froze the TV. It now opens once; if it closes by itself twice, the older page is used. If you had switched it off: Settings → Live TV → Fast Live TV.

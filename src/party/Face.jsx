@@ -2,7 +2,7 @@ import { colorOf } from "./kit";
 
 export function Face({ p, size = 4, className = "" }) {
   return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center rounded-full leading-none ${className}`} style={{ width: `${size}rem`, height: `${size}rem`, fontSize: `${size * 0.56}rem`, background: colorOf(p), opacity: p.here === false ? 0.45 : 1 }}>
+    <span className={`relative inline-flex shrink-0 items-center justify-center rounded-full leading-none ${className}`} style={{ width: `${size}rem`, height: `${size}rem`, fontSize: `${size * 0.56}rem`, background: p.tint || colorOf(p), opacity: p.here === false ? 0.45 : 1 }}>
       {p.face}
     </span>
   );

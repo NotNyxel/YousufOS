@@ -35,8 +35,8 @@ function picture(el) {
   const made = copy.querySelectorAll("canvas");
   el.querySelectorAll("canvas").forEach((c, i) => {
     const small = document.createElement("canvas");
-    small.width = 640;
-    small.height = Math.round((640 * c.height) / c.width);
+    small.width = Math.min(640, c.width);
+    small.height = Math.round((small.width * c.height) / c.width);
     small.getContext("2d").drawImage(c, 0, 0, small.width, small.height);
     const img = document.createElement("img");
     img.src = small.toDataURL("image/jpeg", 0.7);

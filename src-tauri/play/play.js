@@ -6,8 +6,9 @@
     "That's not the code on the TV.": "ليس هذا الرمز الظاهر على التلفاز.", "Too many tries. Wait a minute.": "محاولات كثيرة. انتظر دقيقة.", "That's more phones than the TV can take.": "هذا أكثر مما يتحمله التلفاز من الهواتف.", "The TV doesn't answer. Are you on the same Wi-Fi?": "التلفاز لا يجيب. هل أنت على شبكة الواي فاي نفسها؟",
     "You're in!": "أنت معنا!", "You choose the game": "أنت تختار اللعبة", "{} chooses the game": "{} يختار اللعبة", "Needs one more phone": "تحتاج هاتفاً آخر", "Needs {} phones": "تحتاج {} هواتف",
     "Correct!": "صحيح!", "Not this time": "ليس هذه المرة", "No answer": "لم تُجب", "{} points": "{} نقطة", "Place {}": "المركز {}", "Sent. Wait for the others…": "وصلت. انتظر الآخرين…",
-    "Choose what to draw": "اختر ما سترسمه", "Draw:": "ارسم:", "Undo": "تراجع", "Clear": "مسح", "{} is drawing. What is it?": "{} يرسم. ما هذا؟", "Your guess": "تخمينك", "Send": "أرسل", "So close!": "قريب جداً!", "No, try again": "لا، حاول مرة أخرى", "You got it!": "عرفتها!", "{} of {} got it": "عرفها {} من {}",
-    "Left": "يسار", "Right": "يمين", "Get ready…": "استعد…", "Tap left, right, left, right!": "يسار، يمين، يسار، يمين!", "You're there!": "وصلت!",
+    "Choose what to draw": "اختر ما سترسمه", "Draw:": "ارسم:", "Drag to run": "اسحب لتجري", "Jump!": "اقفز!", "Look at the TV and jump!": "انظر إلى التلفاز واقفز!", "Look at the TV…": "انظر إلى التلفاز…", "Repeat the colours!": "أعد الألوان بالترتيب!", "Pen": "قلم", "Eraser": "ممحاة", "Fill": "تعبئة", "Redo": "إعادة", "Colour {}": "اللون {}", "Size {}": "الحجم {}",
+    "Undo": "تراجع", "Clear": "مسح", "{} is drawing. What is it?": "{} يرسم. ما هذا؟", "Your guess": "تخمينك", "Send": "أرسل", "So close!": "قريب جداً!", "No, try again": "لا، حاول مرة أخرى", "You got it!": "عرفتها!", "{} of {} got it": "عرفها {} من {}",
+    "Get ready…": "استعد…", "You're there!": "وصلت!",
     "Roll": "ارمِ", "Your turn!": "دورك!", "Which piece?": "أي قطعة؟", "Piece {}": "القطعة {}", "at home base": "في البداية", "nearly home": "قريبة من النهاية", "{} to go": "بقي {}",
     "You won!": "فزت!", "{} won": "فاز {}", "Again": "مرة أخرى", "Another game": "لعبة أخرى", "The game is over": "انتهت اللعبة", "Thanks for playing. Open the games on the TV to play again.": "شكراً للعب. افتح الألعاب على التلفاز للعب مرة أخرى.", "Connecting again…": "جارٍ الاتصال من جديد…", "Joining…": "جارٍ الانضمام…",
     "Pull!": "اسحب!", "Tap as fast as you can!": "اضغط بأسرع ما يمكن!", "Your team: {}": "فريقك: {}", "Hold to look": "اضغط مطولاً لترى", "Don't let anyone see your screen": "لا تدع أحداً يرى شاشتك",
@@ -35,7 +36,7 @@
   const buzz = (n = 12) => navigator.vibrate && navigator.vibrate(n);
   const COLORS = ["#e5484d", "#2f7de1", "#2f9e6e", "#dc9a1c", "#9b5de5", "#e8702a", "#12a5a5", "#d6457f", "#7a8b1f", "#5b6ee1", "#a0522d", "#3aa0d8", "#b0409c", "#5f7a8a", "#c23b22", "#1f8a4c"];
   const AWAY = "The host took you off. You can join again in a few minutes.";
-  const ICONS = { trivia: "🧠", draw: "✏️", race: "🐪", ludo: "🎲", spy: "🕵️", tug: "💪", bluff: "🤥", tap: "⚡" };
+  const ICONS = { football: "⚽", bumpers: "💥", bomb: "💣", chairs: "🪑", paint: "🎨", recall: "🌈", count: "🔢", likely: "👑", trivia: "🧠", draw: "✏️", race: "🐪", ludo: "🎲", spy: "🕵️", tug: "💪", bluff: "🤥", tap: "⚡" };
   const FACES = ["🦅", "🐪", "🐎", "🦁", "🐱", "🐼", "🦊", "🐬", "🦉", "🐢", "🐰", "🦄"];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -89,7 +90,7 @@
   let next = 0; // number of the first one in the row (0: not known yet)
   let going = 0; // how many are on their way
   let busy = false;
-  const TOTALS = ["run", "pull"]; // only the newest matters
+  const TOTALS = ["pull", "joy"]; // only the newest matters
   function send(type, data) {
     const tail = row.length > going ? row[row.length - 1] : null;
     if (tail && tail.type === type && TOTALS.includes(type)) tail.data = data;
@@ -133,6 +134,7 @@
     // Something new glides in; the same thing drawn again stays put.
     if (fresh) for (const [i, k] of list.filter((k) => !k.classList.contains("top") && !k.classList.contains("bar")).entries()) { k.classList.add("in"); k.style.setProperty("--i", i); }
     fresh = false;
+    document.body.classList.toggle("drawing", list.some((k) => k.classList.contains("easel")));
     app.replaceChildren(...list);
   };
   let fresh = true;
@@ -211,8 +213,9 @@
     const paint = () => { ask.className = "wide" + (hand ? " soft" : ""); ask.textContent = hand ? "✋ " + T("Back") : "✋ " + T("I want to play"); note.textContent = hand ? T("Asked. The host can let you in.") : ""; };
     paint();
     page(top(), h("div", { class: "seat" }, h("p", { class: "big", style: "opacity:1" }, "👀 ", T("You're watching")),
-      h("div", { class: "wows" }, ["👏", "😂", "😮", "❤️", "🔥", "🎉"].map((f) => h("button", { "aria-label": f, onclick: (e) => { buzz(8); send("wow", f); const b = e.currentTarget; b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, f))), ask, note));
+      wows(), ask, note));
   }
+  const wows = () => h("div", { class: "wows" }, ["👏", "😂", "😮", "❤️", "🔥", "🎉"].map((f) => h("button", { "aria-label": f, onclick: (e) => { buzz(8); send("wow", f); const b = e.currentTarget; b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, f)));
 
   // ---- Keys, for a computer -------------------------------------------------------------
   // data-key: what presses it. A held key counts once.
@@ -444,82 +447,77 @@
       return () => {};
     },
     draw(x) {
+      const I = yosInk;
       let ink = 0;
+      let size = 1;
+      let tool = "pen";
+      let list = [];
+      let undone = [];
+      const c = h("canvas", { "aria-label": both(x.word) });
+      const g = I.page(c);
       const got = h("p", { style: "margin-inline-start:auto" });
-      const c = h("canvas", { width: 1200, height: 900, "aria-label": both(x.word) });
-      const g = c.getContext("2d");
-      const lines = [];
-      const stroke = (l, from) => {
-        g.strokeStyle = x.inks[l.c];
-        g.lineWidth = l.c === 7 ? 60 : 12;
-        g.lineCap = g.lineJoin = "round";
-        g.beginPath();
-        const p = l.p.slice(Math.max(0, from - 2));
-        g.moveTo(p[0] * 1200, p[1] * 900);
-        if (p.length < 4) g.lineTo(p[0] * 1200 + 0.1, p[1] * 900);
-        for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * 1200, p[i + 1] * 900);
-        g.stroke();
-      };
-      const again = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, 1200, 900); lines.forEach((l) => stroke(l, 0)); };
-      again();
-      const put = send;
+      const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * I.W, (e.clientY - r.top) / r.height * I.H].map((n, i) => Math.round(Math.max(0, Math.min(i ? I.H : I.W, n)) * 10) / 10); };
       let on = null;
-      const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map((n) => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000); };
-      c.addEventListener("pointerdown", (e) => { e.preventDefault(); if (on) return; c.setPointerCapture(e.pointerId); on = { id: e.pointerId, l: { c: ink, p: at(e) } }; lines.push(on.l); stroke(on.l, 0); put("ink", { new: true, c: ink, p: [...on.l.p] }); });
+      c.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (on) return;
+        undone = [];
+        if (tool === "fill") {
+          const f = { fill: at(e), c: ink };
+          list.push(f);
+          I.one(g, f);
+          buzz();
+          return send("fill", { at: f.fill, c: ink });
+        }
+        c.setPointerCapture(e.pointerId);
+        on = { id: e.pointerId, l: { c: tool === "rub" ? 2 : ink, w: tool === "rub" ? Math.min(3, size + 1) : size, p: at(e) } };
+        list.push(on.l);
+        I.line(g, on.l);
+        send("ink", { new: true, c: on.l.c, w: on.l.w, p: [...on.l.p] });
+      });
       c.addEventListener("pointermove", (e) => {
         if (!on || on.id !== e.pointerId) return;
-        const from = on.l.p.length;
+        const p = on.l.p;
+        const from = p.length;
         for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
           const [a, b] = at(m);
-          const n = on.l.p.length;
-          if (Math.abs(a - on.l.p[n - 2]) + Math.abs(b - on.l.p[n - 1]) > 0.006) on.l.p.push(a, b);
+          if (Math.hypot(a - p[p.length - 2], b - p[p.length - 1]) > 4) p.push(a, b);
         }
-        if (on.l.p.length > from) { stroke(on.l, from); put("ink", { p: on.l.p.slice(from) }); }
+        if (p.length > from) { I.line(g, on.l, from / 2); send("ink", { p: p.slice(from) }); }
       });
-      const up = (e) => { if (on?.id === e.pointerId) on = null; };
+      const up = (e) => { if (on?.id === e.pointerId) { on = null; paint(); } };
       c.addEventListener("pointerup", up);
       c.addEventListener("pointercancel", up);
       const inks = h("div", { class: "inks" });
-      const paint = () => inks.replaceChildren(...x.inks.map((k, n) => h("button", { class: n === ink && "on", "aria-label": n === 7 ? "Eraser" : `Colour ${n + 1}`, style: `background:${k}`, onclick: () => { ink = n; paint(); } }, n === 7 ? "🧽" : "")));
+      const tools = h("div", { class: "tools" });
+      const back = () => { const l = list.pop(); if (!l) return; undone.push(l); I.all(g, list); send("undo"); paint(); };
+      const forth = () => { const l = undone.pop(); if (!l) return; list.push(l); I.one(g, l); send("redo"); paint(); };
+      const wipe = () => { if (!list.length) return; undone = []; list.push({ clear: true }); I.all(g, list); send("clear"); paint(); };
+      const paint = () => {
+        inks.replaceChildren(...I.COLORS.map((k, n) => h("button", { class: n === ink && tool !== "rub" && "on", "aria-label": T("Colour {}", n + 1), style: `background:${k}`, onclick: () => { ink = n; if (tool === "rub") tool = "pen"; paint(); } })));
+        const b = (id, icon, label, does, off) => h("button", { class: tool === id && "on", "aria-label": T(label), title: T(label), disabled: off, onclick: () => { buzz(6); does ? does() : ((tool = id), paint()); } }, icon);
+        tools.replaceChildren(b("pen", "✏️", "Pen"), b("rub", "🧽", "Eraser"), b("fill", "🪣", "Fill"), ...I.SIZES.map((w, n) => h("button", { class: n === size && "on", "aria-label": T("Size {}", n + 1), onclick: () => { size = n; paint(); } }, h("i", { style: `width:${6 + n * 6}px;height:${6 + n * 6}px` }))), b("undo", "↶", "Undo", back, !list.length), b("redo", "↷", "Redo", forth, !undone.length), b("clear", "🗑️", "Clear", wipe, !list.length));
+      };
       paint();
       const count = (y) => { got.textContent = T("{} of {} got it", y.got || 0, y.of); };
       count(x);
-      page(top(), bar(x), h("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:10px" }, h("span", { class: "big" }, T("Draw:"), " ", both(x.word)), got), h("div", { class: "pad" }, c), inks,
-        h("div", { class: "two" }, h("button", { class: "wide soft", onclick: () => { lines.pop(); again(); put("undo"); } }, T("Undo")), h("button", { class: "wide soft", onclick: () => { lines.length = 0; again(); put("clear"); } }, T("Clear"))));
+      page(top(), bar(x), h("div", { class: "word" }, h("span", { class: "big" }, T("Draw:"), " ", both(x.word)), got), h("div", { class: "easel" }, h("div", { class: "pad" }, c), h("div", { class: "kit" }, tools, inks)));
       return count;
     },
     guess(x) {
       const say = h("p", { class: "big", style: "min-height:36px;opacity:1", role: "status" });
       const box = h("input", { placeholder: T("Your guess"), "aria-label": T("Your guess"), maxlength: 30, autocomplete: "off", autocapitalize: "off", enterkeyhint: "send", dir: "auto" });
       let last = x.msg?.n;
-      page(top(), bar(x), h("div", { class: "mid", style: "justify-content:flex-start;padding-top:4vh" }, h("h1", {}, T("{} is drawing. What is it?", x.by)), h("p", { style: "font-size:26px;letter-spacing:.3em;opacity:1", dir: lang === "ar" ? "rtl" : "ltr" }, both(x.blanks)),
+      page(top(), bar(x), h("div", { class: "mid", style: "justify-content:flex-start;padding-top:4vh" }, h("h1", {}, T("{} is drawing. What is it?", x.by)), h("p", { style: "font-size:26px;letter-spacing:.3em;opacity:1", dir: lang === "ar" ? "rtl" : "ltr", class: "blanks" }, both(x.blanks)),
         h("form", { onsubmit: (e) => { e.preventDefault(); const v = box.value.trim(); if (!v) return; buzz(); send("guess", { turn: x.turn, text: v }); box.value = ""; say.textContent = ""; } }, box, h("button", { class: "wide" }, T("Send"))), say));
-      return (y) => { if (y.msg && y.msg.n !== last) { last = y.msg.n; say.textContent = T(y.msg.said === "close" ? "So close!" : "No, try again"); buzz(40); } };
+      return (y) => { const b = app.querySelector(".blanks"); if (b && b.textContent !== both(y.blanks)) b.textContent = both(y.blanks); if (y.msg && y.msg.n !== last) { last = y.msg.n; say.textContent = T(y.msg.said === "close" ? "So close!" : "No, try again"); buzz(40); } };
     },
     good(x) {
       buzz([30, 60, 30]);
       burst();
       message(T("You got it!"), T("{} points", x.points), h("span", { class: "emo" }, "🎉"));
+      app.querySelector(".mid").append(wows());
       return () => {};
-    },
-    run(x) {
-      let next = 0;
-      let n = 0; // steps altogether
-      let told = 0;
-      let state = x;
-      const title = h("div", { class: "big", style: "text-align:center;margin-bottom:14px;min-height:36px" });
-      const feet = ["Left", "Right"].map((k, i) => h("button", { "data-press": 1, "data-key": i ? "ArrowRight KeyD KeyL" : "ArrowLeft KeyA KeyJ", onpointerdown: (e) => { e.preventDefault(); if (!state.go || state.place || i !== next) return; next = 1 - i; n++; buzz(8); paint(); } }, T(k), kbd(i ? "→" : "←")));
-      const paint = () => feet.forEach((b, i) => { b.className = state.go && !state.place && i === next ? "next" : ""; });
-      const timer = setInterval(() => { if (!title.isConnected) return clearInterval(timer); if (n !== told) send("run", (told = n)); }, 110);
-      const set = (y) => {
-        if (y.go && !state.go) buzz(120);
-        state = y;
-        title.textContent = y.place ? `${T("You're there!")} ${["🥇", "🥈", "🥉"][y.place - 1] || T("Place {}", y.place)}` : y.go ? T("Tap left, right, left, right!") : `${T("Get ready…")} ${y.count || ""}`;
-        paint();
-      };
-      page(top(), title, h("div", { class: "feet" }, feet));
-      set(x);
-      return set;
     },
     roll(x) {
       buzz([40, 60, 40]);
@@ -579,7 +577,7 @@
     vote(x) {
       let picked = x.picked;
       const list = h("div", { class: "list pickable" });
-      const paint = () => list.replaceChildren(...x.players.filter((p) => p.id !== me.id).map((p) => h("button", { class: picked === p.id ? "on" : "", onclick: () => { buzz(); picked = p.id; paint(); send("vote", { i: x.i, who: p.id }); } }, face(p), h("span", { dir: "auto" }, p.name))));
+      const paint = () => list.replaceChildren(...x.players.filter((p) => x.self || p.id !== me.id).map((p) => h("button", { class: picked === p.id ? "on" : "", onclick: () => { buzz(); picked = p.id; paint(); send("vote", { i: x.i, who: p.id }); } }, face(p), h("span", { dir: "auto" }, p.name))));
       paint();
       page(top(), bar(x), h("div", { class: "ask" }, both(x.q)), list);
       return () => {};
@@ -617,6 +615,157 @@
       }), Math.max(0, x.at - tvNow()));
       page(top(), b);
       if (x.done) { done = true; clearTimeout(timer); b.className = "flash hit"; b.textContent = ""; }
+      return () => {};
+    },
+    // A stick to run about on the TV with. It's wherever the thumb comes down.
+    joy(x) {
+      let state = x;
+      let told = "0,0";
+      let v = [0, 0];
+      let id = null;
+      let mid = [0, 0];
+      const R = 62;
+      const knob = h("i", { class: "knob" });
+      const base = h("div", { class: "base" }, knob);
+      const area = h("div", { class: "stick" }, base, h("span", { class: "hint" }, T("Drag to run")));
+      const title = h("div", { class: "big say", role: "status" });
+      const tell = () => {
+        const t = v.map((n) => Math.round(n * 20) / 20);
+        if (t.join() === told) return;
+        told = t.join();
+        send("joy", { x: t[0], y: t[1] });
+      };
+      const set = (dx, dy) => {
+        const d = Math.hypot(dx, dy);
+        const k = d > R ? R / d : 1;
+        knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+        // The first bit does nothing, so a resting thumb doesn't walk.
+        const f = d < 9 ? 0 : Math.min(1, (d - 9) / (R - 14)) / (d || 1);
+        v = [dx * f, dy * f];
+      };
+      area.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (id != null) return;
+        id = e.pointerId;
+        area.setPointerCapture(id);
+        const r = area.getBoundingClientRect();
+        mid = [Math.max(R, Math.min(r.width - R, e.clientX - r.left)), Math.max(R, Math.min(r.height - R, e.clientY - r.top))];
+        base.style.left = mid[0] + "px";
+        base.style.top = mid[1] + "px";
+        area.classList.add("held");
+        set(0, 0);
+      });
+      area.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== id) return;
+        const r = area.getBoundingClientRect();
+        set(e.clientX - r.left - mid[0], e.clientY - r.top - mid[1]);
+      });
+      const up = (e) => { if (e.pointerId !== id) return; id = null; area.classList.remove("held"); set(0, 0); tell(); };
+      area.addEventListener("pointerup", up);
+      area.addEventListener("pointercancel", up);
+      // Arrows or WASD on a computer.
+      const down = new Set();
+      const MOVES = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+      const keys = (e) => {
+        if (!title.isConnected) return stop();
+        if (!MOVES[e.code]) return;
+        e.preventDefault();
+        if (e.type === "keydown") down.add(e.code); else down.delete(e.code);
+        const [a, b] = [...down].reduce((s, k) => [s[0] + MOVES[k][0], s[1] + MOVES[k][1]], [0, 0]);
+        set(a * R, b * R);
+        tell();
+      };
+      const lost = () => { down.clear(); id = null; set(0, 0); tell(); };
+      document.addEventListener("keydown", keys);
+      document.addEventListener("keyup", keys);
+      window.addEventListener("blur", lost);
+      const timer = setInterval(() => (title.isConnected ? tell() : stop()), 70);
+      const stop = () => { clearInterval(timer); document.removeEventListener("keydown", keys); document.removeEventListener("keyup", keys); window.removeEventListener("blur", lost); };
+      let free = 0;
+      const act = x.act && h("button", { class: "act", "data-press": 1, "data-key": "Space", onpointerdown: (e) => {
+        e.preventDefault();
+        const t = performance.now();
+        if (state.out || t < free) return;
+        free = t + (x.wait || 0) * 1000;
+        tell();
+        send("act");
+        buzz(15);
+        if (x.wait > 0.5) { act.style.setProperty("--wait", x.wait + "s"); act.classList.remove("wait"); void act.offsetWidth; act.classList.add("wait"); }
+      } }, h("span", {}, both(x.act)), kbd("␣"));
+      const update = (y) => {
+        if (y.alarm && !state.alarm) buzz([80, 40, 80]);
+        if (y.out && !state.out) buzz(200);
+        state = y;
+        title.textContent = both(y);
+        title.classList.toggle("alarm", !!y.alarm);
+        area.classList.toggle("off", !!y.out);
+        act && (act.disabled = !!y.out);
+      };
+      page(top(), title, h("div", { class: "pads" }, area, act));
+      if (x.color) document.documentElement.style.setProperty("--me", x.color); // the team's
+      update(x);
+      return update;
+    },
+    // One button: the camel runs by itself.
+    jump(x) {
+      const title = h("div", { class: "big say", role: "status" });
+      const b = h("button", { class: "tug jump", "data-press": 1, "data-key": "Space ArrowUp", onpointerdown: (e) => { e.preventDefault(); buzz(10); send("jump", { at: Math.round(tvNow()) }); b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); } }, h("span", { style: "font-size:70px;display:block" }, "🐪"), T("Jump!"), kbd("␣"));
+      b.style.background = "var(--me)";
+      let fell = x.fell;
+      const set = (y) => {
+        if (y.fell !== fell) { fell = y.fell; buzz([60, 40, 60]); }
+        title.textContent = y.place ? `${T("You're there!")} ${["🥇", "🥈", "🥉"][y.place - 1] || T("Place {}", y.place)}` : T("Look at the TV and jump!");
+        b.disabled = !!y.place;
+      };
+      page(top(), title, b);
+      set(x);
+      return set;
+    },
+    // Four colours to repeat in the right order.
+    pads(x) {
+      let row = [];
+      let since = 0;
+      let state = x;
+      const title = h("div", { class: "big say", role: "status" });
+      const dots = h("div", { class: "dots" });
+      const btns = x.colors.map((c, n) => h("button", { "data-press": 1, "data-key": `Digit${n + 1}`, "aria-label": T("Colour {}", n + 1), style: `background:${c}`, onpointerdown: (e) => {
+        e.preventDefault();
+        if (!state.go || state.done || !state.row || row.length >= state.row.length) return;
+        since ||= performance.now();
+        row.push(n);
+        const b = btns[n];
+        b.classList.remove("lit"); void b.offsetWidth; b.classList.add("lit");
+        const wrong = state.row[row.length - 1] !== n;
+        buzz(wrong ? [60, 40, 60] : 12);
+        if (wrong || row.length === state.row.length) { send("row", { i: x.i, row, ms: Math.round(performance.now() - since) }); state = { ...state, done: true }; }
+        set(state);
+      } }, kbd(n + 1)));
+      const set = (y) => {
+        const was = state;
+        state = { ...y, done: y.done || (was.done && was.go && y.go) };
+        if (state.go && !was.go) buzz(60);
+        title.textContent = !state.go ? T("Look at the TV…") : state.done ? T("Sent. Wait for the others…") : T("Repeat the colours!");
+        grid.classList.toggle("off", !state.go || !!state.done);
+        dots.replaceChildren(...(state.row || []).map((_, n) => h("i", { style: row[n] != null ? `background:${x.colors[row[n]]}` : "" })));
+      };
+      const grid = h("div", { class: "simon" }, btns);
+      page(top(), title, dots, grid);
+      set(x);
+      return set;
+    },
+    number(x) {
+      let v = x.said != null ? String(x.said) : "";
+      let done = x.said != null;
+      const out = h("div", { class: "num-out", role: "status" });
+      const go = h("button", { class: "wide", onclick: () => { if (!v || done) return; done = true; buzz(); send("number", { i: x.i, v: +v }); paint(); } });
+      const put = (k) => { if (done) return; buzz(6); v = k === "⌫" ? v.slice(0, -1) : (v + k).replace(/^0+(?=.)/, "").slice(0, 3); paint(); };
+      const keys = h("div", { class: "keys", dir: "ltr" }, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0"].map((k) => h("button", { "data-key": k === "⌫" ? "Backspace" : `Digit${k} Numpad${k}`, onclick: () => put(k) }, k)));
+      const ok = h("button", { "data-key": "Enter NumpadEnter", "aria-label": T("Send"), class: "ok", onclick: () => go.click() }, "✓");
+      keys.append(ok);
+      const paint = () => { out.textContent = v || "?"; out.classList.toggle("done", done); ok.disabled = !v || done; note.textContent = done ? T("Sent. Wait for the others…") : ""; };
+      const note = h("p", { style: "min-height:26px;text-align:center" });
+      page(top(), bar(x), h("div", { class: "ask", style: "text-align:center" }, both(x.q)), out, note, keys);
+      paint();
       return () => {};
     },
     note(x) {

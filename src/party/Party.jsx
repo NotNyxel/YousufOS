@@ -12,10 +12,18 @@ import { useI18n } from "../lib/settings-store";
 import { Face } from "./Face";
 import { ranked, say, sound, useInput, usePush } from "./kit";
 import Bluff from "./Bluff";
+import Bomb from "./Bomb";
+import Bumpers from "./Bumpers";
+import Chairs from "./Chairs";
+import Count from "./Count";
 import Draw from "./Draw";
+import Football from "./Football";
 import Intro from "./Intro";
+import Likely from "./Likely";
 import Ludo from "./Ludo";
+import Paint from "./Paint";
 import Race from "./Race";
+import Recall from "./Recall";
 import Spy from "./Spy";
 import Tap from "./Tap";
 import Tug from "./Tug";
@@ -24,7 +32,7 @@ import { PLAY } from "./games";
 import { useMirror } from "./mirror";
 import "./party.css";
 
-const SCREENS = { trivia: Trivia, draw: Draw, race: Race, ludo: Ludo, spy: Spy, bluff: Bluff, tug: Tug, tap: Tap };
+const SCREENS = { trivia: Trivia, draw: Draw, race: Race, ludo: Ludo, spy: Spy, bluff: Bluff, tug: Tug, tap: Tap, football: Football, bumpers: Bumpers, bomb: Bomb, chairs: Chairs, paint: Paint, recall: Recall, count: Count, likely: Likely };
 
 function useParty(paused) {
   const [door, setDoor] = useState(null); // {code, addresses, port} or {error}
@@ -169,13 +177,13 @@ function Lobby({ party, host, first, onStart }) {
           )) : <div className="flex items-center gap-[1.2rem] text-[1.9rem] text-white/70"><Smartphone className="h-[2.6rem] w-[2.6rem]" />{t("Waiting for the first phone…")}</div>}
           {party.watchers.length > 0 && <div className="flex items-center gap-[0.7rem] rounded-full bg-white/10 px-[1.4rem] py-[0.6rem] text-[1.3rem] font-semibold text-white/80"><Eye className="h-[1.6rem] w-[1.6rem]" />{t("{n} watching", { n: party.watchers.length })}</div>}
         </div>
-        <div className="mt-[1.6rem] grid grid-cols-4 gap-[1.2rem]">
+        <div className="mt-[1.4rem] grid grid-cols-4 gap-[1.1rem]">
           {PLAY.map((g, i) => {
             const can = here.length >= g.least;
             return (
-              <button key={g.id} data-nav data-play={g.id} data-nav-default={(first ? g.id === first : i === 0) || undefined} onClick={() => start(g.id)} className="flex min-h-[17rem] flex-col justify-between rounded-[1.6rem] p-[1.5rem] text-start transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-white" style={{ background: can ? g.color : "rgb(255 255 255 / .09)" }}>
-                <g.Icon className="h-[3rem] w-[3rem]" />
-                <span><span className="block text-[1.75rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.3rem] block text-[1.1rem] leading-snug text-white/80">{can || !here.length ? t(g.hint) : t("Needs {n} phones", { n: g.least })}</span></span>
+              <button key={g.id} data-nav data-play={g.id} data-nav-default={(first ? g.id === first : i === 0) || undefined} onClick={() => start(g.id)} className="flex h-[10.4rem] flex-col justify-between rounded-[1.4rem] p-[1.2rem] text-start transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-white" style={{ background: can ? g.color : "rgb(255 255 255 / .09)" }}>
+                <g.Icon className="h-[2.2rem] w-[2.2rem] shrink-0" />
+                <span><span className="block text-[1.5rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.2rem] line-clamp-2 text-[1rem] leading-snug text-white/80">{can || !here.length ? t(g.hint) : t("Needs {n} phones", { n: g.least })}</span></span>
               </button>
             );
           })}

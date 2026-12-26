@@ -23,7 +23,7 @@ const MOST: usize = 120;
 const COLORS: usize = 16;
 
 const PAGE: &str = include_str!("../play/index.html");
-const JS: &str = concat!(include_str!("../play/screen.js"), "\n", include_str!("../play/play.js"));
+const JS: &str = concat!(include_str!("../play/ink.js"), "\n", include_str!("../play/screen.js"), "\n", include_str!("../play/play.js"));
 const CSS: &str = include_str!("../play/play.css");
 const LATIN: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/manrope.ttf");
 const ARABIC: &[u8] = include_bytes!("../gen/android/app/src/main/assets/fonts/kufi.ttf");

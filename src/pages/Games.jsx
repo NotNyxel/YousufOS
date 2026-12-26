@@ -23,14 +23,14 @@ function Games({ paused, onPlayingChange }) {
     <div className="flex h-full flex-col pb-[3.5rem] ps-[9rem] pe-[4rem] pt-[3.5rem]">
       <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Games")}</h1>
       <p className="mt-[0.3rem] flex items-center gap-[0.8rem] text-[1.25rem] text-ink-dim"><Smartphone className="h-[1.5rem] w-[1.5rem]" />{t("Everyone plays with their phone. Choose a game, then scan the code on the screen.")}</p>
-      <div className="mt-[2.2rem] grid min-h-0 flex-1 auto-rows-fr grid-cols-4 gap-[1.6rem]">
+      <div className="mt-[2.2rem] grid min-h-0 flex-1 auto-rows-fr grid-cols-4 gap-[1.2rem]">
         {PLAY.map((g, i) => (
           <button key={g.id} data-nav data-game={g.id} data-nav-default={i === 0 || undefined} onClick={() => {
             last.current = g.id;
             setOpen(g.id);
-          }} className="flex flex-col justify-between rounded-[1.8rem] p-[2rem] text-start text-white transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-ink" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${g.color} 88%, white), ${g.color} 45%, color-mix(in srgb, ${g.color} 72%, black))` }}>
-            <g.Icon className="h-[4.4rem] w-[4.4rem]" />
-            <span><span className="block text-[2.1rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.4rem] block text-[1.2rem] leading-snug text-white/85">{t(g.hint)}</span></span>
+          }} className="flex min-h-0 flex-col justify-between rounded-[1.6rem] px-[1.5rem] py-[1.2rem] text-start text-white transition-transform duration-200 focus:scale-[1.04] focus:ring-[0.25rem] focus:ring-ink" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${g.color} 88%, white), ${g.color} 45%, color-mix(in srgb, ${g.color} 72%, black))` }}>
+            <g.Icon className="h-[2.6rem] w-[2.6rem] shrink-0" />
+            <span><span className="block text-[1.7rem] font-bold leading-tight">{lang === "ar" ? g.ar : g.en}</span><span className="mt-[0.2rem] line-clamp-2 text-[1.1rem] leading-snug text-white/85">{t(g.hint)}</span></span>
           </button>
         ))}
       </div>

@@ -22,3 +22,12 @@
 @keyframes party-hop { to { transform: translateY(-1.1rem); } }
 .party-fly { animation: party-fly 2600ms ease-out forwards; }
 @keyframes party-fly { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 12% { opacity: 1; transform: translateY(-4rem) scale(1.15); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34rem) scale(1); } }
+.bomb-1, .bomb-2, .bomb-3 { animation: bomb 800ms ease-in-out infinite alternate; }
+.bomb-2 { animation-duration: 420ms; }
+.bomb-3 { animation-duration: 180ms; }
+@keyframes bomb { to { transform: scale(1.3) rotate(12deg); } }
+.boom { animation: boom 700ms cubic-bezier(0.1, 0.9, 0.3, 1) both; }
+@keyframes boom { 0% { transform: scale(0.1); } 40% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+.race-camel[data-fast="1"] { filter: drop-shadow(-1rem 0 0.2rem #fff8); }
+.count-run { animation: count-run 1500ms ease-in-out infinite alternate; }
+@keyframes count-run { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }

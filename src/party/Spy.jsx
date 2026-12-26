@@ -3,17 +3,17 @@
 import { useI18n } from "../lib/settings-store";
 import { Face, Scores } from "./Face";
 import { SECRETS } from "./facts";
-import { GRACE, own, present, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
+import { GRACE, fresh, own, present, ranked, say, sound, useClock, useInput, useLive, usePush } from "./kit";
 import { shuffle } from "./questions";
 
 const [ROUNDS, LOOK, TALK, ASK, VOTE, GUESS, SHOW] = [3, 14, 150, 15, 30, 20, 9];
 
+const ALL = SECRETS.flatMap((set) => set.words.map((word) => ({ set, word })));
 export default function Spy({ party, paused, onOver }) {
   const { t, lang } = useI18n();
   const deal = (i, points, out) => {
     const seats = shuffle(present(party).map((p) => p.id));
-    const set = SECRETS[Math.floor(Math.random() * SECRETS.length)];
-    const word = set.words[Math.floor(Math.random() * set.words.length)];
+    const [{ set, word }] = fresh("secrets", ALL, 1, (x) => x.word.en);
     // Not the same one twice in a row.
     const spy = seats.find((id) => id !== out) || seats[0];
     return { i, step: "look", seats: shuffle(seats), kind: set.kind, word, options: shuffle([word, ...shuffle(set.words.filter((w) => w !== word)).slice(0, 5)]), spy, ready: {}, votes: {}, guess: null, points };
