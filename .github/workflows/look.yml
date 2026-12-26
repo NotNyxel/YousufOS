@@ -1,0 +1,26 @@
+name: Look
+on: { push: { branches: [installer-look] } }
+jobs:
+  look:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Select-Object -Last 2
+          $m = "C:\Program Files (x86)\NSIS\makensis.exe"
+          & $m /V2 "/DOUT=$pwd\one.exe" t.nsi
+          (Get-Content w/hooks.nsh) -replace '> 96','> 0' | Set-Content w/hooks.nsh
+          & $m /V2 "/DOUT=$pwd\two.exe" t.nsi
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function shot($n) { $b = New-Object Drawing.Bitmap 1024,768; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$pwd\$n.png") }
+          mkdir out | Out-Null
+          $sh = New-Object -ComObject WScript.Shell
+          foreach ($e in 'one','two') {
+            $p = Start-Process "$pwd\$e.exe" -PassThru; Start-Sleep 5
+            $sh.AppActivate($p.Id); shot "out\$e-1"
+            foreach ($i in 2,3,4) { $sh.SendKeys($(if ($i -eq 3) {'%i'} else {'%n'})); Start-Sleep 3; shot "out\$e-$i" }
+            Stop-Process $p -Force
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: look, path: out }
