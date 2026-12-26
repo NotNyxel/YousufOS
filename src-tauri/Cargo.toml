@@ -1,6 +1,6 @@
 [package]
 name = "yousufos"
-version = "2.10.0"
+version = "2.11.0"
 description = "YousufOS - Islamic-focused Smart TV launcher for Linux"
 authors = ["Yousuf"]
 edition = "2021"

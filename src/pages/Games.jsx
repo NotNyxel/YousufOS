@@ -1,6 +1,6 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Award, Blocks as BlocksIcon, CalendarHeart, Brain, Grid3x3, Hash, Trophy, Worm } from "lucide-react";
+import { Award, Blocks as BlocksIcon, CalendarHeart, Brain, Grid3x3, Hash, Smartphone, Trophy, Worm } from "lucide-react";
 import Snake from "../games/Snake";
 import Blocks from "../games/Blocks";
 import Game2048 from "../games/Game2048";
@@ -9,6 +9,8 @@ import TicTacToe from "../games/TicTacToe";
 import { focusDefault } from "../lib/nav";
 import { useI18n } from "../lib/settings-store";
 import { useRemote } from "../lib/remote";
+
+const Party = lazy(() => import("../party/Party"));
 
 const GAMES = [
   { id: "snake", name: "Snake", desc: "Eat the dates, don't bite your tail", Icon: Worm, C: Snake, color: "#2f9e6e",
@@ -23,16 +25,16 @@ const GAMES = [
     help: "D-pad: move · A / OK: place your X", lower: false },
 ];
 
-function GameShell({ game, best, onBest, onExit }) {
+function GameShell({ game, best, paused, onBest, onExit }) {
   const { t } = useI18n();
   const [score, setScore] = useState(0);
   const exitRef = useRef(onExit);
   useLayoutEffect(() => {
-    exitRef.current = onExit;
+    exitRef.current = paused ? null : onExit;
   });
   useEffect(() => {
     const onKey = (e) => {
-      if (["Escape", "Backspace", "BrowserBack", "GoBack"].includes(e.key)) {
+      if (["Escape", "Backspace", "BrowserBack", "GoBack"].includes(e.key) && exitRef.current) {
         e.preventDefault();
         e.stopImmediatePropagation();
         exitRef.current();
@@ -78,7 +80,7 @@ function GameShell({ game, best, onBest, onExit }) {
   );
 }
 
-function Games({ settings, update, onPlayingChange }) {
+function Games({ settings, update, paused, onPlayingChange }) {
   const { t } = useI18n();
   const remote = useRemote();
   const [open, setOpen] = useState(null);
@@ -98,13 +100,20 @@ function Games({ settings, update, onPlayingChange }) {
     <div className="h-full overflow-y-auto pb-[4rem] ps-[9rem] pe-[4rem] pt-[3.5rem]">
       <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Games")}</h1>
       <p className="mt-[0.3rem] text-[1.15rem] text-ink-dim">{remote.android ? (remote.gamepad ? t("Play with the remote or a game controller.") : t("Play with the remote.")) : t("Play with the remote, a keyboard or an Xbox controller.")}</p>
-      <div className="mt-[2.5rem] grid grid-cols-3 gap-[1.8rem]">
-        {GAMES.map((g, i) => (
+      <button data-nav data-game="party" data-nav-default onClick={() => {
+        lastOpened.current = "party";
+        setOpen({ id: "party" });
+      }} className="mt-[2rem] flex w-full items-center gap-[2rem] rounded-[1.6rem] p-[2rem] text-start text-white transition-transform duration-200 focus:scale-[1.02] focus:ring-[0.22rem] focus:ring-ink" style={{ background: "linear-gradient(100deg,#2f5fc4,#8a3f9c 55%,#c2566a)" }}>
+        <Smartphone className="h-[4rem] w-[4rem] shrink-0" />
+        <span className="flex-1"><span className="block text-[2.1rem] font-bold leading-tight">{t("Play together with your phones")}</span><span className="mt-[0.3rem] block text-[1.25rem] text-white/85">{t("Scan the code and your phone is the controller: quiz, drawing, camel race, Ludo")}</span></span>
+        <span className="text-[3rem]" aria-hidden="true">🧠 ✏️ 🐪 🎲</span>
+      </button>
+      <div className="mt-[1.8rem] grid grid-cols-3 gap-[1.8rem]">
+        {GAMES.map((g) => (
           <button
             key={g.id}
             data-nav
             data-game={g.id}
-            data-nav-default={i === 0 || undefined}
             onClick={() => {
               lastOpened.current = g.id;
               setOpen(g);
@@ -132,8 +141,9 @@ function Games({ settings, update, onPlayingChange }) {
           <button key={id} data-nav onClick={() => window.dispatchEvent(new CustomEvent("yos-fun", { detail: id }))} className="glass flex items-center gap-[1rem] rounded-full px-[2rem] py-[1rem] text-[1.3rem] font-semibold focus:ring-[0.22rem] focus:ring-ink"><Icon className="h-[1.7rem] w-[1.7rem] text-accent" />{t(label)}</button>
         ))}
       </div>
-      {open && (
-        <GameShell game={open} best={best[open.id]} onBest={(s) => update(`games.best.${open.id}`, s)} onExit={() => setOpen(null)} />
+      {open?.id === "party" && <Suspense fallback={null}><Party paused={paused} onExit={() => setOpen(null)} /></Suspense>}
+      {open && open.id !== "party" && (
+        <GameShell game={open} paused={paused} best={best[open.id]} onBest={(s) => update(`games.best.${open.id}`, s)} onExit={() => setOpen(null)} />
       )}
     </div>
   );

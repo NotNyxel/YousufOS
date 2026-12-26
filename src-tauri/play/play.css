@@ -1,0 +1,61 @@
+/* The phone as a game controller: one thing at a time, big enough for a thumb. */
+:root { --me: #2f7de1; --bg: #14182b; --ink: #fff; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 600 18px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Kufi Arabic", sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#app { height: 100dvh; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+button, input { font: inherit; color: inherit; border: 0; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.top { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 12px; }
+.top .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top button { background: none; padding: 10px 4px; font-size: 15px; opacity: 0.75; }
+.face { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 23px; background: var(--me); flex: none; }
+.face.big { width: 112px; height: 112px; font-size: 64px; }
+.mid { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; }
+h1 { font-size: 32px; line-height: 1.2; margin: 0; font-weight: 800; }
+p { margin: 0; opacity: 0.75; font-size: 17px; }
+.big { font-size: 26px; font-weight: 800; }
+.wide { width: 100%; min-height: 60px; border-radius: 18px; background: #fff; color: #14182b; font-weight: 800; font-size: 20px; padding: 10px 18px; }
+.wide:disabled { opacity: 0.35; }
+.wide.soft { background: rgb(255 255 255 / 0.14); color: #fff; }
+input { width: 100%; height: 60px; border-radius: 18px; background: rgb(255 255 255 / 0.12); padding: 0 18px; font-size: 22px; text-align: center; user-select: text; -webkit-user-select: text; }
+input::placeholder { color: rgb(255 255 255 / 0.6); }
+form { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; }
+.faces button { aspect-ratio: 1; border-radius: 50%; font-size: 28px; background: rgb(255 255 255 / 0.1); padding: 0; }
+.faces .on { background: #fff; }
+.err { color: #ffb4a8; min-height: 24px; opacity: 1; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.games button { min-height: 92px; border-radius: 18px; background: rgb(255 255 255 / 0.14); font-size: 19px; font-weight: 800; padding: 8px; }
+.games button:disabled { opacity: 0.35; }
+.games span { display: block; font-size: 32px; }
+.bar { height: 8px; border-radius: 8px; background: rgb(255 255 255 / 0.18); overflow: hidden; margin-bottom: 14px; flex: none; }
+.bar i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; animation: bar linear both; }
+[dir="rtl"] .bar i { transform-origin: 100% 50%; }
+@keyframes bar { to { transform: scaleX(0); } }
+.ask { font-size: 21px; line-height: 1.3; font-weight: 700; margin-bottom: 14px; }
+.opts { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 12px; min-height: 0; }
+.opts button { border-radius: 20px; font-size: 22px; font-weight: 800; padding: 8px 16px; color: #fff; transition: opacity 0.2s; }
+.opts .off { opacity: 0.25; }
+.opts .on { box-shadow: 0 0 0 5px #fff; }
+.pad { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+canvas { background: #fff; border-radius: 16px; touch-action: none; max-width: 100%; max-height: 100%; aspect-ratio: 4 / 3; width: 100%; display: block; }
+.inks { display: flex; gap: 6px; justify-content: space-between; margin: 12px 0; }
+.inks button { width: 40px; height: 40px; border-radius: 50%; padding: 0; border: 3px solid rgb(255 255 255 / 0.25); font-size: 18px; }
+.inks .on { border-color: #fff; transform: scale(1.16); }
+.two { display: flex; gap: 12px; width: 100%; }
+.feet { flex: 1; display: flex; gap: 12px; direction: ltr; touch-action: none; }
+.feet button { flex: 1; border-radius: 26px; font-size: 26px; font-weight: 800; background: rgb(255 255 255 / 0.16); touch-action: none; }
+.feet .next { background: var(--me); }
+.feet button:active { filter: brightness(1.25); }
+.die { display: grid; grid-template-columns: repeat(3, 1fr); width: 150px; height: 150px; padding: 18px; border-radius: 30px; background: #fff; }
+.die i { width: 26px; height: 26px; border-radius: 50%; margin: auto; }
+.die .p { background: #14182b; }
+.roll { width: 230px; height: 230px; border-radius: 50%; background: var(--me); font-size: 32px; font-weight: 900; box-shadow: 0 0 0 12px rgb(255 255 255 / 0.14); }
+.roll:active { transform: scale(0.95); }
+.list { width: 100%; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.list div { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 8px; border-radius: 30px; background: rgb(255 255 255 / 0.09); }
+[dir="rtl"] .list div { padding: 7px 8px 7px 16px; }
+.list .me { background: rgb(255 255 255 / 0.24); }
+.list b { margin-inline-start: auto; }
+@media (max-height: 620px) { .face.big { width: 76px; height: 76px; font-size: 42px; } h1 { font-size: 26px; } .roll { width: 180px; height: 180px; } }

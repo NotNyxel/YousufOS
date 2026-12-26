@@ -20,6 +20,7 @@ mod cdp;
 #[cfg_attr(mobile, path = "mobile/embed.rs")]
 mod embed;
 #[cfg_attr(mobile, path = "mobile/gamepad.rs")]
+mod game;
 mod gamepad;
 mod media;
 mod player;
@@ -1466,6 +1467,10 @@ pub fn run() {
             admin::admin_configure,
             admin::admin_reply,
             admin::admin_info,
+            game::game_open,
+            game::game_push,
+            game::game_players,
+            game::game_close,
             share::share_info,
             share::share_stop,
             reports::report_add,

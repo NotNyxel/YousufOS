@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 2.11.0 · 26 December 2026
+
+**Play together with your phones.** Open *Games* on the TV and scan the code: the phone is the controller. Nothing to install and no pairing, so visitors can join too; up to eight players on the home Wi-Fi.
+
+- **Quiz**: ten questions about Islam, the Emirates, the world, nature and football. Quick answers earn more. Each phone shows them in its own language, Arabic or English.
+- **Draw and guess**: one draws on the phone, the drawing appears on the TV, the others type what it is, in either language.
+- **Camel race**: tap left, right, left, right. With one phone, two of the TV's own camels run along.
+- **Ludo**: two to four players with two pieces each. The TV plays for anyone who leaves, and against you when you're alone.
+- The first phone picks the games, or use the remote. A phone that locks or reloads goes on where it was.
+- The game waits during the Adhan. Back now closes the Adhan first when a game is open, in the other games too.
+- **Kept apart**: the games have a small server of their own, open only while the games are. Players can't reach the remote, the settings or anything else on the TV.
+
 ## 2.10.0 · 26 December 2026
 
 Just for fun. Anything that changes how the TV looks is off until someone turns it on, in the new *Settings → Fun* (also on the phone panel).

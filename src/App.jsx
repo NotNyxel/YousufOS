@@ -1368,7 +1368,7 @@ export default function App() {
       />
     ),
     livetv: <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
-    games: <Page name="games" settings={settings} update={update} onPlayingChange={setGamePlaying} />,
+    games: <Page name="games" settings={settings} update={update} paused={!!adhan} onPlayingChange={setGamePlaying} />,
     prayer: (
       <Page name="prayer"
         {...common}
@@ -1447,7 +1447,7 @@ export default function App() {
       )}
       {page !== "quran" && !jellyfin && <NowReciting onOpen={() => go("quran")} />}
       <Suspense fallback={null}>
-        {loaded && <Fun settings={settings} update={update} home={shownPage === "home" && !simpleOn && !jellyfin} quiet={!!(adhan || lockReason || screensaver || intro)} />}
+        {loaded && <Fun settings={settings} update={update} home={shownPage === "home" && !simpleOn && !jellyfin} quiet={!!(adhan || lockReason || screensaver || intro || gamePlaying)} />}
         {petOn && shownPage === "home" && !jellyfin && !screensaver && <Pet kind={settings.fun.pet} name={settings.fun.petName || t(settings.fun.pet === "oryx" ? "Reem" : "Saqr")} layout={layout.id} mood={mood} />}
         {intro && !adhan && <Intro key={intro.id} kind={intro.kind} words={intro.words} volume={isQuietTime(new Date(), schedule.today) ? 0 : 0.7} onDone={() => setIntro(null)} />}
       </Suspense>
