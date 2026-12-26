@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.1.0 · 26 December 2026
+
+**A new Live TV page**, one for everyone, in place of the choice between cards and a list:
+
+- **Categories down the side**, all in view, in place of the row that ran off the screen.
+- **Thin rows** with the number, the name and what's on: about twice as many channels at once, with a logo only where there is one.
+- **The highlighted channel on the right**: what's on, until when, and what's next.
+- **A live preview** (Android TV) under it: stay on a channel for a second and its picture starts, from the dish or the internet. *Settings → Live TV → Live preview*: picture only, with sound, or off.
+- **Recent**: the last channels watched, on their own.
+- The coloured buttons and holding OK do what they did. P+ and P− go a screenful.
+- Lighter for the TV: only the rows around the highlight exist, however many channels the dish has.
+
 ## 3.0.1 · 26 December 2026
 
 From the first speed test on a real TV:

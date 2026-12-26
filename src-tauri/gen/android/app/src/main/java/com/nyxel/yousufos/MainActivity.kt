@@ -101,6 +101,7 @@ class MainActivity : TauriActivity() {
     super.onPause()
     stopBack()
     Bridge.mainResumed = false
+    Preview.hide()
     Bridge.emit("android-pause", "{}")
   }
 

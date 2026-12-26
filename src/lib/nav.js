@@ -171,6 +171,7 @@ function glide(el, dy, dx) {
 // little room around the focused element.
 function reveal(el) {
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (p.dataset.navOwn !== undefined) continue; // moves by itself (ChannelList)
     const s = getComputedStyle(p);
     const canY = /(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1;
     const canX = /(auto|scroll)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1;

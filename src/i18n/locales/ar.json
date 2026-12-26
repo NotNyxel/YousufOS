@@ -1751,5 +1751,13 @@
   "I didn't find “{q}”.": "لم أجد «{q}».",
   "Speed test: the TV is pressing the buttons itself. Please wait…": "اختبار السرعة: التلفاز يضغط الأزرار بنفسه. يرجى الانتظار…",
   "Takes half a minute: the TV walks through its pages by itself. The results go along with bug reports": "يستغرق نصف دقيقة: يتنقل التلفاز بين صفحاته بنفسه. تُرسل النتائج مع بلاغات المشاكل",
-  "a press takes {step} ms, the slowest {worst} ms · pages open in {open} ms": "الضغطة تستغرق {step} م.ث، والأبطأ {worst} م.ث · تفتح الصفحات في {open} م.ث"
+  "a press takes {step} ms, the slowest {worst} ms · pages open in {open} ms": "الضغطة تستغرق {step} م.ث، والأبطأ {worst} م.ث · تفتح الصفحات في {open} م.ث",
+  "Recent": "الأخيرة",
+  "The channels you watch show up here.": "تظهر هنا القنوات التي تشاهدها.",
+  "Encrypted channel": "قناة مشفرة",
+  "No picture right now": "لا توجد صورة الآن",
+  "Live preview in Live TV": "معاينة مباشرة في البث المباشر",
+  "A small live picture of the highlighted channel, next to the list": "صورة مباشرة صغيرة للقناة المحددة بجانب القائمة",
+  "Picture only": "صورة فقط",
+  "With sound": "مع الصوت"
 }

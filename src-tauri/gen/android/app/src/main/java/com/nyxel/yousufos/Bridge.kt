@@ -429,6 +429,7 @@ class JsApi(private val act: MainActivity) {
     val req = JSONObject(json).put("pid", id)
     ui {
       Bridge.player?.finishQuietly()
+      Preview.hide()
       act.startActivity(Intent(act, PlayerActivity::class.java).putExtra("req", req.toString()))
     }
     return id
@@ -601,11 +602,19 @@ class JsApi(private val act: MainActivity) {
     TunerActivity.all = allJson
     TunerActivity.groups = groupsJson
     Bridge.player?.finishQuietly()
-    act.startActivity(Intent(act, TunerActivity::class.java)
-      .putExtra(TunerActivity.EXTRA_LIST, listJson)
-      .putExtra(TunerActivity.EXTRA_INDEX, index)
-      .putExtra(TunerActivity.EXTRA_LABELS, labelsJson))
+    Preview.then {
+      act.startActivity(Intent(act, TunerActivity::class.java)
+        .putExtra(TunerActivity.EXTRA_LIST, listJson)
+        .putExtra(TunerActivity.EXTRA_INDEX, index)
+        .putExtra(TunerActivity.EXTRA_LABELS, labelsJson))
+    }
   }
+
+  /** The small live picture on the Live TV page (Preview.kt). */
+  @JavascriptInterface
+  fun previewShow(json: String) = ui { Preview.show(act, JSONObject(json)) }
+  @JavascriptInterface
+  fun previewHide() = ui { Preview.hide() }
 
   @JavascriptInterface
   fun pipStart(json: String): String {

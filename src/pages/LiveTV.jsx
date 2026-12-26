@@ -1,9 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Circle, CircleDot, EyeOff, FolderHeart, Heart, LoaderCircle, PictureInPicture2, Play, Radio, SatelliteDish, Search, TvMinimal, X } from "lucide-react";
+import { CheckCircle2, Circle, CircleDot, EyeOff, FolderHeart, Heart, History, LoaderCircle, PictureInPicture2, Play, Radio, Search, TvMinimal, X } from "lucide-react";
 import TextEntry from "../components/TextEntry";
 import Sheet from "../components/Sheet";
 import Page from "../components/Page";
-import GuideList from "../layouts/GuideList";
+import ChannelInfo from "../layouts/ChannelInfo";
+import ChannelList from "../layouts/ChannelList";
+import { usePrograms } from "../layouts/useHomeTv";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
@@ -17,8 +19,9 @@ import { keyLabel, useRemote } from "../lib/remote";
 import { useI18n } from "../lib/settings-store";
 
 // Hold OK (TV remote) / Y (controller) on a channel: what to do with it.
-function ChannelMenu({ ch, now, isFav, custom, onPlay, onFav, onPip, onRecord, onHide, onCategory, onClose }) {
+function ChannelMenu({ ch, isFav, custom, onPlay, onFav, onPip, onRecord, onHide, onCategory, onClose }) {
   const { t, locale } = useI18n();
+  const now = usePrograms([ch])[ch.tuner?.id];
   const [cats, setCats] = useState(false); // choosing one of your categories
   const canRecord = isTauri() && !isAndroid();
   const item = (key, Icon, label, act, def) => (
@@ -72,47 +75,8 @@ function ChannelMenu({ ch, now, isFav, custom, onPlay, onFav, onPip, onRecord, o
   );
 }
 
-function ChannelCard({ ch, now, onOpen, isDefault, isFav, onFav, onPip }) {
-  const { t } = useI18n();
-  return (
-    <button
-      data-nav
-      data-nav-default={isDefault || undefined}
-      data-channel
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "y" || e.key === "Y") {
-          e.preventDefault();
-          onFav();
-        } else if ((e.key === "x" || e.key === "X") && onPip && !ch.tuner) {
-          e.preventDefault();
-          onPip();
-        }
-      }}
-      className="group glass relative flex flex-col items-stretch overflow-hidden rounded-[1.1rem] text-start transition-transform duration-200 focus:z-10 focus:scale-[1.07] focus:ring-[0.2rem] focus:ring-ink"
-    >
-      <div className={`flex h-[7.5rem] items-center justify-center px-[1rem] ${ch.light ? "bg-white/85" : "bg-black/25"}`}>
-        {ch.logo ? (
-          <img src={ch.logo} alt="" loading="lazy" className="max-h-[5.5rem] max-w-[85%] object-contain" onError={(e) => (e.currentTarget.style.display = "none")} />
-        ) : ch.radio ? (
-          <Radio className="h-[2.4rem] w-[2.4rem] text-ink-faint" />
-        ) : (
-          <TvMinimal className="h-[2.4rem] w-[2.4rem] text-ink-faint" />
-        )}
-      </div>
-      <div className="px-[0.9rem] py-[0.6rem]">
-        <div className="truncate text-[1rem] font-semibold">{ch.name}</div>
-        <div className="truncate text-[0.8rem] text-ink-faint">{now?.now ? `${ch.number ? ch.number + " · " : ""}${now.now}` : ch.tuner ? (ch.number ? `${ch.number} · ${t("Satellite")}` : t("Satellite")) : ch.group ? t(ch.group) : " "}</div>
-      </div>
-      {isFav && <Heart className="absolute end-[0.6rem] top-[0.6rem] h-[1.1rem] w-[1.1rem] fill-red-400 text-red-400" />}
-    </button>
-  );
-}
-
 // What hides a chip: "kids" for both the satellite's and the internet's Kids (null: always shown).
 const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
-
-const FIRST_CARDS = 48;
 
 function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   const { t, lang } = useI18n();
@@ -193,6 +157,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           [SOURCES.find((x) => x.id === "kids"), { id: "kidsquran", label: "Qur'an & Sunnah", channels: OFFICIAL.filter((c) => c.group === "Islamic") }]
         : [
             { id: "fav", label: "Favourites" },
+            { id: "recent", label: "Recent" },
             ...mySources,
             ...(show === "sat" ? [] : [SOURCES[0]]), // official channels
             ...satSources,
@@ -211,7 +176,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
 
   const key = source.id || source.url;
   useEffect(() => {
-    if (source.id === "fav") return;
+    if (source.id === "fav" || source.id === "recent") return;
     let cancelled = false;
     loadSource(source)
       .then((channels) => !cancelled && setLoaded({ key, status: "ok", channels }))
@@ -220,9 +185,15 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       cancelled = true;
     };
   }, [key, source]);
+  // Kept channels as the dish has them today (number, name); one that's gone isn't shown.
+  const mineNow = useMemo(() => {
+    const now = new Map(satChannels.map((c) => [c.url, c]));
+    const pick = (list) => (list || []).filter((c) => !c.web).map((c) => now.get(c.url) || (c.tuner && satChannels.length ? null : c)).filter(Boolean);
+    return { fav: pick(iptv.favorites), recent: pick(iptv.recent) };
+  }, [satChannels, iptv.favorites, iptv.recent]);
   const state =
-    source.id === "fav"
-      ? { status: "ok", channels: (iptv.favorites || []).filter((c) => !c.web) }
+    source.id === "fav" || source.id === "recent"
+      ? { status: "ok", channels: mineNow[source.id] }
       : loaded.key === key
         ? loaded
         : { status: "loading", channels: [] };
@@ -239,12 +210,14 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   }, [notice]);
 
   // Switch lists a moment after a chip is focused, so passing over chips is smooth.
-  const chooseSource = (id) => {
+  // enter: OK on one goes on to its channels.
+  const chooseSource = (id, enter = false) => {
     clearTimeout(sourceTimer.current);
     sourceTimer.current = setTimeout(() => {
       setSourceId(id);
       if (!kids) update({ iptv: { source: id, v13: true } });
-    }, 250);
+      if (enter) setTimeout(() => focusEl(document.querySelector("[data-main] [data-channel][data-nav-default]")), 80);
+    }, enter ? 0 : 250);
   };
 
   // Search: this list plus the official channels, favourites and the big free lists.
@@ -274,7 +247,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
   // Internet lists: without the test and hidden channels (the dish's are done already).
   const tidy = useCallback((list) => (kids ? list : visible(list, { hiddenChannels: iptv.hiddenChannels, noTest: iptv.noTest, skipDead: false })), [kids, iptv.hiddenChannels, iptv.noTest]);
   const channels = useMemo(() => tidy(results || state.channels), [tidy, results, state.channels]);
-  const favUrls = new Set((iptv.favorites || []).map((c) => c.url));
+  const favUrls = useMemo(() => new Set((iptv.favorites || []).map((c) => c.url)), [iptv.favorites]);
   const current = playing !== null ? channels[playing] : null;
 
   const toggleFav = useCallback(
@@ -348,16 +321,6 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     [satChannels, sources, iptv.favorites, iptv.skipDead, onPlayingChange, t],
   );
 
-  // What's on now, for the satellite cards on screen (when the broadcaster sends it).
-  const [programs, setPrograms] = useState({});
-  useEffect(() => {
-    if (!hasTuner()) return;
-    const off = listen("tv-programs", (p) => setPrograms((old) => ({ ...old, ...p })));
-    return () => {
-      off.then((f) => f());
-    };
-  }, []);
-
   // Number keys: straight to that satellite channel, like on a receiver.
   const [digits, setDigits] = useState("");
   useEffect(() => {
@@ -381,23 +344,6 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     return () => clearTimeout(id);
   }, [digits, satChannels, playDish, t]);
 
-  // Cards are added as you go down: hundreds at once freeze a TV for seconds.
-  const listKey = `${key}|${query}`;
-  const [grown, setGrown] = useState({ list: "", n: FIRST_CARDS });
-  const cardCount = grown.list === listKey ? grown.n : FIRST_CARDS;
-  const growTo = (n) => {
-    if (n > cardCount && cardCount < channels.length) setGrown({ list: listKey, n: Math.min(channels.length, n) });
-  };
-
-  const shownIds = useMemo(() => channels.slice(0, cardCount).filter((c) => c.tuner && !c.radio).map((c) => c.tuner.id).join(","), [channels, cardCount]);
-  useEffect(() => {
-    if (!shownIds || !android().tvPrograms) return;
-    const ask = () => !document.hidden && android().tvPrograms(`[${shownIds}]`);
-    ask();
-    const id = setInterval(ask, 5 * 60000);
-    return () => clearInterval(id);
-  }, [shownIds]);
-
   // Blue: hide a channel. Asked twice, so a slip doesn't lose one.
   const hideAsked = useRef({ key: "", at: 0 });
   const hide = (ch, sure = false) => {
@@ -411,17 +357,13 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     setNotice(t("“{name}” is hidden. Bring it back in Settings → Live TV.", { name: ch.name }));
     // The next channel takes its place.
     const at = channels.indexOf(ch);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const cards = document.querySelectorAll("[data-main] [data-channel]");
-      focusEl(cards[Math.min(at, cards.length - 1)] || document.querySelector("[data-main] [data-source-active]"));
-    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => (channels.length > 1 ? listCtl.current?.go(at) : focusEl(document.querySelector("[data-main] [data-source-active]")))));
   };
   const favNotice = (ch) => {
     toggleFav(ch);
     setNotice(favUrls.has(ch.url) ? t("{name} removed from favourites", { name: ch.name }) : t("{name} added to favourites", { name: ch.name }));
   };
-  const remote = useRemote();
-  const colours = isAndroid() && remote.color && !kids;
+  useRemote(); // the names of the buttons follow the remote in use
 
   const open = (i) => {
     // A satellite channel: the TV's own tuner.
@@ -447,10 +389,37 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     [player, channels, playInMpv, t],
   );
 
-  // Back from the channel grid goes to the list chips first.
-  const grid = useRef(null);
+  const infoCtl = useRef(null);
+  const listCtl = useRef(null);
+  const onAt = useCallback((ch) => infoCtl.current?.set(ch), []);
+  const openRef = useRef(open);
   useLayoutEffect(() => {
-    const el = grid.current;
+    openRef.current = open;
+  });
+  const onOpen = useCallback((i) => openRef.current(i), []);
+  // The buttons that do something with the highlighted channel.
+  const onKey = (e, ch, i) => {
+    const k = e.key;
+    if (/^[yY]$/.test(k)) {
+      e.preventDefault();
+      if (holdMenu) setMenuFor(i);
+      else favNotice(ch);
+    } else if (/^[xX]$/.test(k) && !ch.tuner && isTauri()) {
+      e.preventDefault();
+      togglePip(ch);
+    } else if (/^Color/.test(k) && !kids) {
+      // The coloured buttons work on the channel (elsewhere they open pages).
+      e.preventDefault();
+      if (k === "ColorRed") favNotice(ch);
+      else if (k === "ColorGreen") setTyping(true);
+      else if (k === "ColorYellow") setMenuFor(i);
+      else hide(ch);
+    }
+  };
+  // Back from the channels goes to the categories first.
+  const listBox = useRef(null);
+  useLayoutEffect(() => {
+    const el = listBox.current;
     if (!el) return;
     const onBack = (e) => {
       e.preventDefault();
@@ -459,195 +428,99 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     el.addEventListener("nav-back", onBack);
     return () => el.removeEventListener("nav-back", onBack);
   });
+  const empty = status === "ok" && channels.length === 0;
+  const ITEM = "focus-row flex w-full items-center gap-[0.8rem] rounded-[0.9rem] px-[1.1rem] py-[0.72rem] text-start text-[1.25rem] font-semibold";
 
   return (
-    <div data-keep={query || playing !== null || menuFor !== null ? "no" : undefined} className="flex h-full flex-col pb-[2rem] ps-[9rem] pe-[4rem] pt-[3.5rem]">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="text-[2.6rem] font-bold tracking-tight">{t("Live TV")}</h1>
-          <p className="mt-[0.3rem] text-[1.1rem] text-ink-dim">
-            {source.sat
-              ? t("From your satellite dish, through the TV's own tuner. ▲ ▼ change channel while watching.")
-              : source.id === "official"
-              ? t("Live streams straight from the broadcasters. ▲ ▼ change channel while watching.")
-              : t("Free channels from around the world. Some may be offline at times.")}
-          </p>
+    <div data-keep={query || playing !== null || menuFor !== null ? "no" : undefined} className="flex h-full gap-[2.4rem] pb-[2.4rem] ps-[9rem] pe-[3.4rem] pt-[3.5rem]">
+      {/* The channels come first for the highlight; the order on screen is set by "order". */}
+      <div ref={listBox} data-nav-trap="y" data-nav-enter className="order-2 flex min-w-0 flex-1 flex-col">
+        <div className="flex h-[3.4rem] shrink-0 items-center justify-between gap-[1.4rem] px-[1.7rem] text-[1.15rem] text-ink-dim">
+          <span dir="auto" data-notice={notice ? "" : undefined} className={`truncate ${notice ? "font-semibold text-accent" : ""}`}>{notice || (query ? `“${query}”` : t(source.label || source.name))}</span>
+          {(status === "ok" || query) && channels.length > 0 && <span className="tabular shrink-0">{channels.length}</span>}
         </div>
-        {(status === "ok" || query) && <div className="text-[1.05rem] text-ink-faint">{t("{n} channels", { n: channels.length })}</div>}
+        <div className="mt-[0.6rem] min-h-0 flex-1">
+          {status === "loading" && (
+            <div className="flex items-center gap-[0.8rem] px-[1.7rem] text-[1.2rem] text-ink-dim">
+              <LoaderCircle className="h-[1.6rem] w-[1.6rem] animate-spin" /> {t("Loading channels…")}
+            </div>
+          )}
+          {status === "error" && <div className="px-[1.7rem] text-[1.2rem] text-ink-dim">{t("Couldn't load channels. Check the internet connection.")}</div>}
+          {empty && !query && source.satStatus && (
+            <div className="max-w-[56rem] px-[1.7rem] text-[1.2rem] leading-relaxed text-ink-dim">
+              <p>{source.satStatus === "permission" ? t("Allow YousufOS to read the TV's channel list to show the satellite channels here.") : t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}</p>
+              <button data-nav data-nav-default onClick={() => (source.satStatus === "permission" ? android().tvPermission() : android().tvSetup())} className="focus-row mt-[1rem] rounded-full bg-accent px-[1.6rem] py-[0.7rem] text-[1.1rem] font-semibold text-on-accent">
+                {source.satStatus === "permission" ? t("Allow") : t("Scan for channels")}
+              </button>
+            </div>
+          )}
+          {empty && (query || !source.satStatus) && (
+            <div className="px-[1.7rem] text-[1.2rem] leading-relaxed text-ink-dim">
+              {query
+                ? t("No channels match “{q}”.", { q: query })
+                : source.id === "fav"
+                  ? t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", { key: keyLabel("y", t) })
+                  : source.id === "recent"
+                    ? t("The channels you watch show up here.")
+                    : t("No channels found.")}
+            </div>
+          )}
+          {status === "ok" && channels.length > 0 && <ChannelList key={`${key}|${query}`} channels={channels} favs={favUrls} listRef={listCtl} onAt={onAt} onOpen={onOpen} onKey={onKey} />}
+        </div>
       </div>
 
-      {/* Many chips (countries, languages): one row that scrolls sideways. */}
-      <div className={`mt-[1.4rem] flex gap-[0.6rem] ${sources.length > 16 ? "no-scrollbar -mx-[0.6rem] overflow-x-auto px-[0.6rem] py-[0.5rem] [&>*]:shrink-0" : "flex-wrap"}`}>
-        <button
-          data-nav
-          onClick={() => setTyping(true)}
-          className={`focus-row flex items-center gap-[0.5rem] rounded-full px-[1.3rem] py-[0.6rem] text-[1.05rem] font-semibold ${query ? "bg-accent text-on-accent" : "glass text-ink-dim"}`}
-        >
-          <Search className="h-[1.1rem] w-[1.1rem]" />
-          {query ? `“${query}”` : t("Search")}
-        </button>
-        {query && (
-          <button data-nav onClick={() => setQuery("")} aria-label={t("Clear search")} className="focus-row flex items-center rounded-full px-[0.9rem] py-[0.6rem] glass text-ink-dim">
-            <X className="h-[1.1rem] w-[1.1rem]" />
+      <div data-nav-trap="y" data-nav-enter className="order-1 flex w-[18.5rem] shrink-0 flex-col">
+        <h1 className="h-[3.4rem] shrink-0 px-[1.1rem] text-[2.4rem] font-bold leading-[3.2rem] tracking-tight">{t("Live TV")}</h1>
+        <div className="no-scrollbar mt-[0.6rem] min-h-0 flex-1 space-y-[0.15rem] overflow-y-auto">
+          <button data-nav onClick={() => setTyping(true)} className={`${ITEM} ${query ? "bg-accent/20 text-accent" : "text-ink-dim"}`}>
+            <Search className="h-[1.3rem] w-[1.3rem] shrink-0" /><span dir="auto" className="truncate">{query || t("Search")}</span>
           </button>
-        )}
-        {sources.map((s) => {
-          const id = s.id || s.url;
-          const active = id === sourceId;
-          return (
-            <button
-              key={id}
-              data-nav
-              data-source-active={(active && !query) || undefined}
-              data-nav-default={(active && status !== "ok") || (active && channels.length === 0) || undefined}
-              onFocus={() => {
-                if (query) return;
-                chooseSource(id);
-              }}
-              onClick={() => {
-                setQuery("");
-                chooseSource(id);
-              }}
-              onKeyDown={(e) => {
-                // Hold OK (Y): take this category out of the row.
-                if ((e.key !== "y" && e.key !== "Y") || !hideKey(s)) return;
-                e.preventDefault();
-                clearTimeout(sourceTimer.current);
-                update("iptv.hidden", (l = []) => [...new Set([...l, hideKey(s)])]);
-                setNotice(t("“{name}” is hidden. Bring it back in Settings → Live TV.", { name: t(s.label) }));
-                requestAnimationFrame(() => focusDefault());
-              }}
-              className={`focus-row flex items-center gap-[0.5rem] rounded-full px-[1.3rem] py-[0.6rem] text-[1.05rem] font-semibold ${active ? "bg-accent text-on-accent" : "glass text-ink-dim"}`}
-            >
-              {s.id === "fav" && <Heart className="h-[1.1rem] w-[1.1rem]" />}
-              {s.id === "official" && <Radio className="h-[1.1rem] w-[1.1rem]" />}
-              {s.mine && <FolderHeart className="h-[1.1rem] w-[1.1rem]" />}
-              {s.sat && <SatelliteDish className="h-[1.1rem] w-[1.1rem]" />}
-              {t(s.label)}
-            </button>
-          );
-        })}
-        {!kids && show !== "sat" && catalogStatus !== "ok" && (
-          <div className="flex items-center gap-[0.5rem] px-[0.8rem] py-[0.6rem] text-[1rem] text-ink-faint">
-            {catalogStatus === "loading" ? <LoaderCircle className="h-[1.1rem] w-[1.1rem] animate-spin" /> : null}
-            {catalogStatus === "loading" ? t("Loading channel lists…") : t("Couldn't load the channel lists. Check the internet connection.")}
-          </div>
-        )}
+          {query && <button data-nav onClick={() => setQuery("")} className={`${ITEM} text-ink-dim`}><X className="h-[1.3rem] w-[1.3rem] shrink-0" />{t("Clear search")}</button>}
+          {sources.map((s) => {
+            const id = s.id || s.url;
+            const active = id === sourceId;
+            const Icon = { fav: Heart, recent: History, official: Radio }[s.id] || (s.mine ? FolderHeart : null);
+            return (
+              <button
+                key={id}
+                data-nav
+                data-source-active={(active && !query) || undefined}
+                data-nav-default={(active && !query) || undefined}
+                onFocus={() => !query && chooseSource(id)}
+                onClick={() => {
+                  setQuery("");
+                  chooseSource(id, true);
+                }}
+                onKeyDown={(e) => {
+                  // Hold OK (Y): take this category out of the list.
+                  if ((e.key !== "y" && e.key !== "Y") || !hideKey(s)) return;
+                  e.preventDefault();
+                  clearTimeout(sourceTimer.current);
+                  update("iptv.hidden", (l = []) => [...new Set([...l, hideKey(s)])]);
+                  setNotice(t("“{name}” is hidden. Bring it back in Settings → Live TV.", { name: t(s.label) }));
+                  requestAnimationFrame(() => focusDefault());
+                }}
+                className={`${ITEM} ${active && !query ? "bg-accent/20 text-accent" : "text-ink-dim"}`}
+              >
+                {Icon && <Icon className="h-[1.3rem] w-[1.3rem] shrink-0" />}<span dir="auto" className="truncate">{t(s.label || s.name)}</span>
+              </button>
+            );
+          })}
+          {!kids && show !== "sat" && catalogStatus !== "ok" && (
+            <div className="flex items-center gap-[0.6rem] px-[1.1rem] py-[0.6rem] text-[1rem] text-ink-faint">
+              {catalogStatus === "loading" && <LoaderCircle className="h-[1.1rem] w-[1.1rem] shrink-0 animate-spin" />}
+              {catalogStatus === "loading" ? t("Loading channel lists…") : t("Couldn't load the channel lists. Check the internet connection.")}
+            </div>
+          )}
+        </div>
       </div>
 
-      {notice && <div className="mt-[1rem] rounded-[0.9rem] bg-black/70 px-[1.1rem] py-[0.7rem] text-[1.05rem] text-accent">{notice}</div>}
-
-      <div
-        ref={grid}
-        onFocus={(e) => {
-          if (!e.target.matches?.("[data-channel]")) return;
-          const at = [...grid.current.querySelectorAll("[data-channel]")].indexOf(e.target);
-          if (at > cardCount - 25) growTo(cardCount + 48);
-        }}
-        onScroll={(e) => {
-          const g = e.currentTarget;
-          if (g.scrollTop + g.clientHeight * 2 > g.scrollHeight) growTo(cardCount + 48);
-        }}
-        onKeyDown={(e) => {
-          if (e.defaultPrevented) return;
-          // The coloured buttons work on the channel (elsewhere they open pages).
-          const on = [...grid.current.querySelectorAll("[data-channel]")].indexOf(document.activeElement);
-          if (on >= 0 && !kids && /^Color/.test(e.key)) {
-            e.preventDefault();
-            if (e.key === "ColorRed") favNotice(channels[on]);
-            else if (e.key === "ColorGreen") setTyping(true);
-            else if (e.key === "ColorYellow") setMenuFor(on);
-            else hide(channels[on]);
-            return;
-          }
-          // P+ / P-: a screenful of channels up or down (elsewhere they switch pages).
-          if (e.key !== "PageUp" && e.key !== "PageDown") return;
-          const cards = [...grid.current.querySelectorAll("[data-channel]")];
-          const at = cards.indexOf(document.activeElement);
-          if (at < 0) return;
-          e.preventDefault();
-          focusEl(cards[Math.max(0, Math.min(cards.length - 1, at + (e.key === "PageDown" ? 18 : -18)))]);
-        }}
-        className="mt-[1.6rem] min-h-0 flex-1 overflow-y-auto px-[0.6rem] pb-[1rem] pt-[0.4rem]">
-        {status === "loading" && (
-          <div className="flex items-center gap-[0.8rem] text-[1.2rem] text-ink-dim">
-            <LoaderCircle className="h-[1.6rem] w-[1.6rem] animate-spin" /> {t("Loading channels…")}
-          </div>
-        )}
-        {status === "error" && <div className="text-[1.2rem] text-ink-dim">{t("Couldn't load channels. Check the internet connection.")}</div>}
-        {status === "ok" && channels.length === 0 && !query && source.satStatus && (
-          <div className="max-w-[56rem] text-[1.2rem] leading-relaxed text-ink-dim">
-            {source.satStatus === "permission" ? (
-              <>
-                <p>{t("Allow YousufOS to read the TV's channel list to show the satellite channels here.")}</p>
-                <button data-nav data-nav-default onClick={() => android().tvPermission()} className="focus-row mt-[1rem] rounded-full bg-accent px-[1.6rem] py-[0.7rem] text-[1.1rem] font-semibold text-on-accent">
-                  {t("Allow")}
-                </button>
-              </>
-            ) : (
-              <>
-                <p>{t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}</p>
-                <button data-nav data-nav-default onClick={() => android().tvSetup()} className="focus-row mt-[1rem] rounded-full bg-accent px-[1.6rem] py-[0.7rem] text-[1.1rem] font-semibold text-on-accent">
-                  {t("Scan for channels")}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {status === "ok" && channels.length === 0 && (query || !source.satStatus) && (
-          <div className="text-[1.2rem] text-ink-dim">
-            {query
-              ? t("No channels match “{q}”.", { q: query })
-              : source.id === "fav"
-                ? t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", { key: keyLabel("y", t) })
-                : t("No channels found.")}
-          </div>
-        )}
-        {iptv.view === "list" && status === "ok" && channels.length > 0 && (
-          <GuideList className="glass-strong h-full rounded-[1.4rem] py-[0.7rem]" channels={channels} favs={favUrls} clock24={settings.clock24} onPlay={(ch, i) => open(i)}
-            onKey={(e, ch, i) => {
-              if (e.key === "y" || e.key === "Y") {
-                e.preventDefault();
-                if (holdMenu) setMenuFor(i);
-                else favNotice(ch);
-              } else if ((e.key === "x" || e.key === "X") && !ch.tuner) {
-                e.preventDefault();
-                togglePip(ch);
-              }
-            }} />
-        )}
-        <div className="grid grid-cols-6 gap-[1.1rem]">
-          {(iptv.view === "list" ? [] : channels).slice(0, cardCount).map((ch, i) => (
-            <ChannelCard
-              key={ch.url}
-              ch={ch}
-              now={ch.tuner && programs[ch.tuner.id]}
-              isDefault={i === 0}
-              isFav={favUrls.has(ch.url)}
-              onFav={() => {
-                if (holdMenu) return setMenuFor(i);
-                favNotice(ch);
-              }}
-              onOpen={() => open(i)}
-              onPip={() => togglePip(ch)}
-            />
-          ))}
-        </div>
-        {status === "ok" && channels.length > 0 && iptv.view !== "list" && (
-          <div className="mt-[1.4rem] text-[0.95rem] text-ink-faint">
-            {holdMenu ? t("{key} on a channel: more options", { key: keyLabel("y", t) }) : t("{key} on a channel: add or remove a favourite", { key: keyLabel("y", t) })}
-            {isTauri() && " · " + t("{key}: small window", { key: keyLabel("x", t) })}
-          </div>
+      <div className={`order-3 w-[31rem] shrink-0 border-s ps-[2.4rem] pt-[0.4rem] ${empty ? "border-transparent" : "border-line"}`}>
+        {status === "ok" && channels.length > 0 && (
+          <ChannelInfo infoRef={infoCtl} preview={kids ? "off" : iptv.preview || "picture"} paused={paused} clock24={settings.clock24}
+            okLabel={`${keyLabel("ok", t)}: ${t("Watch")}`} holdLabel={`${keyLabel("y", t)}: ${holdMenu ? t("Options") : t("Favourite")}`} />
         )}
       </div>
-
-      {colours && status === "ok" && channels.length > 0 && (
-        <div className="flex items-center gap-[2rem] px-[0.6rem] pt-[0.7rem] text-[1.05rem] font-semibold text-ink-dim">
-          {[["#e05252", t("Favourite")], ["#4cb86a", t("Search")], ["#e8c23a", t("Options")], ["#4a90e2", t("Hide")]].map(([c, label]) => (
-            <span key={c} className="flex items-center gap-[0.6rem]"><i className="h-[0.7rem] w-[1.5rem] rounded-full" style={{ background: c }} />{label}</span>
-          ))}
-        </div>
-      )}
 
       {digits && <div className="glass-strong tabular fixed end-[3rem] top-[3rem] z-[70] rounded-[1.2rem] px-[2rem] py-[1rem] text-[3rem] font-bold text-accent">{digits}</div>}
 
@@ -661,7 +534,7 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
           onSave={(v) => {
             setQuery(v.trim());
             setTyping(false);
-            requestAnimationFrame(() => focusEl(document.querySelector("[data-main] [data-channel]")));
+            setTimeout(() => focusEl(document.querySelector("[data-main] [data-channel]")), 120);
           }}
           onClose={() => setTyping(false)}
         />
@@ -669,7 +542,6 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       {menuFor !== null && channels[menuFor] && (
         <ChannelMenu
           ch={channels[menuFor]}
-          now={channels[menuFor].tuner && programs[channels[menuFor].tuner.id]}
           custom={custom}
           onHide={() => {
             const ch = channels[menuFor];

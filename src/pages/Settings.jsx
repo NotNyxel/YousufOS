@@ -504,9 +504,11 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               options={[{ value: "smart", label: "Sorted" }, { value: "tv", label: "The TV's own" }]} />
           </>
         )}
-        <OptionRow label="Live TV shows channels as" value={settings.iptv.view || "cards"} onChange={(v) => update("iptv.view", v)}
-          hint={(settings.iptv.view || "cards") === "cards" ? "A wall of cards" : "A list with what's on now and next, like a receiver"}
-          options={[{ value: "cards", label: "Cards" }, { value: "list", label: "List" }]} />
+        {isAndroid() && (
+          <OptionRow label="Live preview in Live TV" value={settings.iptv.preview || "picture"} onChange={(v) => update("iptv.preview", v)}
+            hint="A small live picture of the highlighted channel, next to the list"
+            options={[{ value: "picture", label: "Picture only" }, { value: "sound", label: "With sound" }, { value: "off", label: "Off" }]} />
+        )}
         <OptionRow label="Sort the channel lists by" hint={{ type: "Kind of channel: News, Religious, Kids, Movies, Music…", country: "Country", language: "Language" }[settings.iptv.groupBy || "type"]}
           value={settings.iptv.groupBy || "type"} onChange={(v) => update("iptv.groupBy", v)}
           options={[{ value: "type", label: "Type" }, { value: "country", label: "Country" }, { value: "language", label: "Language" }]} />

@@ -287,6 +287,7 @@ nav[data-sidebar]:focus-within .side-label {
 [data-layout="cinema"] .focus-row:focus { transform: scale(1.04); }
 [data-layout="cinema"] [data-settings-section].focus-row:focus,
 [data-layout="cinema"] [data-adjust].focus-row:focus { transform: scale(1.012); }
+[data-layout] [data-channels] .focus-row:focus { transform: none; }
 .shade { position: fixed; inset: 0; z-index: -1; background: color-mix(in srgb, var(--canvas) 78%, transparent); opacity: 0; transition: opacity 260ms ease-out; }
 .shade.on { opacity: 1; }
 

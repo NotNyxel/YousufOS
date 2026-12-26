@@ -2,7 +2,7 @@
 // that need its state (settings, apps, channels, Jellyfin...). The Rust web
 // server forwards them as "admin-call" events.
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { invoke, isTauri, listen, playExternal } from "./platform";
+import { invoke, isAndroid, isTauri, listen, playExternal } from "./platform";
 import { quickChannels, allChannels, matchChannels } from "./channels";
 import { makeBackup, backupName, readBackup } from "./backup";
 import { checkUpdate, installUpdate, CURRENT } from "./updates";
@@ -22,7 +22,7 @@ export function settingsSchema(s, t) {
       items: [
         { key: "layout", label: t("Layout"), type: "select", value: s.layout || "classic", options: LAYOUTS.map((l) => [l.id, t(l.label)]) },
         { key: "theme", label: t("Theme"), type: "select", value: s.theme, options: Object.entries(THEMES).map(([id, x]) => [id, t(x.label)]) },
-        { key: "iptv.view", label: t("Live TV shows channels as"), type: "select", value: s.iptv?.view || "cards", options: [["cards", t("Cards")], ["list", t("List")]] },
+        ...(isAndroid() ? [{ key: "iptv.preview", label: t("Live preview in Live TV"), type: "select", value: s.iptv?.preview || "picture", options: [["picture", t("Picture only")], ["sound", t("With sound")], ["off", t("Off")]] }] : []),
         { key: "jellyfin.homeRow", label: t("Jellyfin “Continue watching” on Home"), type: "toggle", value: s.jellyfin?.homeRow !== false },
         { key: "news.enabled", label: t("News ticker"), type: "toggle", value: !!s.news?.enabled },
         { key: "showWeather", label: t("Weather"), type: "toggle", value: s.showWeather !== false },
