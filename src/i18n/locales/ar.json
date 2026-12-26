@@ -1759,5 +1759,7 @@
   "Live preview in Live TV": "معاينة مباشرة في البث المباشر",
   "A small live picture of the highlighted channel, next to the list": "صورة مباشرة صغيرة للقناة المحددة بجانب القائمة",
   "Picture only": "صورة فقط",
-  "With sound": "مع الصوت"
+  "With sound": "مع الصوت",
+  "Fast Live TV": "البث المباشر السريع",
+  "The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page.": "تعمل قائمة القنوات كتطبيق تلفاز مستقل، وتكبر الصورة الصغيرة لتصبح القناة. عند الإيقاف: الصفحة القديمة."
 }

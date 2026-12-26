@@ -22,8 +22,6 @@ export function settingsSchema(s, t) {
       items: [
         { key: "layout", label: t("Layout"), type: "select", value: s.layout || "classic", options: LAYOUTS.map((l) => [l.id, t(l.label)]) },
         { key: "theme", label: t("Theme"), type: "select", value: s.theme, options: Object.entries(THEMES).map(([id, x]) => [id, t(x.label)]) },
-        "Fast Live TV": "البث المباشر السريع",
-        "The channel list runs as a TV app of its own, and the small picture grows into the channel. Off: the older page.": "تعمل قائمة القنوات كتطبيق تلفاز مستقل، وتكبر الصورة الصغيرة لتصبح القناة. عند الإيقاف: الصفحة القديمة.",
         ...(isAndroid() ? [{ key: "iptv.preview", label: t("Live preview in Live TV"), type: "select", value: s.iptv?.preview || "picture", options: [["picture", t("Picture only")], ["sound", t("With sound")], ["off", t("Off")]] }] : []),
         { key: "jellyfin.homeRow", label: t("Jellyfin “Continue watching” on Home"), type: "toggle", value: s.jellyfin?.homeRow !== false },
         { key: "news.enabled", label: t("News ticker"), type: "toggle", value: !!s.news?.enabled },
