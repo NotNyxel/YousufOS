@@ -285,13 +285,17 @@ class PlayerActivity : ComponentActivity() {
     }
     p.favourites = favs
     val simple = req.optBoolean("big")
-    p.build(listOf(ChannelPanel.Group(word("list", word("channels", "Channels")), items)), if (simple) 1.5f else 1f, if (simple) emptyList() else listOf(
-      0xFFE05252.toInt() to word("fav", "Favourite"), 0xFF4CB86A.toInt() to word("subs", "Subtitles"), 0xFFE8C23A.toInt() to word("sound", "Sound"),
+    val all = ChannelPanel.Group(word("list", word("channels", "Channels")), items)
+    p.arabic = req.optJSONObject("words")?.optString("lang") == "ar"
+    p.build(listOf(all), if (simple) 1.5f else 1f, listOf(
+      0xFFE05252.toInt() to word("fav", "Favourite"), 0xFF4CB86A.toInt() to word("search", "Search"), 0xFFE8C23A.toInt() to word("sound", "Sound"),
     ))
+    p.searchIn(all, word("search", "Search"), word("none", "No channels found."))
     p.show("", channels.optJSONObject(channel)?.optString("url") ?: "")
   }
 
   private fun colour(code: Int): Boolean {
+    if (code != KeyEvent.KEYCODE_PROG_GREEN && panel?.searching == true && panel?.selected == null) return true
     when (code) {
       KeyEvent.KEYCODE_PROG_RED -> {
         val url = (if (panel?.open == true) panel?.selected?.key else null) ?: channels.optJSONObject(channel)?.optString("url") ?: return true
@@ -301,7 +305,7 @@ class PlayerActivity : ComponentActivity() {
           Bridge.emit("player-fav", JSONObject().put("url", url).toString())
         }
       }
-      KeyEvent.KEYCODE_PROG_GREEN -> nextTrack(C.TRACK_TYPE_TEXT)
+      KeyEvent.KEYCODE_PROG_GREEN -> if (panel?.open == true) panel?.search() else nextTrack(C.TRACK_TYPE_TEXT)
       KeyEvent.KEYCODE_PROG_YELLOW -> nextTrack(C.TRACK_TYPE_AUDIO)
       else -> return false
     }

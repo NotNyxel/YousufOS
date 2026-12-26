@@ -42,11 +42,14 @@ export function tunerChannels() {
 }
 
 /** The internet player's channel menu, in the interface's language. */
-export const playerWords = (t, label) => ({ list: label || t("Channels"), fav: t("Favourite"), subs: t("Subtitles"), sound: t("Sound") });
+export const playerWords = (t, label) => ({ list: label || t("Channels"), fav: t("Favourite"), subs: t("Subtitles"), sound: t("Sound"), search: t("Search"), none: t("No channels found."), lang: document.documentElement.lang });
 
 const dish = (c) => ({ id: c.tuner.id, input: c.tuner.input, number: c.number || "", name: c.name, radio: !!c.radio });
 const words = (t) => ({
   allLabel: t("Satellite"),
+  lang: document.documentElement.lang,
+  search: t("Search"),
+  none: t("No channels found."),
   fav: t("Favourite"),
   subs: t("Subtitles"),
   sound: t("Sound"),
@@ -117,9 +120,9 @@ export const browseList = (id, channels, text = "", action = "") => android().tv
  * Plays channels[index] with the TV's tuner; Up/Down move through the same list.
  * every: all channels (typing a number, the menu); groups: [{label, channels}] for
  * the menu's categories; label: this list's name; favs: favourite links;
- * big: Simple mode; skip: go past channels that don't play; check: try them all.
+ * big: Simple mode; full: with the whole menu even so ("All channels"); skip: go past channels that don't play; check: try them all.
  */
-export function playTuner(channels, index, t, { every = [], groups = [], label = "", favs = [], big = false, skip = true, check = false } = {}) {
+export function playTuner(channels, index, t, { every = [], groups = [], label = "", favs = [], big = false, full = false, skip = true, check = false } = {}) {
   const list = [];
   let start = 0;
   channels.forEach((c, i) => {
@@ -130,6 +133,7 @@ export function playTuner(channels, index, t, { every = [], groups = [], label =
   if (!list.length) return false;
   const labels = {
     big, // Simple mode: larger names
+    full, // ...with every category and button all the same
     skip,
     check,
     list: label || t("Channels"),

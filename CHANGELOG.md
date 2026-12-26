@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 3.2.1 · 26 December 2026
+
+- **Search in the OK menu** (Android TV): the green button. Letters appear beside the list and channels are found while you type, in English or Arabic, or by number with the remote's number keys. Left goes to the channels, OK opens one. It works for the dish and for internet channels. With the menu closed, green still changes subtitles, and so does the subtitles button.
+- **Simple mode, All channels**: OK opens the whole menu, with the categories, your favourites and every coloured button. In Simple mode's other kinds of channel the menu stays one list, with favourite, search and sound.
+
 ## 3.2.0 · 26 December 2026
 
 **No sound on satellite channels**, most likely because of 3.1.0: its silent preview could leave the TV's tuner muted for whatever opened it next. The sound is now switched back on whenever the preview lets go, and for every channel that opens.

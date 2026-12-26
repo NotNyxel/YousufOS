@@ -154,6 +154,8 @@ class TunerActivity : ComponentActivity() {
       if (c.key != current()?.let { Browse.key(it) }) {
         previous = current()
         list = JSONArray(g.items.map { it.json })
+        this@TunerActivity.words = null
+        if (listLabel != g.label) panelReady = false
         listLabel = g.label
         index = g.items.indexOf(c).coerceAtLeast(0)
         direction = 0
@@ -560,7 +562,8 @@ class TunerActivity : ComponentActivity() {
   private var panelReady = false
   private fun buildPanel() {
     panelReady = true
-    val simple = labels.optBoolean("big")
+    // Simple mode keeps it to one list, except in "All channels".
+    val simple = labels.optBoolean("big") && !labels.optBoolean("full")
     val every = try { JSONArray(all) } catch (_: Exception) { JSONArray() }
     val byId = HashMap<Long, ChannelPanel.Item>()
     for (k in 0 until every.length()) every.getJSONObject(k).let { byId[it.optLong("id")] = item(it) }
@@ -576,9 +579,13 @@ class TunerActivity : ComponentActivity() {
     }
     // The list being watched, if it isn't one of the categories (search, favourites...).
     if (gs.none { it.label == listLabel }) gs.add(0, ChannelPanel.Group(listLabel, here))
-    panel.build(gs, textScale, if (simple) emptyList() else listOf(
-      0xFFE05252.toInt() to label("fav"), 0xFF4CB86A.toInt() to label("subs"), 0xFFE8C23A.toInt() to label("sound"), 0xFF4A90E2.toInt() to label("hide"),
-    ))
+    panel.arabic = labels.optString("lang") == "ar"
+    panel.build(gs, textScale, listOf(
+      0xFFE05252.toInt() to label("fav"), 0xFF4CB86A.toInt() to label("search"), 0xFFE8C23A.toInt() to label("sound"),
+    ) + if (simple) emptyList() else listOf(0xFF4A90E2.toInt() to label("hide")))
+    // Search looks through the dish, and an internet list being watched.
+    val mine = byId.values.mapTo(HashSet()) { it.key }
+    panel.searchIn(ChannelPanel.Group(labels.optString("allLabel"), (0 until every.length()).mapNotNull { byId[every.getJSONObject(it).optLong("id")] } + here.filter { it.key !in mine }), label("search"), label("none"))
   }
 
   // ------------------------------------------------------------- channels that don't play
@@ -688,7 +695,7 @@ class TunerActivity : ComponentActivity() {
     "no_number" to "There's no channel {n}",
     "blocked" to "Blocked by the TV's parental controls.",
     "failed" to "Couldn't open the TV's tuner.",
-    "fav" to "Favourite", "subs" to "Subtitles", "sound" to "Sound", "hide" to "Hide",
+    "search" to "Search", "none" to "No channels found.", "fav" to "Favourite", "subs" to "Subtitles", "sound" to "Sound", "hide" to "Hide",
     "hide_again" to "Press blue again to hide", "hidden" to "Hidden:", "checking" to "Checking channels", "next" to "Next",
   )
   private fun label(key: String): String = labels.optString(key).ifEmpty { defaults[key] ?: key }
@@ -741,7 +748,7 @@ class TunerActivity : ComponentActivity() {
   private val hidePanel = Runnable { closePanel() }
   private fun restartPanelTimer() {
     handler.removeCallbacks(hidePanel)
-    handler.postDelayed(hidePanel, 20000)
+    handler.postDelayed(hidePanel, if (panel.searching) 90000 else 20000)
   }
 
   // ------------------------------------------------------------- subtitles, sound
@@ -860,6 +867,11 @@ class TunerActivity : ComponentActivity() {
 
   /** The coloured buttons: on the highlighted channel in the menu, or the one being watched. */
   private fun colour(code: Int) {
+    if (code == KeyEvent.KEYCODE_PROG_GREEN && panel.open) {
+      panel.search()
+      return restartPanelTimer()
+    }
+    if (panel.searching && panel.selected == null) return
     val c = (if (panel.open) panel.selected else null) ?: current()?.let { item(it) } ?: return
     when (code) {
       KeyEvent.KEYCODE_PROG_RED -> {
@@ -871,7 +883,7 @@ class TunerActivity : ComponentActivity() {
       KeyEvent.KEYCODE_PROG_GREEN -> nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE)
       KeyEvent.KEYCODE_PROG_YELLOW -> nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO)
       // Not in Simple mode: a channel gone by accident is hard to explain.
-      KeyEvent.KEYCODE_PROG_BLUE -> if (!labels.optBoolean("big")) hideChannel(c)
+      KeyEvent.KEYCODE_PROG_BLUE -> if (!labels.optBoolean("big") || labels.optBoolean("full")) hideChannel(c)
     }
   }
 

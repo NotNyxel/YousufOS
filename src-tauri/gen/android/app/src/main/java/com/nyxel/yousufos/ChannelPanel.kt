@@ -22,7 +22,8 @@ import org.json.JSONObject
 /**
  * The menu over a channel (OK): the channels of one category with what's on
  * now, Left / Right for the other categories, and what the coloured buttons
- * do along the bottom. Used by the satellite tuner and the internet player.
+ * do along the bottom. Green searches: letters beside the list, which shows
+ * what matches while typing. Used by the satellite tuner and the internet player.
  */
 @SuppressLint("ViewConstructor")
 class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
@@ -30,6 +31,8 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   class Group(val label: String, val items: List<Item>)
 
   var onPick: (Group, Item) -> Unit = { _, _ -> }
+  /** The letters start in Arabic. */
+  var arabic = false
   var favourites: MutableSet<String> = HashSet()
   private var groups: List<Group> = emptyList()
   private var group = 0
@@ -59,7 +62,10 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   // The highlighted row. Kept here, not in the ListView, whose own selection
   // disappears when Android thinks the screen is being touched.
   private var cursor = 0
-  val selected: Item? get() = groups.getOrNull(group)?.items?.getOrNull(cursor)
+  /** What the list shows: a category, or what was found. */
+  private val shown: List<Item> get() = found ?: groups.getOrNull(group)?.items ?: emptyList()
+  /** While typing, the coloured buttons have no channel to act on. */
+  val selected: Item? get() = if (searching && grid.active) null else shown.getOrNull(cursor)
 
   private fun moveTo(i: Int) {
     cursor = i
@@ -71,10 +77,96 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
     visibility = View.GONE
   }
 
+  // ------------------------------------------------------------- search
+  private var found: List<Item>? = null
+  private var typed = ""
+  /** Everything a search looks through; picked from there, Up and Down go on in it. */
+  private var pool = Group("", emptyList())
+  private var names: List<String> = emptyList()
+  private var words = Pair("Search", "Nothing found")
+  private lateinit var card: LinearLayout
+  private lateinit var grid: KeyGrid
+  private lateinit var gridCard: LinearLayout
+  val searching: Boolean get() = open && found != null
+
+  fun searchIn(pool: Group, search: String, none: String) {
+    this.pool = pool
+    names = emptyList()
+    words = Pair(search, none)
+  }
+
+  fun search() {
+    if (pool.items.isEmpty() || searching) return
+    typed = ""
+    found = emptyList()
+    gridCard.visibility = View.VISIBLE
+    grid.active = true
+    look()
+  }
+
+  private fun endSearch() {
+    if (found == null) return
+    found = null
+    gridCard.visibility = View.GONE
+  }
+
+  private fun look() {
+    if (names.size != pool.items.size) names = pool.items.map { Find.plain(it.name) }
+    val q = Find.plain(typed)
+    found = if (q.isEmpty()) pool.items else pool.items.indices.map { it to Find.score(q, names[it], pool.items[it].number) }
+      .filter { it.second > 0 }.sortedByDescending { it.second }.map { pool.items[it.first] }
+    title.text = if (typed.isEmpty()) words.first + "…" else if (shown.isEmpty()) words.second.trimEnd('.') + "  “" + typed + "”" else typed
+    count.text = "${shown.size}"
+    left.visibility = View.INVISIBLE
+    right.visibility = View.INVISIBLE
+    moveTo(0)
+    loadNow()
+  }
+
+  private fun searchKey(e: KeyEvent): Boolean {
+    val down = e.action == KeyEvent.ACTION_DOWN
+    val code = e.keyCode
+    if (down && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+      if (e.repeatCount == 0) { typed += "${code - KeyEvent.KEYCODE_0}"; look() }
+      return true
+    }
+    if (code == KeyEvent.KEYCODE_DEL) {
+      if (down) { typed = typed.dropLast(1); look() }
+      return true
+    }
+    if (isBack(code)) {
+      if (!down) {
+        // One step at a time: the channels, the letters, the menu.
+        if (!grid.active) { grid.active = true; rows.notifyDataSetChanged() } else { endSearch(); showGroup(group, playing) }
+      }
+      return true
+    }
+    if (!grid.active) {
+      if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+        if (down) { grid.active = true; rows.notifyDataSetChanged() }
+        return true
+      }
+      return code == KeyEvent.KEYCODE_DPAD_LEFT
+    }
+    if (isOk(code)) {
+      if (down) { okDown = true } else if (okDown) { okDown = false; grid.press() }
+      return true
+    }
+    if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_PAGE_UP || code == KeyEvent.KEYCODE_PAGE_DOWN) return false
+    if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) {
+      if (down) grid.key(code)
+      return true
+    }
+    return false
+  }
+  private fun isOk(c: Int) = c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER || c == KeyEvent.KEYCODE_NUMPAD_ENTER || c == KeyEvent.KEYCODE_BUTTON_A
+  private fun isBack(c: Int) = c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE || c == KeyEvent.KEYCODE_BUTTON_B
+
   /** Builds the panel. legend: [colour, words] for the bottom row (empty: none). */
   fun build(groups: List<Group>, scale: Float, legend: List<Pair<Int, String>>) {
     this.groups = groups.filter { it.items.isNotEmpty() }
     this.scale = scale
+    found = null
     removeAllViews()
     val box = LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
@@ -108,17 +200,31 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
       }
       box.addView(foot)
     }
-    addView(box, LayoutParams(dp(if (scale > 1f) 560f else 480f), LayoutParams.MATCH_PARENT, Gravity.START).apply { setMargins(dp(26f), dp(24f), 0, dp(24f)) })
+    val wide = if (scale > 1f) 560f else 480f
+    addView(box, LayoutParams(dp(wide), LayoutParams.MATCH_PARENT, Gravity.LEFT).apply { setMargins(dp(26f), dp(24f), 0, dp(24f)) })
+    card = box
+    grid = KeyGrid(context, resources.configuration.locales[0].language == "ar" || arabic).apply {
+      onType = { typed = (typed + it).trimStart().take(24); look() }
+      onDelete = { typed = typed.dropLast(1); look() }
+      onOut = { if (shown.isNotEmpty()) { active = false; rows.notifyDataSetChanged() } }
+    }
+    gridCard = LinearLayout(context).apply {
+      visibility = View.GONE
+      background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(0xF0101418.toInt()); setStroke(dp(1f), 0x26FFFFFF) }
+      setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+      addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+    addView(gridCard, LayoutParams(dp(346f), dp(400f), Gravity.LEFT or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(26f + wide + 14f) })
   }
 
   private val rows = object : BaseAdapter() {
-    private val items get() = groups.getOrNull(group)?.items ?: emptyList()
+    private val items get() = shown
     override fun getCount() = items.size
     override fun getItem(i: Int) = items[i]
     override fun getItemId(i: Int) = i.toLong()
     override fun getView(i: Int, old: View?, parent: ViewGroup): View {
       val row = old as? Row ?: Row()
-      row.show(items[i], i == cursor)
+      row.show(items[i], i == cursor && !(searching && grid.active))
       return row
     }
   }
@@ -182,8 +288,9 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   /** The guide for the rows on screen and a few around them. */
   private fun loadNow() {
     if (!epg) return
-    val items = groups.getOrNull(group)?.items ?: return
-    val at = cursor
+    val items = shown
+    if (items.isEmpty()) return
+    val at = cursor.coerceIn(0, items.size - 1)
     val ids = items.subList((at - 8).coerceAtLeast(0), (at + 14).coerceAtMost(items.size)).map { it.id }
     Epg.load(context, ids) { post { if (open) rows.notifyDataSetChanged() } }
   }
@@ -192,6 +299,7 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   fun show(label: String, key: String) {
     if (groups.isEmpty()) return
     playing = key
+    endSearch()
     visibility = View.VISIBLE
     val at = groups.indexOfFirst { it.label == label }.takeIf { it >= 0 } ?: groups.indexOfFirst { g -> g.items.any { it.key == key } }.coerceAtLeast(0)
     showGroup(at, key)
@@ -201,12 +309,15 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
 
   fun hide() {
     visibility = View.GONE
+    if (found != null) endSearch()
   }
 
   fun refresh() = rows.notifyDataSetChanged()
 
   /** A channel was hidden: out of every category. */
   fun remove(key: String) {
+    endSearch()
+    pool = Group(pool.label, pool.items.filter { it.key != key })
     val label = groups.getOrNull(group)?.label
     groups = groups.map { g -> Group(g.label, g.items.filter { it.key != key }) }.filter { it.items.isNotEmpty() }
     if (groups.isEmpty()) return hide()
@@ -219,7 +330,12 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
   /** Arrows, OK, P+/P- and Back while the panel is open. False: not a panel button. */
   fun key(e: KeyEvent): Boolean {
     val down = e.action == KeyEvent.ACTION_DOWN
-    val items = groups.getOrNull(group)?.items ?: return false
+    if (searching && searchKey(e)) return true
+    val items = shown
+    if (items.isEmpty()) {
+      if (!down && isBack(e.keyCode)) hide()
+      return searching
+    }
     fun move(by: Int) {
       if (!down) return
       // One step past the end goes round, like zapping does.
@@ -239,7 +355,7 @@ class ChannelPanel(ctx: Context, private val epg: Boolean) : FrameLayout(ctx) {
         if (down) okDown = true
         else if (okDown) {
           okDown = false
-          val g = groups[group]
+          val g = if (searching) pool else groups[group]
           selected?.let { c -> hide(); onPick(g, c) }
         }
       }

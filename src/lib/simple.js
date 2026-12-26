@@ -76,10 +76,17 @@ export async function playCategory(cat, settings, t, lang, { big = true, start }
   if (!list.length) return false;
   const last = start || (settings.simple?.start === "last" ? settings.simple?.last?.[cat] : null);
   const i = Math.max(0, list.findIndex((c) => c.url === last));
-  if (list[i].tuner) return playTuner(list, i, t, { every: all, big, groups: big ? [] : satelliteGroups(all).map((g) => ({ label: t(g.label), channels: g.channels })), label: cat === "all" ? t("Satellite") : myId(cat) ? settings.iptv.custom.find((c) => c.id === myId(cat)).name : t(LABEL[cat] || tvLabel(cat)), favs: favUrls(settings), skip: settings.iptv?.skipDead !== false });
+  if (list[i].tuner) return playTuner(list, i, t, { every: all, big, full: cat === "all", groups: big && cat !== "all" ? [] : menuGroups(settings, all, t), label: cat === "all" ? t("Satellite") : myId(cat) ? settings.iptv.custom.find((c) => c.id === myId(cat)).name : t(LABEL[cat] || tvLabel(cat)), favs: favUrls(settings), skip: settings.iptv?.skipDead !== false });
   await playExternal(list, i, { big, favs: favUrls(settings), words: playerWords(t, myId(cat) ? "" : t(tvLabel(cat))) });
   return true;
 }
+
+/** The OK menu's categories: favourites, your own, then the dish's. */
+const menuGroups = (settings, all, t) => [
+  { label: t("Favourites"), channels: all.filter((c) => favUrls(settings).includes(c.url)) },
+  ...(settings.iptv?.custom || []).map((c) => ({ label: c.name, channels: customChannels(c, all, [], (id) => satLabel[id]) })),
+  ...satelliteGroups(all).map((g) => ({ label: t(g.label), channels: g.channels })),
+];
 
 /** "When the TV turns on": a kind of channel, or "last", the channel watched last. */
 export async function playAtStart(what, settings, t, lang) {
@@ -96,7 +103,7 @@ export async function playAtStart(what, settings, t, lang) {
 export function playNumber(n, settings, t, lang) {
   const all = sorted(settings, lang);
   const i = all.findIndex((c) => c.number === n);
-  return i >= 0 && playTuner(all, i, t, { every: all, big: true, label: t("Satellite"), favs: favUrls(settings), skip: settings.iptv?.skipDead !== false });
+  return i >= 0 && playTuner(all, i, t, { every: all, big: true, full: true, groups: menuGroups(settings, all, t), label: t("Satellite"), favs: favUrls(settings), skip: settings.iptv?.skipDead !== false });
 }
 
 /** What can open when the TV turns on. */
