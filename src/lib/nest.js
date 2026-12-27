@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv", "settings", "quran"] : [])];
+export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv", "settings", "quran", "cameras", "search"] : [])];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),

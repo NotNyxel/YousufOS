@@ -1501,11 +1501,11 @@ export default function App() {
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
     covered: !!((toast && !isAndroid()) || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
       || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
-      || (!!ramadan && shownPage === "prayer")
+      || (!!ramadan && shownPage === "prayer" && !isAndroid())
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
     photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast,
-    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang }),
+    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch }),
     quick: falconAll(settings),
     onPage: (p) => {
       pendingFocus.current = null;
@@ -1516,6 +1516,10 @@ export default function App() {
       if (app) onLaunch(app);
       else if (w.read) onLaunch({ id: "news", name: t("News"), url: w.read, bg: "#0b0d12" });
       else if (w.watch) watchKept(w.watch);
+      else if (w.film) {
+        setJfStart({ item: w.film, play: false });
+        setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
+      }
       else if (w.page === "sleep") setSleepMenu(true);
       else if (w.page === "board") window.dispatchEvent(new Event("yos-board"));
       else if (w.page) go(w.page, w.section);
@@ -1529,7 +1533,7 @@ export default function App() {
       loaded && (layout.load ? <Page key={layout.id} name={`home:${layout.id}`} onPlayingChange={setTvPlaying} {...common} {...homeProps} /> : <Home {...common} {...homeProps} />)
     ),
     apps: <Page name="apps" apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
-    search: (
+    search: nested && isAndroid() ? null : (
       <Page name="search"
         ask={askTv}
         settings={settings}
@@ -1557,7 +1561,7 @@ export default function App() {
     ),
     quran: nested && isAndroid() ? null : <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
     news: <Page name="news" settings={settings} onOpen={onLaunch} />,
-    cameras: <Page name="cameras" settings={settings} go={go} />,
+    cameras: nested && isAndroid() ? null : <Page name="cameras" settings={settings} go={go} />,
     settings: nested && isAndroid() ? null : locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
       setUnlocked(true);
       requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));

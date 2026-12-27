@@ -49,8 +49,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     Reciter.load(o); app.recite = Recite(act); app.kept = Kept(act); app.work = { f -> if (!slow.isShutdown) slow.execute { val then = try { f() } catch (_: Exception) { null }; if (then != null) ui.post { then() } } }
     app.read = ::read; app.kept.changed = { if (app.page == "quran" || app.sheets.isNotEmpty()) nest.again() }
     app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again(); val on = app.recite.active; if (on != reciting) { reciting = on; if (web) Bridge.emit("nest-recite", "$on") } }
+    app.hits = live::hits; app.watch = { l, c -> hush(); val d = dish.firstOrNull { it.url == c.optString("url") }; Preview.then { if (d != null) Tv.play(act, o, l.mapNotNull { x -> dish.firstOrNull { it.url == x.optString("url") } }, d, live.allJson(), live.groupsJson(), o.words("Search")) else live.stream(l, c) } }
+    app.film = { x -> ask(JSONObject().put("film", x)) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
     app.ask = ::sheet; app.close = ::shut; app.say = ::say
-    live.changed = { if (app.page == "livetv" && !live.up) stand() }
+    live.changed = { if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
     live.say = ::say
     o.changed = ::changed
@@ -84,7 +86,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       ui.removeCallbacks(away)
       load(); ui.removeCallbacks(minute); minute.run(); ui.removeCallbacks(headline); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.removeCallbacks(slide); ui.postDelayed(slide, 14000)
     }
-    wait.hide()
+    wait.hide(); if (page == "cameras") app.cams.start()
     if (same) return
     app.menu = menu && bar != "none"; app.menuAt = if (app.menu) page else ""; page(page); wall.show(o, app.times.night, page); nest.ready()
     if (app.menu) nest.focus("menu:$page", tell = false, glide = false) else inside()
@@ -92,7 +94,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** The web version goes on. It stays in sight until that has drawn its page. */
   fun hide(at: Long) {
     if (!shown) return
-    shown = false
+    shown = false; app.cams.stop()
     ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); ui.removeCallbacks(peek); ui.removeCallbacks(report)
     ui.removeCallbacks(away); ui.postDelayed(away, at)
   }
@@ -180,6 +182,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun heard(name: String, json: String): Boolean {
     if (name == "tv-permission") { load(); return false }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
+    if (name == "remote-text" && shown && app.page == "search") { app.seek.type(JSONArray("[$json]").optString(0)); return true }
+    if (name == "spoken" && shown && app.page == "search") { JSONObject(json).optString("text").let { if (it.isNotEmpty()) app.seek.set(it) }; return true }
     app.hears[name]?.let { it(JSONObject(json)); return true }
     return live.heard(name, json)
   }
@@ -246,7 +250,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""
@@ -276,6 +280,11 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar
       if (c >= 32 && e.action == KeyEvent.ACTION_DOWN && e.keyCode != KeyEvent.KEYCODE_ENTER && s.typed(app, c.toChar().toString())) return true
     }
+    if (app.page == "search" && app.sheets.isEmpty() && !app.menu) {
+      if (e.keyCode == KeyEvent.KEYCODE_DEL && app.seek.text.isNotEmpty()) { if (e.action == KeyEvent.ACTION_DOWN) app.seek.erase(); return true }
+      val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar
+      if (c >= 32 && (c != 32 || app.seek.text.isNotEmpty())) { if (e.action == KeyEvent.ACTION_DOWN) app.seek.type(c.toChar().toString()); return true }
+    }
     val k = e.keyCode; val press = e.action == KeyEvent.ACTION_DOWN
     val way = when (k) { KeyEvent.KEYCODE_DPAD_LEFT -> 0; KeyEvent.KEYCODE_DPAD_UP -> 1; KeyEvent.KEYCODE_DPAD_RIGHT -> 2; KeyEvent.KEYCODE_DPAD_DOWN -> 3; else -> -1 }
     if (way >= 0) { if (press && !nest.go(way) && app.sheets.isEmpty() && bar != "none" && way == (if (bar == "top") 1 else if (o.words.rtl) 2 else 0) && !app.menu) menu(); return true }
@@ -303,7 +312,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   companion object {
     /** The pages that are here. */
-    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings", "quran")
+    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings", "quran", "cameras", "search")
     @Volatile var view: Host? = null
     private fun notes(c: Context) = c.getSharedPreferences("nest", 0)
     /** It stopped the app twice in a row while it was in front: it rests until it's switched on again. */

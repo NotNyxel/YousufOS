@@ -12,8 +12,8 @@ mkdirSync(`${OUT}/pics`, { recursive: true });
 mkdirSync(`${OUT}/words`, { recursive: true });
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error" });
 const load = (p) => vite.ssrLoadModule(`/src/${p}`);
-const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS, COLLECTIONS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }, cat, lay, draw, fonts, amb, pr, notes, dv, rec] = await Promise.all(
-  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js", "lib/catalog.js", "layouts/index.js", "layouts/drawings.js", "lib/fonts.js", "lib/ambient.js", "lib/prayer.js", "lib/notes.js", "lib/dua-voice.js", "quran/reciters.js"].map(load));
+const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS, COLLECTIONS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }, cat, lay, draw, fonts, amb, pr, notes, dv, rec, rmd] = await Promise.all(
+  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js", "lib/catalog.js", "layouts/index.js", "layouts/drawings.js", "lib/fonts.js", "lib/ambient.js", "lib/prayer.js", "lib/notes.js", "lib/dua-voice.js", "quran/reciters.js", "lib/ramadan.js"].map(load));
 
 // Icons: only those the native code asks for by name (icon("play", …)).
 const code = [];
@@ -88,6 +88,7 @@ writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES,
   uiFonts: Object.entries(fonts.UI_FONTS).map(([k, f]) => [k, f.label]), arabicFonts: Object.entries(fonts.ARABIC_FONTS).map(([k, f]) => [k, f.label]), ambient: amb.AMBIENT.map((a) => [a.id, a.label]),
   methods: Object.entries(pr.METHODS).map(([k, m]) => [k, m.label]), collections: COLLECTIONS.map((c) => [c.value, c.label]), noteTexts: notes.NOTE_TEXTS, duaVoices: dv.BUILTIN_VOICES.map((v) => [v.id, v.label]),
   reciters: rec.RECITERS,
+  ramadan: { iftar: rmd.IFTAR_DUA, qadr: rmd.QADR_DUA, suhoor: rmd.SUHOOR_HADITH },
   photoCountries: Object.entries(JSON.parse(readFileSync("src/data/world-wallpapers.json", "utf8"))).filter(([, l]) => l.length).map(([c]) => c), countries: loc.COUNTRIES }));
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));
 for (const f of readdirSync("src/i18n/locales")) writeFileSync(`${OUT}/words/${f}`, JSON.stringify(JSON.parse(readFileSync(`src/i18n/locales/${f}`, "utf8"))));

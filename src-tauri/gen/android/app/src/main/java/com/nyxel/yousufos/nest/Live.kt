@@ -41,7 +41,7 @@ class Live(private val act: MainActivity, private val o: Store) {
   var up = false; private set
   private var proxy = ""
 
-  fun close() = work.shutdown()
+  fun close() { work.shutdown(); quick.shutdown() }
   private val t get() = o.words
   private val show get() = if (state == "none") "net" else o.str("iptv.show").ifEmpty { "both" }
   /** "none": no tuner; "permission": not allowed to read its list; "empty": nothing scanned; "ok". */
@@ -196,6 +196,20 @@ class Live(private val act: MainActivity, private val o: Store) {
       if (!sat) for (r in tidy(nets.filter { had.add(it.url) })) all.add(Hit(r, "", r.optString("group")))
       val l = Catalog.find(all, q, 120) { Triple(it.row.optString("name"), it.alt, it.group) }.map { it.row }
       ui.post { if (query == q) { found = l; make(); then() } }
+    }
+  }
+
+  /** Channels for the search page: the dish's and the broadcasters' at once, the internet's lists when they've come. */
+  private val quick = Executors.newSingleThreadExecutor()
+  fun hits(q: String, most: Int, then: (List<JSONObject>) -> Unit) {
+    if (net.second == null) fetch()
+    val d = dish.toList(); val rows = byUrl; val nets = streams().toList()
+    if (!quick.isShutdown) quick.execute {
+      val had = HashSet<String>(); val all = ArrayList<Hit>()
+      for (c in d) if (had.add(c.url)) rows[c.url]?.let { all.add(Hit(it, c.alt, "")) }
+      for (r in tidy(nets.filter { had.add(it.url) })) all.add(Hit(r, "", r.optString("group")))
+      val l = Catalog.find(all, q, most) { Triple(it.row.optString("name"), it.alt, it.group) }.map { it.row }
+      ui.post { then(l) }
     }
   }
 

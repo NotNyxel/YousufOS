@@ -51,6 +51,11 @@ class App(val o: Store) {
   var tuner = false; var proxy = ""
   /** Reads the Qur'an from a verse on, aloud if wished. */
   var read: (Int, Boolean) -> Unit = { _, _ -> }
+  val cams = Cams(this); val seek by lazy { Seek(this) }; var canSpeak = false
+  /** Jellyfin, when it's signed in to. */
+  val jelly get() = Jelly.of(o, version)
+  /** Channels with these words in their names; watches one, the others with Up and Down; opens a film. */
+  var hits: (String, Int, (List<org.json.JSONObject>) -> Unit) -> Unit = { _, _, _ -> }; var watch: (List<org.json.JSONObject>, org.json.JSONObject) -> Unit = { _, _ -> }; var film: (org.json.JSONObject) -> Unit = {}
   lateinit var recite: Recite; lateinit var kept: Kept
   /** Does something that takes a while elsewhere, then what that gives back here. */
   var work: (() -> (() -> Unit)) -> Unit = {}
@@ -95,7 +100,7 @@ object Shell {
     if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
@@ -381,7 +386,26 @@ object PrayerPage {
         }
       }
       text(t("Dates follow the Umm al-Qura calendar and may shift by a day with local moon sighting. Adjust in Settings → Prayer."), "mt-[1.2rem] text-[0.95rem] text-ink-faint")
+      a.ramadan?.let { ramadan(a, it) }
     }
+  }
+  /** Ramadan: the nights of taraweeh, and the Qur'an read through once, a juz a day. */
+  private fun El.ramadan(a: App, r: Ramadan) = box("mt-[3rem]") { val t = a.t; val o = a.o; val year = "${r.year}"
+    fun done(k: String) = ((o.get("ramadan.$k") as? org.json.JSONObject)?.optJSONArray(year))?.let { l -> List(l.length()) { l.getInt(it) } } ?: emptyList()
+    fun flip(k: String, n: Int) { val l = done(k); o.set("ramadan.$k", org.json.JSONObject((o.get("ramadan.$k") as? org.json.JSONObject)?.toString() ?: "{}").put(year, org.json.JSONArray(if (n in l) l - n else l + n))) }
+    fun El.track(k: String, title: String, sub: String, today: Int, odd: Boolean) = box("glass rounded-[1.4rem] p-[1.3rem]") { val l = done(k)
+      box("flex items-baseline justify-between") { text(t(title), "text-[1.3rem] font-bold"); text(t(sub, "n" to l.size), "text-[1rem] text-ink-dim") }
+      box("mt-[0.9rem] grid grid-cols-10 gap-[0.5rem]") { for (n in 1..30) { val on = n in l
+        button("$k:$n", "relative flex aspect-square items-center justify-center rounded-[0.7rem] text-[1rem] font-bold focus:scale-[1.15] focus:ring-[0.18rem] focus:ring-ink ${if (on) "bg-accent text-on-accent" else if (n == today) "bg-accent/20 text-accent ring-[0.12rem] ring-accent/60" else "bg-current/8 text-ink-dim"}", { flip(k, n) }) {
+          if (on) icon("i:check", "h-[1.1rem] w-[1.1rem]") else text("$n", "tabular"); if (odd && n >= 21 && n % 2 == 1 && !on) box("absolute end-[0.25rem] top-[0.2rem] h-[0.35rem] w-[0.35rem] rounded-full bg-accent") } } } }
+    fun El.dua(k: String, title: String) { val d = o.data("ramadan").getJSONObject(k); button("dua:$k", "glass rounded-[1.4rem] p-[1.3rem] text-start focus:scale-[1.02] focus:ring-[0.2rem] focus:ring-ink", {}) { text(t(title), "text-[0.9rem] font-semibold uppercase tracking-[0.15em] text-accent"); text(d.getString("ar"), "quran mt-[0.4rem] text-[1.7rem] leading-[1.7]"); text(t(d.getString("en")), "text-[1rem] text-ink-dim"); text("— ${t(d.getString("source"))}", "mt-[0.2rem] text-[0.85rem] text-ink-faint") } }
+    box("flex items-center gap-[0.6rem] text-[1.1rem] font-semibold text-ink-dim") { icon("i:moon", "h-[1.3rem] w-[1.3rem] text-accent"); text("${t("Ramadan {year}", "year" to r.year)} · ${t("day {n}", "n" to r.day)}"); if (r.preview) text("· ${t("preview")}", "text-[0.95rem] font-normal text-ink-faint") }
+    box("mt-[1rem] grid grid-cols-2 gap-[1.2rem]") {
+      track("taraweeh", "Taraweeh", "{n} of 30 nights", if (r.night > 0) r.night else r.day, true)
+      box { track("khatm", "Qur'an khatm", "{n} of 30 juz", minOf(30, r.day), false); val next = (1..30).firstOrNull { it !in done("khatm") } ?: 30
+        button("juz", "focus-row mt-[0.8rem] flex w-fit items-center gap-[0.6rem] rounded-full bg-accent px-[1.4rem] py-[0.75rem] text-[1.05rem] font-semibold text-on-accent", { a.work { val b = Book.load(a.tv.ctx()); { a.go("quran", ""); a.read(b.juzStart[next - 1], false) } } }) { icon("i:book-open-text", "h-[1.2rem] w-[1.2rem]"); text(t("Read juz {n}", "n" to next)) } }
+    }
+    box("mt-[1.2rem] grid grid-cols-2 gap-[1.2rem]") { dua("iftar", "Dua for breaking the fast"); dua("qadr", "Dua for Laylat al-Qadr") }
   }
 }
 object AppsPage {

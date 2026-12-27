@@ -7,9 +7,11 @@ import { checkChannels } from "./tuner-events";
 import { showUpdateHelp } from "./updates";
 
 let voice = null;
-export async function nestDo({ what, args }, { actions, settings, replace, t, lang }) {
+export async function nestDo({ what, args }, { actions, settings, replace, t, lang, ask, apps, onLaunch }) {
   const [kind, name] = what.split(/:(.*)/);
   if (kind === "action") return actions[name](args);
+  if (kind === "ask") return ask[name](args);
+  if (kind === "app") return onLaunch({ ...apps.find((a) => a.id === args.id), url: args.url });
   if (kind === "invoke") return invoke(name, args || undefined);
   if (kind === "event") return void window.dispatchEvent(new CustomEvent(name, { detail: args }));
   if (kind === "voices") return deviceVoices();
