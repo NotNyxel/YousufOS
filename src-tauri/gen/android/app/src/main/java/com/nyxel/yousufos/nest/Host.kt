@@ -220,7 +220,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     val apps = Installed.list(act, o)
     val lat = o.num("location.lat"); val lng = o.num("location.lng"); val d = act.filesDir
     val w = Weather.kept(d, lat, lng); val n = News.kept(d); val want = o.on("news.enabled", true)
-    ui.post { scanned = found; dish = scan; live.dish(found, scan, rows); if (app.page == "livetv") live.fetch(); app.dish = scan.count { !it.radio }; app.apps = Kids.apps(o, apps.first); app.more = if (Kids.on(o)) emptyList() else apps.second; app.weather = w; app.news = n; app.newsLoading = want && n.isEmpty(); mine(); nest.again(); programs() }
+    ui.post { scanned = found; dish = scan; live.dish(found, scan, rows); if (app.page == "livetv") live.fetch(); app.dish = scan.count { !it.radio }; app.apps = Kids.apps(o, apps.first); app.more = if (Kids.on(o)) emptyList() else apps.second; app.weather = w; app.news = n; app.newsLoading = want && n.isEmpty(); mine(); nest.again(); if (fresh0 && app.apps.isNotEmpty()) { fresh0 = false; if (app.page == "home" && app.sheets.isEmpty() && !app.menu) nest.start0() }; programs() }
     if (File(d, "weather.json").let { System.currentTimeMillis() - it.lastModified() > 30 * 60000 } && Weather.fetch(d, lat, lng)) Weather.kept(d, lat, lng).let { q -> ui.post { app.weather = q; nest.again() } }
     if (want && News.stale(d)) { val q = News.fetch(d, o.arr("news.feeds").objects()); ui.post { app.news = q; app.newsLoading = false; nest.again() } }
   } }
@@ -283,8 +283,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   private fun menu() { wait.hide(); app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
   private var down = false; private var long = false; private var eaten = -1; private val LOUD = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+  /** Nobody has pressed anything yet: the highlight goes to the first app once those are there. */
+  private var fresh0 = true
   fun key(e: KeyEvent): Boolean {
-    brain.touched()
+    fresh0 = false; brain.touched()
     val fresh = e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0; val dark = app.sheets.lastOrNull()?.any == true
     if (dark) { if (e.keyCode in LOUD) return false; if (fresh) { shut(app.sheets.last()); eaten = e.keyCode }; return true }
     if (eaten == e.keyCode) { if (e.action == KeyEvent.ACTION_UP) eaten = -1; return true }

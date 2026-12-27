@@ -28,6 +28,7 @@ object Old {
     } catch (_: Throwable) {}
   }
   fun took(x: JSONObject, a: App) {
+    android.util.Log.i("YousufOS", "from before: ${x.optString("stats").length} letters of statistics, a name ${x.optString("device").isNotEmpty()}")
     x.optString("stats").let { if (it.isNotEmpty()) a.fun_.take(JSONObject(it)) }
     x.optString("device").let { if (it.isNotEmpty() && a.o.str("jellyfin.device").isEmpty()) a.o.set("jellyfin.device", it) }
   }
