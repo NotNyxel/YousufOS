@@ -1405,6 +1405,11 @@ pub fn run() {
         })
         .setup(|app| {
             share::clean(&admin::app_data_dir(app.handle()));
+            // Falcon Mode on a TV is all Kotlin (nest/Host.kt): no web view then.
+            #[cfg(target_os = "android")]
+            if !config_path(app.handle())?.with_file_name("falcon.on").exists() {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+            }
             #[cfg(target_os = "linux")]
             enable_gpu(app.handle());
             #[cfg(desktop)]

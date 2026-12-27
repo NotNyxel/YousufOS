@@ -19,6 +19,7 @@ object Kids {
 /** Simple mode: the time, the next prayer and a few big buttons. Nothing to get lost in. */
 object SimpleHome {
   fun on(o: Store) = o.on("simple.active") && !Kids.on(o)
+  val TILES = listOf("tv:news", "app:youtube", "tv:quran")
   private val COLORS = mapOf("help" to 0xff1f7a3d, "news" to 0xff1f4e8c, "quran" to 0xff1d6b4f, "fav" to 0xff8c2f45, "all" to 0xff3b3f8f, "kids" to 0xffa15a17, "sports" to 0xff2c6e2f, "movies" to 0xff6b2a7a, "series" to 0xff7a3b2a, "egypt" to 0xff8a6a1c, "prayer" to 0xff1d6b4f)
   private class Tile(val id: String, val kind: String, val what: String, val label: String, val app: AppInfo? = null)
   private fun tile(a: App, id: String): Tile? {

@@ -340,10 +340,5 @@ nav[data-sidebar]:focus-within .side-label {
 [data-scheme="light"] .calm-veil { background: color-mix(in srgb, var(--canvas) 72%, transparent); }
 [data-bar="none"] .page-body [class*="ps-[8.5rem]"] { padding-inline-start: 5rem; }
 
-/* Falcon Mode (lib/falcon.js): the TV draws everything, this is only what it's told from.
-   Nothing moves here (it would be measured half way), and nothing is painted. */
-.falcon #root, .nest #root { opacity: 0; }
-.falcon *, .falcon *::before, .falcon *::after { transition: none !important; }
-.falcon .falcon-open .side-label { opacity: 1 !important; transform: none !important; }
-.falcon .falcon-open [data-page] { width: 100% !important; }
-.falcon [data-sidebar] .side-panel, .falcon [data-sidebar] .side-dim, .falcon [data-sidebar] > .absolute { display: none !important; }
+/* Falcon Mode on a computer (lib/nest.js): the pages written in Rust lie in front of this. */
+.nest #root { opacity: 0; }

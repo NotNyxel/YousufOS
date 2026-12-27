@@ -18,24 +18,19 @@ import java.util.concurrent.Executors
 
 /**
  * YousufOS without a web engine (Falcon Mode, Settings -> Experimental): [Nest]
- * draws, [Shell] says what's on it, and this brings the channels, apps, weather
- * and news. It lies over the web version, which still has the pages that aren't
- * here yet; each one tells the other where to go on (lib/nest.js).
+ * draws, [Shell] says what's on it, [Brain] does what happens by itself, and this
+ * holds them together: the channels, apps, weather and news, the remote, and
+ * moving about.
  */
 class Host(private val act: MainActivity) : FrameLayout(act) {
   private val o = Store(act); private val app: App; private val nest = Nest(act); private val wall = Wall(act); private val wait = Wait(act)
   private val ui = Handler(Looper.getMainLooper()); private val work = Executors.newSingleThreadExecutor()
   private var dish: List<Tv.Ch> = emptyList()
-  private val live = Live(act, o)
+  val live = Live(act, o); private val brain: Brain
   /** Live TV, standing still under the menu. */
   private var still: Browse? = null
   /** It's in front, and has the remote. */
   var shown = false; private set
-  /** The web version can be asked for things. */
-  private var web = false
-  /** What it's asked for once it can. */
-  private var later: JSONObject? = null
-
   init {
     Hijri.load(o.data("hijri"))
     app = App(o)
@@ -45,22 +40,24 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.again = { nest.again() }
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
-    app.web = { what, args, then -> val id = asked++; if (web) { answers[id] = then; Bridge.emit("nest-do", JSONObject().put("id", id).put("what", what).put("args", args ?: JSONObject.NULL).toString()) } }
+    brain = Brain(this, app, act); app.brain = brain; app.fun_ = Fun_(app); app.cinema = Cinema(app); app.jam = Jam(app); app.panel_ = Panel(app, this); app.asker = Asker(app, this)
+    app.web = { what, args, then -> brain.does(what, args, then) }; app.shut = ::shut; app.spin = { nest.postInvalidateOnAnimation() }; app.updateHelp = { why, e -> if (app.sheets.none { it is UpdateHelp }) { lose { it is UpdateScreen }; sheet(UpdateHelp(why, e)) } }; app.updates.changed = { nest.again() }
+    app.measure = { f -> nest.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener { var once = false; override fun onDraw() { if (once) return; once = true; val l = this; ui.post { f(); try { nest.viewTreeObserver.removeOnDrawListener(l) } catch (_: Exception) {} } } }); nest.again() }
     Reciter.load(o); app.recite = Recite(act); app.kept = Kept(act); app.work = { f -> if (!slow.isShutdown) slow.execute { val then = try { f() } catch (_: Exception) { null }; if (then != null) ui.post { then() } } }
     app.read = ::read; app.kept.changed = { if (app.page == "quran" || app.sheets.isNotEmpty()) nest.again() }
-    app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again(); val on = app.recite.active; if (on != reciting) { reciting = on; if (web) Bridge.emit("nest-recite", "$on") } }
+    app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again() }
     app.hits = live::hits; app.watch = { l, c -> hush(); val d = dish.firstOrNull { it.url == c.optString("url") }; Preview.then { if (d != null) Tv.play(act, o, l.mapNotNull { x -> dish.firstOrNull { it.url == x.optString("url") } }, d, live.allJson(), live.groupsJson(), o.words("Search")) else live.stream(l, c) } }
     app.category = { cat, then -> hush(); playing = cat; live.category(cat, { app.web("simple:$cat", null) { then(if (it is String) it else "") } }, then) }; app.number = { n -> hush(); playing = ""; live.number(n) }
     app.channel = { c -> app.watch(listOf(c), c) }
-    app.film = { x -> ask(JSONObject().put("film", x)) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
-    app.ask = ::sheet; app.close = ::shut; app.say = ::say
+    app.film = { x -> app.cinema.open(x) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
+    app.ask = ::sheet; app.close = { app.sheets.lastOrNull()?.let { shut(it) } }; app.say = ::say
     live.changed = { if (Kids.on(o)) { mine(); nest.again() }; if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
     live.say = ::say
     o.changed = ::changed
     wall.now = { app.photo = it; nest.again() }
-    app.go = ::go; app.launch = ::launch; app.play = ::play
-    app.open = { url -> if (url.isNotEmpty()) ask(JSONObject().put("read", url)) }
+    app.go = ::go; app.launch = { p -> hush(); brain.launch(p) }; app.play = ::play
+    app.open = { url -> if (url.isNotEmpty()) { hush(); if (!app.tv.openUrl(url)) say(o.words("The TV has no browser for this page.")) } }
     nest.leaving = ::leaving
     nest.moved = { e -> app.menuAt = if (e.bar) e.key.removePrefix("menu:") else ""; if (e.bar) preview(app.menuAt) else if (o.str("layout") == "discover") look(e.key) }
     nest.scrolled = { if (it == "cinema") { val far = nest.slid(it) > 60 * Look.px; if (far != deep) { deep = far; nest.again() } } }
@@ -81,46 +78,17 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     ui.postDelayed(this, if (left <= 0) 14000L else left)
   } }
 
-  fun show(page: String, menu: Boolean) {
-    // (Another page was asked for: what lay over this one goes; the reader stays with its own.)
-    if (app.page != page) app.sheets.retainAll { it is Reader && page == "quran" }
-    val same = shown && app.page == page && app.menu == menu
-    if (!shown) {
-      shown = true; visibility = VISIBLE
-      ui.removeCallbacks(away)
-      load(); ui.removeCallbacks(minute); minute.run(); ui.removeCallbacks(headline); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.removeCallbacks(slide); ui.postDelayed(slide, 14000)
-    }
-    wait.hide(); if (page == "cameras") app.cams.start()
-    if (same) return
-    app.menu = menu && bar != "none"; app.menuAt = if (app.menu) page else ""; page(page); wall.show(o, app.times.night, page); nest.ready()
-    if (app.menu) nest.focus("menu:$page", tell = false, glide = false) else inside()
+  /** The start: what's kept is drawn at once, the rest comes. */
+  fun begin() {
+    shown = true; load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
+    app.page = ""; page("home"); walls(); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000)
   }
-  /** The web version goes on. It stays in sight until that has drawn its page. */
-  fun hide(at: Long) {
-    if (!shown) return
-    shown = false; app.cams.stop()
-    ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); ui.removeCallbacks(peek); ui.removeCallbacks(report)
-    ui.removeCallbacks(away); ui.postDelayed(away, at)
-  }
-  /** The web version's page is drawn now. */
-  fun uncover() { if (!shown && visibility == VISIBLE) { ui.removeCallbacks(away); ui.postDelayed(away, 40) } }
-  private val away = Runnable { visibility = GONE; wait.hide(); wall.stop() }
-  fun settings(json: String) {
-    val before = o.get("iptv").toString(); val who = o.on("kids.active") to o.arr("kids.apps").toString(); o.put(JSONObject(json))
-    // (What was changed here a moment ago may not have got there yet.)
-    val now = SystemClock.uptimeMillis(); mineAt.entries.removeAll { now - it.value.second > 1500 }; quiet = true; for ((k, v) in mineAt) o.set(k, v.first); quiet = false
-    if (who != o.on("kids.active") to o.arr("kids.apps").toString()) { live.make(); load() }
-    if (o.get("iptv").toString() != before) tv()
-    if (shown) { wall.show(o, app.times.night, app.page); mine(); nest.again() }
-  }
-  fun photo(json: String) = wall.photo(json)
-  /** What the family board says now. */
-  fun family(json: String) { app.family = if (Kids.on(o)) emptyList() else JSONArray(json).objects().map { Family(it.optString("id"), it.optString("kind"), it.optString("title"), it.optString("sub")) }; nest.again() }
-  fun ready() { web = true; unsent.forEach { Bridge.emit("nest-set", it) }; unsent.clear(); later?.let { later = null; ask(it) } }
-  fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close() }
+  fun close() { shown = false; brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
+  /** YousufOS is in front again, or no longer. */
+  private fun awake(on: Boolean) { if (on == shown) return; shown = on; ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); if (on) { minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000); if (app.page == "cameras") app.cams.start() } else { app.cams.stop(); wall.stop() }; if (on) walls() }
 
   // ------------------------------------------------------- settings changed here
-  private val slow = Executors.newSingleThreadExecutor(); private var reciting = false
+  private val slow = Executors.newSingleThreadExecutor(); 
   /** The reader over everything, once the text is there. */
   fun read(i: Int, listen: Boolean) {
     if (Book.now == null) return app.work { Book.load(act); { read(i, listen) } }
@@ -128,19 +96,18 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Something else makes a sound now. */
   fun hush() = app.recite.pause()
-  private val soon = HashMap<String, Runnable>(); private var asked = 0; private val answers = HashMap<Int, (Any?) -> Unit>()
-  /** The other version did what it was asked. */
-  fun answer(id: Int, json: String) { answers.remove(id)?.invoke(JSONArray("[$json]").opt(0).let { if (it == JSONObject.NULL) null else it }) }
-  private val mineAt = HashMap<String, Pair<Any?, Long>>(); private var quiet = false
+  private val soon = HashMap<String, Runnable>(); 
   private fun changed(path: String, v: Any?) {
-    if (quiet) return
-    mineAt[path] = v to SystemClock.uptimeMillis()
-    val q = JSONObject().put("path", path).put("value", v ?: JSONObject.NULL).toString()
-    if (web) Bridge.emit("nest-set", q) else unsent.add(q)
-    if (path.startsWith("iptv") || path == "language" || path == "kids.active") { ui.removeCallbacks(again); ui.post(again) } else if (shown) { if (path.startsWith("backgrounds")) wall.show(o, app.times.night, app.page); if (path.startsWith("prayer") || path.startsWith("location")) app.tick(); nest.again() }
+    if (path.startsWith("iptv") || path == "language" || path == "kids.active" || path == "kids.apps" || path.isEmpty()) { ui.removeCallbacks(again); ui.post(again) }
+    if (path.startsWith("backgrounds") || path == "fun.sky" || path.startsWith("location") || path.isEmpty()) walls(); if (path.startsWith("prayer") || path.startsWith("location") || path.isEmpty()) { app.tick(); load() }
+    if (path.startsWith("news") || path.startsWith("showWeather") || path.startsWith("appUrls") || path.startsWith("customApps") || path.startsWith("apps") || path.startsWith("hiddenApps")) { ui.removeCallbacks(reload); ui.postDelayed(reload, 600) }
+    // Falcon Mode was switched off: the web version, from the start.
+    if (path.startsWith("experimental") && !wanted(o.all)) { say(o.words("One moment…")); ui.postDelayed({ o.flush(); restart(act) }, 900) }
+    brain.changed(path); nest.again()
   }
-  private var kids = o.on("kids.active"); private val unsent = ArrayList<String>()
-  private val again = Runnable { mine(); tv(); if (o.on("kids.active") != kids) { kids = !kids; live.make(); load() }; if (shown) nest.again() }
+  private val reload = Runnable { load() }
+  private var kids = o.on("kids.active")
+  private val again = Runnable { mine(); tv(); if (o.on("kids.active") != kids) { kids = !kids; live.make(); load() }; nest.again() }
 
   // -------------------------------------------------------------------- Live TV
   private var order = ""
@@ -185,32 +152,52 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Something the players, the tuner or the TV told. True: dealt with here. */
   fun heard(name: String, json: String): Boolean {
-    if ((name == "go-home" || name == "remote-action" && json.trim('"') == "home") && shown && app.sheets.isNotEmpty()) { app.sheets.clear(); nest.again(); nest.ready(); if (app.page == "home") inside() }
-    if (name == "tv-permission") { load(); return false }
+    if (name == "android-resume") awake(true); if (name == "android-pause") awake(false); app.panel_.heard(name, json)
+    if (name == "tv-permission") { load(); return true }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
     if (name == "remote-text" && shown && app.page == "search") { app.seek.type(JSONArray("[$json]").optString(0)); return true }
     if (name == "spoken" && shown && app.page == "search") { JSONObject(json).optString("text").let { if (it.isNotEmpty()) app.seek.set(it) }; return true }
     app.hears[name]?.let { it(JSONObject(json)); return true }
     if (name == "tuner-channel" && SimpleHome.on(o)) { val id = JSONObject(json).opt("id"); if (playing.isNotEmpty() && id != null) o.set("simple.last", JSONObject(o.obj("simple.last").toString()).put(playing, "tv:$id")); return true }
-    if (name == "app-shown" || name == "app-closed") { if (app.splash != null) unsplash.run(); return false }
-    return live.heard(name, json)
+    if (name == "app-shown" || name == "app-closed" || name == "android-pause") { if (app.splash != null) unsplash.run() }
+    if (!live.heard(name, json)) brain.heard(name, json)
+    return true
   }
 
   // ------------------------------------------------------------ over the page
-  private fun sheet(s: Sheet) { s.from = nest.at; app.sheets.add(s); nest.again(); nest.ready(); nest.start0() }
-  private fun shut() { val s = app.sheets.removeLastOrNull() ?: return; nest.again(); nest.ready(); if (nest.get(s.from) != null) nest.focus(s.from, tell = false, glide = false) else if (app.sheets.isEmpty()) { if (app.page == "livetv") menu() else inside() } }
+  /** The highest lies on top and has the remote. */
+  fun sheet(s: Sheet) { s.from = nest.at; if (s.whole) wait.hide(); val i = app.sheets.indexOfFirst { it.z > s.z }.let { if (it < 0) app.sheets.size else it }; app.sheets.add(i, s); s.shown(); nest.again(); nest.ready(); nest.start0() }
+  private fun shut(s: Sheet) { val top = app.sheets.lastOrNull() === s; if (!app.sheets.remove(s)) return; s.gone(); nest.again(); nest.ready(); if (top) back0(s.from) }
+  /** The highlight where it was. */
+  private fun back0(from: String?) { if (nest.get(from) != null) nest.focus(from, tell = false, glide = false) else if (app.sheets.isNotEmpty()) nest.start0() else if (app.page == "livetv") menu() else inside() }
+  /** Those go away. */
+  fun lose(f: (Sheet) -> Boolean) { val l = app.sheets.filter(f); if (l.isEmpty()) return; app.sheets.removeAll(l.toSet()); l.forEach { it.gone() }; nest.again(); nest.ready(); back0(l[0].from) }
   private val hush = Runnable { app.toast = ""; nest.again() }
   fun say(words: String) { app.toast = words; nest.again(); ui.removeCallbacks(hush); ui.postDelayed(hush, maxOf(6000L, words.length * 90L)) }
 
   /** The clock, and what comes with it, on the minute. */
   private val minute = object : Runnable { var n = 0; override fun run() {
     val night = app.times.night
-    app.tick(); if (app.times.night != night) wall.show(o, app.times.night, app.page)
+    app.tick(); if (app.times.night != night || o.on("fun.sky")) walls()
     if (n++ % 5 == 0) programs()
     if (n % 10 == 0) load()
     nest.again()
     ui.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 20)
   } }
+
+  /** To the home screen, with nothing over it (the Adhan stays). */
+  fun home() { lose { it.z < 8 }; if (app.page != "home" || app.menu) go("home", "") else if (nest.away()) inside() }
+  /** Last watched, or any other channel as the settings keep it. */
+  fun kept(c: JSONObject) { if (c.optString("url").isNotEmpty()) app.channel(c) }
+  fun net(cat: String, then: (Any?) -> Unit) = live.net(cat) { then(it) }
+  /** Goes through every channel once to find those that don't play. */
+  fun checkAll(): Boolean { val l = scanned.filter { !it.radio && !(o.on("iptv.noTest", true) && Tv.isTest(it.raw)) }; if (l.isEmpty()) return false; hush(); Preview.then { Tv.play(act, o, l, l[0], live.allJson(), "[]", o.words("Satellite"), check = true) }; return true }
+  fun restore(own: JSONObject) { o.replace(own); say(o.words("Settings restored from the backup")) }
+  private var day0 = -1
+  /** A new day: other photos; the lists again. */
+  fun nightly() { val d = app.cal.get(java.util.Calendar.DAY_OF_YEAR); if (d == day0) return; if (day0 >= 0) { walls(); live.fetch() }; day0 = d }
+  /** Which photos the wallpaper goes through, as Settings -> Wallpapers wants them. */
+  fun walls() { if (!shown) return; if (o.on("fun.sky")) return wall.sky(app); val night = app.times.night; val page = app.page; work.execute { val l = try { Walls.list(act, o, night) } catch (_: Throwable) { Walls.own0(o, night) }; ui.post { if (shown) wall.show(o, l, app.page) } } }
 
   /** The next one along the bottom of the home screen. */
   private val headline = object : Runnable { override fun run() {
@@ -251,17 +238,13 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Which of Simple mode's buttons is playing: the last channel is remembered for each. */
   private var playing = ""
-  private fun launch(p: AppInfo) {
-    hush(); app.splash = p; nest.again(); ui.removeCallbacks(unsplash); ui.postDelayed(unsplash, 4000)
-    val q = JSONObject().put("app", p.id); if (web) Bridge.emit("nest-go", q.toString()) else later = q
-  }
   private val unsplash = Runnable { app.splash = null; nest.again() }
-  /** The sleep timer, the matches, how loud it is: what the web version tells. */
+  /** The sleep timer, the matches, how loud it is. */
   fun state(json: String) {
     val q = JSONObject(json); app.state = q; app.sleep = q.optString("sleep"); val until = q.optLong("sleepUntil")
-    ui.removeCallbacks(soonest); app.sheets.removeAll { it is SleepSoon && it.until != until }; if (until > 0) ui.postDelayed(soonest, maxOf(0L, until - 60000 - System.currentTimeMillis())); nest.again()
+    ui.removeCallbacks(soonest); lose { it is SleepSoon && it.until != until }; if (until > 0) ui.postDelayed(soonest, maxOf(0L, until - 60000 - System.currentTimeMillis())); nest.again()
   }
-  private val soonest = Runnable { val u = app.state.optLong("sleepUntil"); if (u > System.currentTimeMillis() && shown && app.sheets.none { it is SleepSoon || it is SleepMenu }) sheet(SleepSoon(u)) }
+  private val soonest = Runnable { val u = app.state.optLong("sleepUntil"); if (u > System.currentTimeMillis() && Bridge.mainResumed && app.sheets.none { it is SleepSoon || it is SleepMenu }) sheet(SleepSoon(u)) }
   fun loud(n: Int) { app.loud = n; nest.again(); ui.removeCallbacks(quieter); ui.postDelayed(quieter, 1600) }
   private val quieter = Runnable { app.loud = -1; nest.again() }
 
@@ -271,36 +254,36 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (page == "exitkids") return Kids.leave(app)
     if (page == "sleep") return sheet(SleepMenu()); if (page == "board") return sheet(Board())
     if (Kids.pages(o)?.contains(page) == false && page != "sleep") return
-    if (page !in PAGES) return ask(JSONObject().put("page", page).put("section", section))
+    if (page !in PAGES) return
+    app.reports.step("Page: $page")
     if (page == "livetv") { page(page); return enter() }
     if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.fresh = app.updates.phase == "available"; app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); if (p == "jellyfin") app.cinema.enter() }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""
   private val peek = Runnable { if (next in PAGES && next != app.page) page(next) }
-  /** The web version is told which page this is on: a phone asks it, and Home on the remote goes through it. */
-  private val report = Runnable { if (web && shown) Bridge.emit("nest-page", JSONObject.quote(app.page)) }
   /** Resting on an entry of the side menu shows its page. */
   private fun preview(id: String) { next = id; ui.removeCallbacks(peek); ui.postDelayed(peek, 120) }
   private fun leaving(e: El, way: Int): Boolean {
     if (!e.bar || way != (if (bar == "top") 3 else if (o.words.rtl) 0 else 2)) return false
     val id = e.key.removePrefix("menu:")
-    if (id in PAGES) go(id, "") else if (id != "sleep" && id != "exitkids") ask(JSONObject().put("page", id)) else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
+    if (id in PAGES) go(id, "") else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
     return true
   }
   private fun menu() { wait.hide(); app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
-  /** Something the web version does (a page that isn't here yet, an app, an internet channel). */
-  private fun ask(what: JSONObject) { wait.show(); if (web) Bridge.emit("nest-go", what.toString()) else later = what }
-
-  private var down = false; private var long = false
+  private var down = false; private var long = false; private var eaten = -1; private val LOUD = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
   fun key(e: KeyEvent): Boolean {
-    if (!shown) return false
+    brain.touched()
+    val fresh = e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0; val dark = app.sheets.lastOrNull()?.any == true
+    if (dark) { if (e.keyCode in LOUD) return false; if (fresh) { shut(app.sheets.last()); eaten = e.keyCode }; return true }
+    if (eaten == e.keyCode) { if (e.action == KeyEvent.ACTION_UP) eaten = -1; return true }
     if (app.splash != null) { if (e.action == KeyEvent.ACTION_DOWN && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_ESCAPE)) unsplash.run(); return true }
     app.sheets.lastOrNull()?.let { s ->
       (s as? Reader)?.touched()
+      if (s.whole || s.keys) { if (e.keyCode in LOUD) return false; if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || e.keyCode in 19..22) && s.key(app, e.keyCode)) return true }
       // A real keyboard types.
       if (e.keyCode == KeyEvent.KEYCODE_DEL) { if (e.action == KeyEvent.ACTION_DOWN) s.erase(app); return true }
       if (e.keyCode == KeyEvent.KEYCODE_ENTER && s.enter(app)) return true
@@ -314,6 +297,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     }
     if (app.page == "home" && app.sheets.isEmpty() && SimpleHome.on(o)) { val n = if (e.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) e.keyCode - KeyEvent.KEYCODE_0 else if (e.keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) e.keyCode - KeyEvent.KEYCODE_NUMPAD_0 else -1; if (n >= 0) { if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) SimpleHome.digit(app, '0' + n); return true } }
     val k = e.keyCode; val press = e.action == KeyEvent.ACTION_DOWN
+    if (app.page == "home" && app.sheets.isEmpty() && !SimpleHome.on(o) && fresh && (k in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || k in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9)) { app.fun_.digit('0' + if (k >= KeyEvent.KEYCODE_NUMPAD_0) k - KeyEvent.KEYCODE_NUMPAD_0 else k - KeyEvent.KEYCODE_0); return true }
+    if ((app.page == "jellyfin" || app.page == "games") && !app.menu && press && Pages.key(app, k)) return true
     val way = when (k) { KeyEvent.KEYCODE_DPAD_LEFT -> 0; KeyEvent.KEYCODE_DPAD_UP -> 1; KeyEvent.KEYCODE_DPAD_RIGHT -> 2; KeyEvent.KEYCODE_DPAD_DOWN -> 3; else -> -1 }
     if (way >= 0) { if (press && !nest.go(way) && app.sheets.isEmpty() && bar != "none" && way == (if (bar == "top") 1 else if (o.words.rtl) 2 else 0) && !app.menu) menu(); return true }
     if (Keys.isOk(k) || k == KeyEvent.KEYCODE_ENTER) {
@@ -331,43 +316,41 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** From a page to its entry in the menu (on the home screen first to its own first button), from there home. */
   private fun back() {
-    app.sheets.lastOrNull()?.let { if (!it.back(app)) shut(); return }
+    app.sheets.lastOrNull()?.let { if (!it.back(app)) shut(it); return }
     if (app.menu) { if (app.page == "home") { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() } else go("home", "") }
+    else if (Pages.back(app)) return
     else if (app.page == "settings" && SettingsPage.back(app, nest.at) != null) nest.focus(SettingsPage.back(app, nest.at))
     else if (app.page == "home" && nest.away()) inside()
     else if (bar != "none") menu() else if (app.page != "home") go("home", "")
   }
 
   companion object {
-    /** The pages that are here. */
-    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings", "quran", "cameras", "search")
+    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings", "quran", "cameras", "search", "games", "jellyfin")
     @Volatile var view: Host? = null
     private fun notes(c: Context) = c.getSharedPreferences("nest", 0)
     /** It stopped the app twice in a row while it was in front: it rests until it's switched on again. */
     fun tired(c: Context) = notes(c).getInt("tries", 0) >= 2
     fun rested(c: Context) = notes(c).edit().putInt("tries", 0).apply()
-    /** On top of [act], at once if the settings say so: before the web version is even there. */
-    fun start(act: MainActivity) {
-      val q = try { JSONObject(File(act.dataDir(), "config.json").readText()) } catch (_: Exception) { return }
-      val e = q.optJSONObject("experimental"); val wanted = if (e?.opt("falcon") is Boolean) e.getBoolean("falcon") else e?.optBoolean("nest") == true || q.optJSONObject("iptv")?.optBoolean("native") == true
-      if (!wanted || tired(act)) return
-      // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
-      val jf = q.optJSONObject("jellyfin"); val film = jf?.optJSONObject("auth") != null && jf.optBoolean("homeRow", true) && jf.optBoolean("native", true) && q.optString("layout", "classic") in setOf("classic", "cinema", "discover")
-      val fun_ = q.optJSONObject("fun"); val more = fun_?.optBoolean("sky") == true || fun_?.optString("pet", "off").let { it != null && it != "off" && it.isNotEmpty() }
-      if (q.optJSONObject("setup")?.opt("done") != false && !film && !more) make(act)?.show("home", false)
+    /** Falcon Mode is switched on. (4.1.0 had a switch of its own for these.) */
+    fun wanted(q: JSONObject): Boolean { val e = q.optJSONObject("experimental"); return if (e?.opt("falcon") is Boolean) e.getBoolean("falcon") else e?.optBoolean("nest") == true || q.optJSONObject("iptv")?.optBoolean("native") == true }
+    /** Before anything else: is this one in charge? The Rust side looks for this file, and then makes no web view (lib.rs). */
+    fun decide(act: MainActivity): Boolean {
+      val on = try { wanted(JSONObject(File(act.dataDir(), "config.json").readText())) } catch (_: Exception) { false } && !tired(act)
+      val f = File(act.dataDir(), "falcon.on"); try { if (on) f.writeText("1") else f.delete() } catch (_: Exception) {}
+      return on
     }
+    /** Closes YousufOS and opens it again. */
+    fun restart(act: android.app.Activity) { act.startActivity(Intent.makeRestartActivityTask(android.content.ComponentName(act, MainActivity::class.java))); Runtime.getRuntime().exit(0) }
     fun make(act: MainActivity): Host? {
       view?.let { if (it.act === act) return it }
-      val n = notes(act).getInt("tries", 0)
-      if (n >= 2) return null
-      notes(act).edit().putInt("tries", n + 1).commit()
+      notes(act).edit().putInt("tries", notes(act).getInt("tries", 0) + 1).commit()
       return try {
         Host(act).also {
-          (act.window.decorView as ViewGroup).addView(it, ViewGroup.LayoutParams(-1, -1)); view = it
+          act.setContentView(it, ViewGroup.LayoutParams(-1, -1)); view = it; it.begin()
           // It got through its first half minute: all is well.
           it.ui.postDelayed({ rested(act.applicationContext) }, 30000)
         }
-      } catch (e: Throwable) { android.util.Log.w("YousufOS", "nest", e); null }
+      } catch (e: Throwable) { android.util.Log.e("YousufOS", "falcon", e); null }
     }
     fun drop(act: MainActivity) { val v = view ?: return; if (v.act !== act) return; rested(act.applicationContext); v.close(); (v.parent as? ViewGroup)?.removeView(v); view = null }
   }
@@ -393,43 +376,40 @@ class Wait(ctx: Context) : View(ctx) {
 
 /** The wallpaper behind the pages: one photo at a time, fading into the next; out of focus behind every page but the home screen. */
 class Wall(ctx: Context) : View(ctx) {
-  private var list = listOf<String>(); private var at = 0; private var every = 60000L
+  private var list = listOf<Walls.Photo>(); private var at = 0; private var every = 60000L
   private var pic: Bitmap? = null; private var old: Bitmap? = null; private var soft: Bitmap? = null; private var since = 0L
   private var home = true; private var deep = 0f; private var from = 0f; private var turn = 0L
   private val p = Paint(Paint.FILTER_BITMAP_FLAG); private val work = Executors.newSingleThreadExecutor()
-  private val next = object : Runnable { override fun run() { if (one.isEmpty() && list.size > 1) { at++; load() }; postDelayed(this, every) } }
+  private val next = object : Runnable { override fun run() { if (list.size > 1) { at++; load() }; postDelayed(this, every) } }
 
-  fun show(o: Store, night: Boolean, page: String) {
-    val c = o.str("backgrounds.collection").ifEmpty { "all" }; val all = o.list("walls").objects(); val pool = (if (c == "all" || c == "custom") all else all.filter { it.optString("category") == c }).ifEmpty { all }
-    names = all.associate { it.getString("src") to it.optString("title") }
-    val l = pool.filter { it.optBoolean("night") == night }.ifEmpty { pool }.map { it.getString("src") }.shuffled()
-    if (l.toSet() != list.toSet()) { list = l; at = 0; load() }
+  fun show(o: Store, l0: List<Walls.Photo>, page: String) {
+    drawn = null; val l = l0.shuffled()
+    if (l0.map { it.src }.toSet() != list.map { it.src }.toSet()) { list = l; at = 0; last = ""; load() }
     every = o.num("backgrounds.interval", 60.0).coerceAtLeast(10.0).toLong() * 1000
     removeCallbacks(next); postDelayed(next, every); page(page)
   }
+  /** The drawn sky instead of a photo; again every minute. */
+  private var drawn: App? = null
+  fun sky(a: App) { removeCallbacks(next); val first = drawn == null; drawn = a; list = emptyList(); last = "sky"; page(a.page); work.execute { try { val b = Sky.paint(a, 1920, 1080); val s = blurred(b); post { if (drawn != null) { old = if (first) pic else null; pic = b; soft = s; since = if (first) SystemClock.uptimeMillis() else 0; invalidate(); now(null) } } } catch (_: Throwable) {} } }
+  private fun blurred(b: Bitmap) = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(b, 96, 54, true), 24, 14, true).let { Bitmap.createScaledBitmap(it, 96, 54, true) }
   fun stop() = removeCallbacks(next)
   /** Painted once elsewhere, as it is when nothing moves any more. */
   fun picture(c: Canvas) { turn = 0; if (SystemClock.uptimeMillis() - since > 1200) since = 0; onDraw(c) }
-  /** One photo the web version chose (the world's, the family's own); "": those that come with YousufOS. */
-  fun photo(json: String) { val q = JSONObject(json); val src = q.optString("url"); if (src == one) return; one = src; name = q.optString("title") to q.optString("credit"); load() }
-  private var name = "" to ""
   /** Told which one shows. */
   var now: (Pair<String, String>?) -> Unit = {}
-  private var names = mapOf<String, String>()
-  private var one = ""; private var last = ""
+  private var last = ""
   fun page(p: String) { val h = p == "home"; if (h == home) return; home = h; from = deep; turn = SystemClock.uptimeMillis(); invalidate() }
   private fun load() {
-    val src = one.ifEmpty { list.getOrNull(at % maxOf(1, list.size)) ?: return }
-    if (src == last) return
-    last = src
+    val q = list.getOrNull(at % maxOf(1, list.size)) ?: return; if (q.src == last) return
+    last = q.src
     work.execute { try {
-      val b = Pics.read(src, 1920, 1080) ?: return@execute
-      // Out of focus: made very small, softened, and drawn large again.
-      val s = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(b, 96, 54, true), 24, 14, true).let { Bitmap.createScaledBitmap(it, 96, 54, true) }
-      val said = if (src == one) name else (names[src] ?: "") to ""
-      post { old = pic; pic = b; soft = s; since = SystemClock.uptimeMillis(); invalidate(); now(said) }
+      // (A photo from the internet that doesn't come: the next one, or at least one of our own.)
+      val b = Pics.read(q.src, 1920, 1080) ?: return@execute post { if (last == q.src && pic == null && ++missed < 6) { at++; load() } }.let {}
+      val s = blurred(b)
+      post { missed = 0; old = pic; pic = b; soft = s; since = SystemClock.uptimeMillis(); invalidate(); now(q.title to q.credit) }
     } catch (_: Throwable) {} }
   }
+  private var missed = 0
   override fun onDetachedFromWindow() { removeCallbacks(next); super.onDetachedFromWindow() }
   private val r = RectF()
   override fun onDraw(c: Canvas) {
@@ -501,4 +481,36 @@ object News {
     return out
   }
   private fun date(s: String): Long { for (f in listOf("EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, dd MMM yyyy HH:mm:ss Z", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss'Z'")) try { return java.text.SimpleDateFormat(f, java.util.Locale.US).apply { if (f.endsWith("'Z'")) timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(s)!!.time } catch (_: Exception) {}; return System.currentTimeMillis() }
+}
+
+/** Where the wallpapers come from: YousufOS's own of the UAE, a country, the world (Wikimedia Commons), or one's own folder. */
+object Walls {
+  class Photo(val src: String, val title: String, val credit: String, val night: Boolean, val city: String = "")
+  private var world: JSONObject? = null
+  /** One's own folder of pictures. */
+  fun own(o: Store): List<String> { val home = android.os.Environment.getExternalStorageDirectory(); val d = o.str("backgrounds.customDir").ifEmpty { "~/Pictures/YousufOS" }; val f = File(if (d.startsWith("~")) home.path + d.substring(1) else d); return f.listFiles()?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp", "avif") }?.map { it.path }?.sorted() ?: emptyList() }
+  private fun ours(o: Store) = o.list("walls").objects().map { it.optString("category") to Photo(it.optString("src"), it.optString("title"), "", it.optBoolean("night")) }
+  fun own0(o: Store, night: Boolean, custom: Boolean = false): List<Photo> {
+    val c = o.str("backgrounds.collection").ifEmpty { "all" }; val mine = if (custom || c == "all") own(o).map { Photo(it, File(it).nameWithoutExtension, "", false) } else emptyList(); val all = ours(o)
+    val pool = (if (custom) mine else if (c == "all" || c == "custom") all.map { it.second } + mine else all.filter { it.first == c }.map { it.second }).ifEmpty { all.map { it.second } }; return pool.filter { it.night == night }.ifEmpty { pool }
+  }
+  private fun url(u: String): String { val f = u.substringAfterLast('/'); val n = try { java.net.URLDecoder.decode(f.replace("+", "%2B"), "UTF-8").toByteArray().size } catch (_: Exception) { f.length }; return "https://thumb.wikimedia.org/wikipedia/commons/thumb/$u/1920px-${if (n > 160) "thumbnail.${f.substringAfterLast('.').lowercase()}" else f}" }
+  /** The same order all day, a new one every day. */
+  private fun <T> mixed(l: List<T>, seed: Long): List<T> { val out = ArrayList(l); var s = seed; for (i in out.size - 1 downTo 1) { s = (s * 9301 + 49297) % 233280; val j = (s / 233280.0 * (i + 1)).toInt(); val x = out[i]; out[i] = out[j]; out[j] = x }; return out }
+  private fun of(w: JSONObject, country: String, city: String, night: Boolean, day: Long): List<Photo> {
+    val l = w.optJSONArray(country)?.objects()?.map { Photo(url(it.optString("u")), it.optString("t"), "${it.optString("a")} · ${it.optString("l")}", it.optInt("n") == 1, it.optString("c")) } ?: return emptyList(); val here = if (city.isEmpty()) emptyList() else l.filter { it.city.equals(city, true) || it.title.contains(city, true) }
+    var pool = if (here.size >= 3) here else here + mixed(l - here.toSet(), day); val dark = pool.filter { it.night }; if (night && dark.size >= 3) pool = dark else if (!night && pool.size - dark.size >= 3) pool = pool.filter { !it.night }; return if (here.size >= 3) mixed(pool, day) else pool
+  }
+  fun list(c: Context, o: Store, night: Boolean): List<Photo> {
+    val from = o.str("backgrounds.source").ifEmpty { if (o.str("backgrounds.collection") == "custom") "custom" else if (o.on("backgrounds.local")) "local" else "builtin" }; val plain = own0(o, night, from == "custom"); if (from !in setOf("local", "world", "country", "countries")) return plain
+    val w = world ?: JSONObject(c.assets.open("world.json").use { it.readBytes().decodeToString() }).also { world = it }; val day = System.currentTimeMillis() / 86400000; val land = if (from == "country") o.str("backgrounds.country").ifEmpty { o.str("location.country") } else o.str("location.country")
+    val l = if (from == "local" || from == "country") of(w, land, if (from == "local") o.str("location.city") else "", night, day) + if (land == "AE") plain else emptyList() else { val codes = mixed((if (from == "countries") o.arr("backgrounds.countries").strings() else emptyList()).ifEmpty { w.keys().asSequence().toList() }.filter { (w.optJSONArray(it)?.length() ?: 0) > 0 }, day + 7); val each = maxOf(2, (80 + codes.size - 1) / maxOf(1, codes.size)); val a = codes.map { of(w, it, "", night, day).take(each) }; (0 until each).flatMap { i -> a.mapNotNull { it.getOrNull(i) } }.take(80) }
+    return l.ifEmpty { plain }
+  }
+}
+
+/** What the pages with a life of their own do with the remote. */
+object Pages {
+  fun key(a: App, k: Int): Boolean = if (a.page == "jellyfin") a.cinema.key(k) else false
+  fun back(a: App): Boolean = if (a.page == "jellyfin") a.cinema.back() else false
 }

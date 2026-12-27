@@ -41,7 +41,7 @@ class App(val o: Store) {
   var later: (String, Long, () -> Unit) -> Unit = { _, _, _ -> }
   /** Moves the highlight. */
   var focus: (String) -> Unit = {}
-  /** Something the other version still does ("action:testAdhan"); its answer, if it has one. */
+  /** Something done elsewhere, by its name ("action:testAdhan"); its answer, if it has one. */
   var web: (String, Any?, (Any?) -> Unit) -> Unit = { _, _, _ -> }
   /** Who wants to know when something happens ("remote-learn"). */
   val hears = HashMap<String, (org.json.JSONObject) -> Unit>()
@@ -58,9 +58,24 @@ class App(val o: Store) {
   var hits: (String, Int, (List<org.json.JSONObject>) -> Unit) -> Unit = { _, _, _ -> }; var watch: (List<org.json.JSONObject>, org.json.JSONObject) -> Unit = { _, _ -> }; var film: (org.json.JSONObject) -> Unit = {}
   /** Opens one of Simple mode's buttons (told what's wrong); a channel by its number. */
   var category: (String, (String) -> Unit) -> Unit = { _, _ -> }; var number: (String) -> Boolean = { false }
-  /** What the web version knows: the sleep timer, the family's matches. */
+  /** The sleep timer, the family's matches. */
   var state = org.json.JSONObject(); var splash: AppInfo? = null; var loud = -1; var channel: (org.json.JSONObject) -> Unit = {}
   lateinit var recite: Recite; lateinit var kept: Kept
+  /** What runs by itself; what's been counted; Jellyfin; the phones; "Ask the TV". */
+  lateinit var brain: Brain; lateinit var fun_: Fun_; lateinit var cinema: Cinema; lateinit var jam: Jam; lateinit var panel_: Panel; lateinit var asker: Asker
+  val reports by lazy { Reports(this) }; val updates by lazy { Updates(this) }
+  /** Closes this one, wherever it lies; another picture as soon as the screen can. */
+  var shut: (Sheet) -> Unit = { close() }; var spin: () -> Unit = {}
+  /** Which screensaver is on; a line at the top; a game is being played. */
+  var saver = ""; var banner: Brain.Banner? = null; var busy = false
+  /** An update didn't get through: why, and other ways. */
+  var updateHelp: (String, String) -> Unit = { _, _ -> }
+  /** Called when the next picture is on the screen. */
+  var measure: (() -> Unit) -> Unit = { it() }
+  private val main = android.os.Handler(android.os.Looper.getMainLooper())
+  /** On the drawing thread, in a moment; or now, waiting for its answer. */
+  fun post(f: () -> Unit) { main.post(f) }
+  fun <T> sync(f: () -> T): T { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return f(); val x = java.util.concurrent.FutureTask(f); main.post(x); return try { x.get(15, java.util.concurrent.TimeUnit.SECONDS) } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } }
   /** Does something that takes a while elsewhere, then what that gives back here. */
   var work: (() -> (() -> Unit)) -> Unit = {}
   /** Its version, and whether a newer one is out. */
@@ -101,16 +116,21 @@ object Shell {
 
   fun build(a: App): El = El(El.BOX, "relative h-full w-full overflow-hidden text-ink").apply {
     val bar = Layouts.bar(a.o); El.bar = bar
+    // (Nothing under what covers the whole screen.)
+    val top = a.sheets.indexOfLast { it.whole }; if (top >= 0) { for (s in a.sheets.drop(top)) s.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a); return@apply }
     if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
       when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
+    if (a.page == "home" && !SimpleHome.on(a.o)) { val l = a.o.str("layout").ifEmpty { "classic" }; a.fun_.pet(this, l); if (a.o.on("fun.sky") && a.o.str("effects") != "performance") Sky.falls(a).let { k -> if (k > 0) box("absolute inset-0 -z-10") { paint = { c, w, h -> if (k == 2) Fun_.snow(c, w, h) else Fun_.rain(c, w, h); a.spin() } } } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
     if (a.page != "quran") QuranPage.chip(this, a)
     for (s in a.sheets) s.build(this, a)
-    Over.build(this, a)
+    Over.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a)
+  }
+  private fun El.toast(a: App) {
     if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, if (SimpleHome.on(a.o)) "rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-[1.8rem] font-semibold text-white" else "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 

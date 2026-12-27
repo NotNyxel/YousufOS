@@ -238,6 +238,31 @@ class Live(private val act: MainActivity, private val o: Store) {
   /** A number typed on the remote, like on a receiver. */
   fun number(n: String): Boolean { val c = dish.firstOrNull { it.number == n } ?: return false; Preview.then { Tv.play(act, o, dish, c, allJson(), groupsJson(), t("Satellite"), true, true) }; return true }
 
+  // ------------------------------------------------------------- for the phones and for asking (from other threads)
+  fun every(): List<JSONObject> { val by = byRow; return if (show == "net") emptyList() else every.map { r -> val c = by[r.optString("url")]; if (c == null || c.alt.isEmpty()) r else JSONObject(r.toString()).put("alt", c.alt) } }
+  fun first(): List<JSONObject> = ((o.arr("iptv.favorites").objects() + o.arr("iptv.recent").objects()).filter { !it.optString("url").startsWith("tv:") && !it.optBoolean("web") } + tidy(official)).distinctBy { it.optString("url") }
+  fun findUrl(u: String): JSONObject? = of(u)?.let { keep(it) }
+  fun byNumber(n: String): JSONObject? = if (show == "net") null else dish.firstOrNull { it.number == n }?.let { row(it) }
+  /** Channels by name, and how well they fit: the dish and favourites at once, the big lists only when those have nothing. */
+  fun named(q: String, wide: Boolean): List<Pair<JSONObject, Int>> {
+    val least = maxOf(10, 9 * Catalog.plain(q).split(" ").size); fun good(l: List<JSONObject>) = l.map { it to maxOf(Catalog.score(it.optString("name"), it.optString("group"), q), it.optString("alt").let { x -> if (x.isEmpty()) 0 else Catalog.score(x, "", q) }) }.filter { it.second >= least }.sortedByDescending { it.second }
+    var l = good(every() + first()); if (l.isEmpty() && wide) { if (net.second == null) { ui.post { fetch() }; var n = 0; while (net.second == null && n++ < 70) Thread.sleep(100) }; l = good(tidy(streams().toList())) }
+    val seen = HashSet<String>(); return l.filter { (c, _) -> seen.add(loose(c.optString("name"))) }
+  }
+  /** All channels of the internet with these words in their names, typos and all. */
+  fun look(q: String, most: Int): List<JSONObject> { if (net.second == null) ui.post { fetch() }; return Catalog.find((first() + tidy(streams().toList())).distinctBy { it.optString("url") }, q, most) { Triple(it.optString("name"), "", it.optString("group")) } }
+  /** Spelling that differs between lists: "Al Jazeera Channel", "aljazeera", "AlJazeera TV". */
+  private fun loose(n: String): String { val k = Tv.same(n); if (k.isEmpty()) return n; if (k.any { it in '\u0600'..'\u06ff' }) return k; val s = k.replace(Regex("(tv|channel|sat|satellite)+$"), "").replace(Regex("^al(?=.{4})"), "").replace("ee", "i").replace(Regex("(.)\\1+"), "$1"); return if (s.count { !it.isDigit() } >= 3) s else k }
+  /** The internet channel that's the same as this one from the dish. */
+  fun twin(c: JSONObject): JSONObject? { val d = byRow[c.optString("url")] ?: scanned.firstOrNull { it.url == c.optString("url") } ?: return null; if (net.second == null) { ui.post { fetch() }; var n = 0; while (net.second == null && n++ < 100) Thread.sleep(100) }; val all = tidy(streams().toList()); val names = listOf(d.raw, d.alt, d.name).filter { it.isNotEmpty() }
+    for (f in listOf<(String) -> String>(Tv::same, ::loose)) { val k = names.map(f).filter { it.isNotEmpty() }.toSet(); all.firstOrNull { f(it.optString("name")) in k }?.let { return it } }; return null }
+  /** Simple mode's buttons without a dish: the internet's channels of that kind. Told what's wrong ("": nothing). */
+  fun net(cat: String, then: (String) -> Unit) {
+    val by = o.list("satCategories").let { a -> (0 until a.length()).associate { a.getJSONArray(it).getString(0) to a.getJSONArray(it).getString(1) } }; val t0 = t
+    work.execute { val g = try { Catalog.load(act, o, "type") } catch (_: Throwable) { null }; val l = if (g == null) null else tidy(if (cat == "all") g.flatMap { it.list } else g.firstOrNull { it.label == by[cat] }?.list ?: emptyList())
+      ui.post { if (l == null) then(t0("Couldn't load the channels. Check the internet connection.")) else if (l.isEmpty()) then(t0("No channels here. Check the dish cable, or ask someone to scan for channels.")) else { val last = if (o.str("simple.start") == "last") o.obj("simple.last").optString(cat) else ""; val c = l.firstOrNull { it.optString("url") == last } ?: l[0]; Preview.then { Bridge.player?.finishQuietly(); Tv.stream(act, o, l, l.indexOf(c), proxy); watched(c) }; then("") } } }
+  }
+
   // ------------------------------------------------------------- what's done to a channel
   private var works = 0L // when a channel last played
   private fun keep(r: JSONObject): JSONObject {
@@ -256,7 +281,7 @@ class Live(private val act: MainActivity, private val o: Store) {
     o.set("iptv.favorites", JSONArray(l.filter { it.optString("url") != u } + if (had) emptyList() else listOf(keep(r))))
     Bridge.tuner?.message(t(if (had) "{name} removed from favourites" else "{name} added to favourites", "name" to r.optString("name")))
   }
-  private fun hide(r: JSONObject) { val k = key(r); o.set("iptv.hiddenChannels", JSONArray(o.arr("iptv.hiddenChannels").objects().filter { it.optString("key") != k } + JSONObject().put("key", k).put("name", r.optString("name")))) }
+  fun hide(r: JSONObject) { val k = key(r); o.set("iptv.hiddenChannels", JSONArray(o.arr("iptv.hiddenChannels").objects().filter { it.optString("key") != k } + JSONObject().put("key", k).put("name", r.optString("name")))) }
   /** Watched: first in "Recent". */
   fun watched(r: JSONObject) {
     if (Kids.on(o)) return

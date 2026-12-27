@@ -156,7 +156,6 @@ function glide(el, dy, dx) {
   // Measured from where it is now, also in the middle of a movement.
   const toY = el.scrollTop + dy;
   const toX = el.scrollLeft + dx;
-  if (document.documentElement.classList.contains("falcon")) return el.scrollTo({ top: toY, left: toX, behavior: "instant" }); // the TV does the gliding
   if (NATIVE) return el.scrollTo({ top: toY, left: toX, behavior: "smooth" });
   cancelAnimationFrame(gliding.get(el));
   const fromY = el.scrollTop;

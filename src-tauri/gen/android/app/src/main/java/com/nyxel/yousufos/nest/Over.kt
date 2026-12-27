@@ -6,7 +6,7 @@ import java.util.Calendar
 import java.util.Date
 
 /** A window over the page, with a title. */
-private fun El.window(width: String, title: String, hint: String = "", f: El.() -> Unit) = box("fixed inset-0 z-[70] flex items-center justify-center bg-black/65") { modal = true
+fun El.window(width: String, title: String, hint: String = "", f: El.() -> Unit) = box("fixed inset-0 z-[70] flex items-center justify-center bg-black/65") { modal = true
   box("glass-strong flex max-h-[88vh] w-[$width] flex-col rounded-[1.8rem] p-[1.6rem] shadow-2xl") { if (title.isNotEmpty()) text(title, "px-[0.6rem] text-[1.7rem] font-bold"); if (hint.isNotEmpty()) text(hint, "px-[0.6rem] pt-[0.2rem] text-[1.05rem] text-ink-dim"); f() }
 }
 
@@ -45,11 +45,13 @@ class SleepSoon(val until: Long) : Sheet() {
 /** The family board: notes, the shopping, birthdays and matches. Written on the phones; here things are ticked off and taken down. */
 class Board : Sheet() {
   private fun change(a: App, k: String, l: List<JSONObject>) { val b = JSONObject(a.o.obj("board").toString()); b.put(k, JSONArray(l)); a.o.set("board", b) }
-  private class Day(val name: String, val at: Calendar, val left: Int)
+  companion object {
+  class Day(val name: String, val at: Calendar, val left: Int)
   /** Soonest first. 29 February is kept on 28 February in ordinary years. */
-  private fun days(l: List<JSONObject>, now: Long): List<Day> { val mid = Calendar.getInstance().apply { timeInMillis = now; for (f in listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND)) set(f, 0) }
+  fun days(l: List<JSONObject>, now: Long): List<Day> { val mid = Calendar.getInstance().apply { timeInMillis = now; for (f in listOf(Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND, Calendar.MILLISECOND)) set(f, 0) }
     fun on(b: JSONObject, y: Int) = Calendar.getInstance().apply { clear(); val m = b.optInt("month"); var d = b.optInt("day"); if (m == 2 && d == 29 && !java.util.GregorianCalendar().isLeapYear(y)) d = 28; set(y, m - 1, d) }
     return l.map { b -> var c = on(b, mid.get(Calendar.YEAR)); if (c.before(mid)) c = on(b, mid.get(Calendar.YEAR) + 1); Day(b.optString("name"), c, Math.round((c.timeInMillis - mid.timeInMillis) / 86400e3).toInt()) }.sortedBy { it.left } }
+  }
   override fun build(e: El, a: App) = with(e) { val t = a.t; val b = a.o.obj("board"); fun list(k: String) = b.optJSONArray(k)?.objects() ?: emptyList()
     val notes = list("notes"); val buy = list("shopping"); val born = days(list("birthdays"), a.clock).take(5); val matches = a.state.optJSONArray("matches")?.objects() ?: emptyList()
     val row = "focus-row flex w-full min-w-0 items-center gap-[1rem] rounded-[1rem] px-[0.8rem] py-[0.65rem] text-start"

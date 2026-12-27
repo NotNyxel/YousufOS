@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "YousufOS",
+        "create": false,
+        "width": 1920,
+        "height": 1080,
+        "fullscreen": true,
+        "decorations": false,
+        "resizable": true,
+        "focus": true,
+        "backgroundColor": "#07080b"
+      }
+    ]
+  }
+}

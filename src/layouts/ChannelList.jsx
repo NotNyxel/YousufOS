@@ -67,7 +67,7 @@ function ChannelList({ channels, favs, listRef, onAt, onOpen, onKey }) {
   }, [first, onAt]);
 
   return (
-    <div ref={box} data-channels data-falcon-keys="y" data-nav-own
+    <div ref={box} data-channels data-nav-own
       onFocus={(e) => {
         const i = +e.target.dataset?.at;
         if (Number.isNaN(i)) return;

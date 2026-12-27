@@ -105,10 +105,10 @@ object SettingsPage {
     }
   }
   /** The six looks, drawn small. OK wears one straight away. */
-  private fun El.layouts(a: App) = box("grid grid-cols-3 gap-[1.2rem] px-[0.8rem] py-[0.6rem]") {
+  fun El.layouts(a: App, picked: () -> Unit = {}) = box("grid grid-cols-3 gap-[1.2rem] px-[0.8rem] py-[0.6rem]") {
     val l = a.o.list("layouts").objects(); val now = a.o.str("layout").ifEmpty { "classic" }
     for (x in l) { val id = x.getString("id"); val on = id == now
-      button("set:${a.t(x.getString("label"))}", "rounded-[1.2rem] text-start focus:z-10 focus:scale-[1.04]", { a.o.set("layout", id) }) { first = on
+      button("set:${a.t(x.getString("label"))}", "rounded-[1.2rem] text-start focus:z-10 focus:scale-[1.04]", { a.o.set("layout", id); picked() }) { first = on
         box("relative aspect-video overflow-hidden rounded-[1rem] group-focus:ring-[0.25rem] group-focus:ring-ink ${if (on) "ring-[0.18rem] ring-accent" else "ring-1 ring-line"}") { ltr = true
           back = Grad(170f, intArrayOf(Look.mix(Look.canvas, 0xff3b6ea5.toInt(), 0.3f), Look.canvas), floatArrayOf(0f, 0.75f))
           val d = x.getJSONArray("draw")
@@ -253,6 +253,10 @@ object SettingsPage {
       action("Delete this category", "", "i:trash-2", confirm = true, danger = true) { a.close(); o.set("iptv.custom", JSONArray(o.arr("iptv.custom").objects().filter { it.optString("id") != id })) }
     })
   }
+  /** What a big button can be, in this language. */
+  fun tiles(a: App, t: Words): List<Pair<String, String>> { val r = Rows(a, t); return with(r) { tiles() } }
+  /** What the TV can open with when it turns on. */
+  fun starts(a: App, t: Words): List<Pair<Any, String>> = listOf("home" to t("Home screen"), "last" to t("The last channel"), "fav" to t("My channels")) + a.o.arr("iptv.custom").objects().map { "my:${it.optString("id")}" to it.optString("name") } + Rows(a, t).cats().filter { it.first != "other" }.map { it.first to t(it.second) }
   private fun Rows.tiles(): List<Pair<String, String>> = listOf("" to "Nothing") + (listOf("all" to "All channels", "fav" to "My channels") + cats().filter { it.first != "other" }.map { (k, l) -> k to if (k == "quran") "Qur'an channels" else l }).map { (k, l) -> "tv:$k" to "${t("TV")}: ${t(l)}" } +
     o.arr("iptv.custom").objects().map { "tv:my:${it.optString("id")}" to "${t("TV")}: ${it.optString("name")}" } + listOf("help:call" to "Report a bug", "page:quran" to "Read the Qur'an", "page:prayer" to "Prayer times") + a.apps.map { "app:${it.id}" to "${t("App")}: ${it.name}" }
   private fun Rows.simple() {
@@ -505,7 +509,7 @@ object SettingsPage {
   }
   private fun Rows.experimental() {
     note(t("New things that are still being tried out. They come in the small updates (3.7.1, 3.7.2…); if one misbehaves, switch it off here."))
-    toggle("Falcon Mode", "The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote.", o.obj("experimental").opt("falcon") == true || o.obj("experimental").opt("nest") == true) { a.tv.nestAgain(); o.set("experimental.nest", null); o.set("experimental.homeOff", ""); o.set("iptv.nativeOff", ""); o.set("experimental.falcon", it) }.first = true
+    toggle("Falcon Mode", "The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote.", o.obj("experimental").opt("falcon") == true || o.obj("experimental").opt("nest") == true) { o.set("experimental.nest", null); o.set("iptv.native", null); o.set("experimental.falcon", it) }.first = true
     note(t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report."))
   }
 }

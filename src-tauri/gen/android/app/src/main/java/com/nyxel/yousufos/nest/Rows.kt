@@ -14,8 +14,8 @@ class Row(val kind: Int, val label: String, val hint: String = "") {
 }
 
 /** Writes lines down, one after the other. Labels and hints are English and are translated here. */
-class Rows(val a: App) {
-  val list = ArrayList<Row>(); val o get() = a.o; val t get() = a.t
+class Rows(val a: App, private val words: Words? = null) {
+  val list = ArrayList<Row>(); val o get() = a.o; val t get() = words ?: a.t
   fun title(s: String) { list.add(Row(Row.TITLE, t(s))) }
   fun note(s: String) { list.add(Row(Row.NOTE, s)) }
   private fun add(r: Row): Row { list.add(r); return r }

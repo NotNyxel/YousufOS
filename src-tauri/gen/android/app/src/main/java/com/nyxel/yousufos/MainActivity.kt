@@ -22,7 +22,11 @@ class MainActivity : TauriActivity() {
   var web: WebView? = null
     private set
 
+  /** Falcon Mode: everything is Kotlin (nest/Host.kt), and no web view is made. */
+  private var falcon = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    falcon = com.nyxel.yousufos.nest.Host.decide(this)
     super.onCreate(savedInstanceState)
     Bridge.main = this
     Trail.start(this)
@@ -37,7 +41,8 @@ class MainActivity : TauriActivity() {
     fullScreen()
     // The TV woke from standby: "When the TV turns on" (Settings) needs to know for how long it was off.
     registerReceiver(power, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
-    com.nyxel.yousufos.nest.Host.start(this)
+    // (If it can't even start: the web version, from the start.)
+    if (falcon && com.nyxel.yousufos.nest.Host.make(this) == null) com.nyxel.yousufos.nest.Host.restart(this)
     handleIntent(intent, starting = true)
   }
 
@@ -63,9 +68,6 @@ class MainActivity : TauriActivity() {
     webView.isFocusable = true
     webView.isFocusableInTouchMode = true
     webView.requestFocus()
-    webView.post {
-      if (Falcon.view == null || Falcon.view?.context !== this) Falcon.view = Falcon(this) { web }.also { addContentView(it, android.view.ViewGroup.LayoutParams(-1, -1)) }
-    }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -130,7 +132,6 @@ class MainActivity : TauriActivity() {
     }
     com.nyxel.yousufos.nest.Host.drop(this)
     if (Bridge.main === this) Bridge.main = null
-    if (Falcon.view?.context === this) Falcon.view = null
     super.onDestroy()
   }
 
@@ -234,7 +235,6 @@ class MainActivity : TauriActivity() {
       return true
     }
     if (com.nyxel.yousufos.nest.Host.view?.key(event) == true) return true
-    if (Falcon.view?.key(event) == true) return true
     if (Keys.isOk(event.keyCode)) {
       when (event.action) {
         KeyEvent.ACTION_DOWN -> {

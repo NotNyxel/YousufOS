@@ -210,7 +210,7 @@ export function useSyncPlay({ client, auth, t, toast, playbackRef }) {
         if (key === "prev" && pid) return api.previous(pid).catch(() => {});
       },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [api, toast],
   );
 

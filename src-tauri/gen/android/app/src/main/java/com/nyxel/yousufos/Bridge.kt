@@ -53,7 +53,7 @@ object Bridge {
   fun emit(name: String, payloadJson: String) {
     val a = main ?: return
     a.runOnUiThread {
-      // (Falcon Mode deals with some of it by itself.)
+      // (Falcon Mode: there's nothing else.)
       if (com.nyxel.yousufos.nest.Host.view?.heard(name, payloadJson) == true) return@runOnUiThread
       a.web?.evaluateJavascript("window.__yaEmit&&window.__yaEmit(${JSONObject.quote(name)},$payloadJson)", null)
     }
@@ -81,7 +81,7 @@ object Bridge {
   /** A set-up remote button; kept if the interface isn't up yet. */
   @Volatile var pending = ""
   fun remoteAction(action: String) {
-    if (main?.web == null) pending = action else emit("remote-action", JSONObject.quote(action))
+    if (main?.web == null && com.nyxel.yousufos.nest.Host.view == null) pending = action else emit("remote-action", JSONObject.quote(action))
   }
 
   // ---------------------------------------------------------- the Adhan
@@ -589,18 +589,6 @@ class JsApi(private val act: MainActivity) {
     }
   }
 
-  // ---- Falcon Mode (Falcon.kt, lib/falcon.js)
-  private fun falcon(f: Falcon.() -> Unit) = act.runOnUiThread { Falcon.view?.f() }
-  @JavascriptInterface fun falconShow(on: Boolean) = falcon { show(on) }
-  @JavascriptInterface fun falconAt(id: String, seq: Double) = falcon { at(id, seq.toLong()) }
-  @JavascriptInterface fun falconDone(seq: Double) = falcon { done(seq.toLong()) }
-  @JavascriptInterface fun falconScene(json: String) = falcon { page(json) }
-  @JavascriptInterface fun falconMoves(json: String) = falcon { moves(json) }
-  @JavascriptInterface fun falconMenu(json: String) = falcon { menu(json) }
-  @JavascriptInterface fun falconGround(key: String, data: String) = falcon { ground(key, data) }
-  @JavascriptInterface fun falconWant(id: String, src: String, w: Int, h: Int) = Pictures.want(id, src, w, h)
-  @JavascriptInterface fun falconPicture(id: String, data: String) = Pictures.put(id, data)
-
   /** The wallpaper behind native screens is here already. */
   @JavascriptInterface
   fun hasGround(key: String): Boolean = key.isNotEmpty() && Backdrop.key == key
@@ -635,23 +623,11 @@ class JsApi(private val act: MainActivity) {
     ui { Bridge.tuner?.browseSources(o.optJSONArray("sources") ?: JSONArray(), all) }
   }
 
-  // ---- Kotlin only (nest/Host.kt, lib/nest.js)
-  @JavascriptInterface fun nestShow(page: String, menu: Boolean) = ui { com.nyxel.yousufos.nest.Host.make(act)?.show(page, menu) }
-  @JavascriptInterface fun nestHide(after: Int) = ui { com.nyxel.yousufos.nest.Host.view?.hide(after.toLong()) }
-  /** The settings, whenever they change. */
-  @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
-  @JavascriptInterface fun nestAnswer(id: Int, json: String) = ui { com.nyxel.yousufos.nest.Host.view?.answer(id, json) }
-  @JavascriptInterface fun nestRead(index: Int, listen: Boolean) = ui { com.nyxel.yousufos.nest.Host.view?.read(index, listen) }
-  @JavascriptInterface fun nestState(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.state(json) }
-  @JavascriptInterface fun nestLoud(level: Int) = ui { com.nyxel.yousufos.nest.Host.view?.loud(level) }
-  @JavascriptInterface fun nestHush() = ui { com.nyxel.yousufos.nest.Host.view?.hush() }
-  @JavascriptInterface fun nestSay(words: String) = ui { com.nyxel.yousufos.nest.Host.view?.say(words) }
-  @JavascriptInterface fun nestFamily(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.family(json) }
-  @JavascriptInterface fun nestPhoto(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.photo(json) }
-  @JavascriptInterface fun nestReady() = ui { com.nyxel.yousufos.nest.Host.view?.ready() }
+  // ---- Falcon Mode (nest/Host.kt): then there's no web version, and this one only knows how to get there
+  /** YousufOS starts again, as the settings say now. */
+  @JavascriptInterface fun restart() = ui { com.nyxel.yousufos.nest.Host.rested(act); com.nyxel.yousufos.nest.Host.restart(act) }
   /** False: it stopped YousufOS twice, so it isn't used until it's switched on again. */
   @JavascriptInterface fun nestOk(): Boolean = !com.nyxel.yousufos.nest.Host.tired(act)
-  @JavascriptInterface fun nestAgain() = com.nyxel.yousufos.nest.Host.rested(act)
 
   /** The interface went to another page. */
   @JavascriptInterface

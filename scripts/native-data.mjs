@@ -12,8 +12,8 @@ mkdirSync(`${OUT}/pics`, { recursive: true });
 mkdirSync(`${OUT}/words`, { recursive: true });
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error" });
 const load = (p) => vite.ssrLoadModule(`/src/${p}`);
-const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS, COLLECTIONS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }, cat, lay, draw, fonts, amb, pr, notes, dv, rec, rmd] = await Promise.all(
-  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js", "lib/catalog.js", "layouts/index.js", "layouts/drawings.js", "lib/fonts.js", "lib/ambient.js", "lib/prayer.js", "lib/notes.js", "lib/dua-voice.js", "quran/reciters.js", "lib/ramadan.js"].map(load));
+const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS, COLLECTIONS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }, cat, lay, draw, fonts, amb, pr, notes, dv, rec, rmd, mat] = await Promise.all(
+  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js", "lib/catalog.js", "layouts/index.js", "layouts/drawings.js", "lib/fonts.js", "lib/ambient.js", "lib/prayer.js", "lib/notes.js", "lib/dua-voice.js", "quran/reciters.js", "lib/ramadan.js", "lib/matches.js"].map(load));
 
 // Icons: only those the native code asks for by name (icon("play", …)).
 const code = [];
@@ -87,7 +87,7 @@ writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES,
   layouts: lay.LAYOUTS.map((l) => ({ id: l.id, label: l.label, hint: l.hint, draw: draw.DRAW[l.id].map(([x, y, w, h, c, r]) => [x, y, w, h, /accent/.test(c) ? "accent" : /ink-rgb/.test(c) ? `ink/${Math.round(+/\/ ([\d.]+)/.exec(c)[1] * 100)}` : c, r]) })),
   uiFonts: Object.entries(fonts.UI_FONTS).map(([k, f]) => [k, f.label]), arabicFonts: Object.entries(fonts.ARABIC_FONTS).map(([k, f]) => [k, f.label]), ambient: amb.AMBIENT.map((a) => [a.id, a.label]),
   methods: Object.entries(pr.METHODS).map(([k, m]) => [k, m.label]), collections: COLLECTIONS.map((c) => [c.value, c.label]), noteTexts: notes.NOTE_TEXTS, duaVoices: dv.BUILTIN_VOICES.map((v) => [v.id, v.label]),
-  reciters: rec.RECITERS,
+  reciters: rec.RECITERS, teamNames: mat.AR,
   ramadan: { iftar: rmd.IFTAR_DUA, qadr: rmd.QADR_DUA, suhoor: rmd.SUHOOR_HADITH },
   photoCountries: Object.entries(JSON.parse(readFileSync("src/data/world-wallpapers.json", "utf8"))).filter(([, l]) => l.length).map(([c]) => c), countries: loc.COUNTRIES }));
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));
@@ -96,6 +96,14 @@ mkdirSync(`${OUT}/quran`, { recursive: true });
 const book = JSON.parse(readFileSync("public/quran/quran.json", "utf8"));
 writeFileSync(`${OUT}/quran/quran.json`, JSON.stringify({ ...book, ayahs: book.ayahs.map(([text, ...rest]) => [onTheWord(text), ...rest]) }));
 cpSync("public/quran/en.sahih.json", `${OUT}/quran/en.sahih.json`);
+cpSync("src/data/world-wallpapers.json", `${OUT}/world.json`);
+for (const d of ["adhan", "dua"]) cpSync(`public/${d}`, `${OUT}/${d}`, { recursive: true });
+// The phone panel and the games' pages, served by the TV itself.
+mkdirSync(`${OUT}/phone`, { recursive: true });
+for (const f of ["index.html", "app.js", "style.css", "ar.json", "manifest.json"]) cpSync(`src-tauri/admin/${f}`, `${OUT}/phone/${f}`);
+cpSync("node_modules/hls.js/dist/hls.light.min.js", `${OUT}/phone/hls.js`);
+cpSync("src-tauri/icons/128x128@2x.png", `${OUT}/phone/icon.png`);
+cpSync("src-tauri/play", `${OUT}/play`, { recursive: true });
 cpSync("src/data/satellite.json", `${OUT}/satellite.json`);
 cpSync("src/assets/wallpapers-tv", `${OUT}/pics`, { recursive: true });
 for (const f of readdirSync("src/assets/apps")) cpSync(`src/assets/apps/${f}`, `${OUT}/pics/app-${f}`);

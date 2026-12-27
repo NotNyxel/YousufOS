@@ -25,6 +25,11 @@ _keys/
 # Copied by scripts/native-data.mjs
 native/pics
 native/quran
+native/adhan
+native/dua
+native/phone
+native/play
+native/world.json
 
 
 # The version without a web engine, for computers (scripts/desktop.mjs)

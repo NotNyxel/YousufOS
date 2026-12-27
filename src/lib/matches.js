@@ -126,7 +126,7 @@ export const coming = (matches, teams, now) => {
 export const dueMatches = (list, now, before, told) => list.filter((m) => !m.noTime && !told.has(m.id) && m.at - now <= before * 60000 && m.at - now > -5 * 60000);
 
 // The feeds are in English: the names people here know, in Arabic.
-const AR = {
+export const AR = {
   "Al Ain": "العين", "Shabab Al-Ahli": "شباب الأهلي", "Shabab Al-Ahli Dubai": "شباب الأهلي", Sharjah: "الشارقة", "Al Wasl": "الوصل", "Al Wahda": "الوحدة", "Al Jazira": "الجزيرة", "Al Nasr": "النصر", Ajman: "عجمان", Baniyas: "بني ياس",
   Khorfakkan: "خورفكان", "Ittihad Kalba": "اتحاد كلباء", "Al Dhafra": "الظفرة", Hatta: "حتا", "United FC Dubai": "يونايتد دبي", "United Arab Emirates": "الإمارات", "Saudi Arabia": "السعودية", Qatar: "قطر", Kuwait: "الكويت", Bahrain: "البحرين", Oman: "عُمان", Iraq: "العراق",
   Jordan: "الأردن", Palestine: "فلسطين", Syria: "سوريا", Lebanon: "لبنان", Yemen: "اليمن", Egypt: "مصر", Morocco: "المغرب", Algeria: "الجزائر", Tunisia: "تونس", Iran: "إيران", Japan: "اليابان", "South Korea": "كوريا الجنوبية", Australia: "أستراليا", Uzbekistan: "أوزبكستان",

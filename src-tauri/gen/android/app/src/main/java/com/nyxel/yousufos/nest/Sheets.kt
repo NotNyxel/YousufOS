@@ -11,6 +11,19 @@ abstract class Sheet {
   open fun typed(a: App, s: String) = false
   open fun erase(a: App) = false
   open fun enter(a: App) = false
+  /** Which lies over which: the Adhan over everything. */
+  open val z = 0
+  /** Any button closes it. */
+  open val any = false
+  /** Nothing under it can be seen. */
+  open val whole = false
+  /** It wants the remote's buttons itself (as those that are [whole] do). */
+  open val keys = false
+  /** A button of the remote, before the highlight has it. True: dealt with. */
+  open fun key(a: App, k: Int) = false
+  /** It's there; it has gone. */
+  open fun shown() {}
+  open fun gone() {}
 }
 
 /** Typing with the remote: names, searches, passwords ("text"), or an address ("web"). */

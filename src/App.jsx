@@ -35,8 +35,8 @@ import MatchSoon from "./components/MatchSoon";
 import { createAsk } from "./lib/ask-run";
 import { birthdays } from "./lib/board";
 import { useCounting, zapped } from "./fun/stats";
-import { useFamily, whenWords } from "./lib/family";
-import { dueMatches, matchName, usualChannel } from "./lib/matches";
+import { useFamily } from "./lib/family";
+import { dueMatches, matchName } from "./lib/matches";
 import ReportBug from "./components/ReportBug";
 import { findAnswer, freezeClip, step, useClips, lastHang } from "./lib/help";
 import { inFront, panelActions, watchChannel } from "./lib/panel-actions";
@@ -62,9 +62,7 @@ import VolumeHud from "./components/VolumeHud";
 import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
-import { falconAll, falconOn, useFalcon } from "./lib/falcon";
-import { NESTED, nestHush, nestOn, nestRead, useNest } from "./lib/nest";
-import { nestDo } from "./lib/nest-do";
+import { NESTED, nestOn, useNest } from "./lib/nest";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -185,13 +183,6 @@ export default function App() {
   // Opening the Qur'an reader from elsewhere: { index, play }.
   const [quranOpen, setQuranOpen] = useState(null);
   const recitation = useRecitation();
-  // Falcon Mode's own reader recites (its page and its controls are there).
-  const [nestRecites, setNestRecites] = useState(false);
-  useEffect(() => {
-    const off = listen("nest-recite", (on) => setNestRecites(!!on));
-    return () => off.then((f) => f());
-  }, []);
-  const reciting = recitation.active || nestRecites;
   // Something is playing (Live TV, a film, music): no screensaver or reminders.
   const tvPlaying = liveTvPlaying || jfPlaying;
   const [gamePlaying, setGamePlaying] = useState(false);
@@ -533,7 +524,7 @@ export default function App() {
     !jellyfin &&
     !adhan &&
     !tvPlaying &&
-    !reciting &&
+    !recitation.active &&
     !(reminder?.kind === "takbir" && reminder.sound) &&
     (amb.onlyHome ? page === "home" || !!screensaver : true);
   useEffect(() => {
@@ -777,7 +768,6 @@ export default function App() {
     playerCommand("quit").catch(() => {});
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
-    nestHush();
   }, [lockReason]);
   // ---- "Report a bug", and the optional lock on the settings ---------------------
   const [answer, setAnswer] = useState(null);
@@ -987,7 +977,6 @@ export default function App() {
     playerCommand("quit").catch(() => {});
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
-    nestHush();
     setJellyfin(null);
     go("home");
   }, [go]);
@@ -1028,9 +1017,9 @@ export default function App() {
   }, [sleep]);
   const recWasActive = useRef(false);
   useEffect(() => {
-    if (sleep?.end && recWasActive.current && !reciting) goToSleepRef.current();
-    recWasActive.current = reciting;
-  }, [reciting, sleep]);
+    if (sleep?.end && recWasActive.current && !recitation.active) goToSleepRef.current();
+    recWasActive.current = recitation.active;
+  }, [recitation.active, sleep]);
   const setSleepTimer = useCallback(
     (choice) => {
       if (choice === "off") setSleep(null);
@@ -1042,7 +1031,7 @@ export default function App() {
     [t],
   );
   const sleepLeft = sleep?.until ? sleep.until - now : null;
-  const mediaPlaying = jfPlaying || liveTvPlaying || reciting;
+  const mediaPlaying = jfPlaying || liveTvPlaying || recitation.active;
 
   // ---- Doorbell -----------------------------------------------------------------
   const [doorbell, setDoorbell] = useState(null); // { name, seconds, at }
@@ -1088,7 +1077,6 @@ export default function App() {
   useEffect(() => {
     if (adhan || tvPlaying || appOpen) {
       pauseRecitation();
-      nestHush();
     }
   }, [adhan, tvPlaying, appOpen]);
 
@@ -1216,17 +1204,11 @@ export default function App() {
     const trail = android().lastTrail?.() || "";
     const hung = h?.at > (settings.hangSeen || 0);
     if (!hung && !trail) return;
-    // (A trail alone can also mean the plug, or an update that was put in at that
-    // moment: Falcon Mode only counts what the TV itself noticed. Twice is once too often.)
-    const falcon = falconOn(settings) && !/Live TV/i.test(trail) && h?.where !== "livetv";
-    const was = settings.experimental?.stops;
-    const stops = falcon && hung ? { v: __APP_VERSION__, n: (was?.v === __APP_VERSION__ ? was.n : 0) + 1 } : was;
-    const off = falcon && hung && stops.n >= 2;
-    const live = !falcon && ((trail && /Live TV/i.test(trail)) || h?.where === "livetv");
+    const live = (trail && /Live TV/i.test(trail)) || h?.where === "livetv";
     if (!hung && !live) return;
-    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}), ...(falcon ? { experimental: { stops, ...(off ? { homeOff: __APP_VERSION__ } : {}) } } : {}) });
+    update({ hangSeen: h?.at || 0, ...(trail ? { trail: { at: Date.now(), text: trail } } : {}), ...(live ? { iptv: { nativeOff: __APP_VERSION__, preview: "off" } } : {}) });
     const where = trail.trim().split("\n").pop().replace(/^\d+ ms: /, "");
-    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : off ? t("YousufOS stopped twice in Falcon Mode, so it's off until the next update.") : t("YousufOS stopped responding and was started again.")), 2500);
+    setTimeout(() => setToast(live ? `${t("The TV stopped while opening Live TV. The live preview is off now, and the older page is used.")}${where ? ` (${where})` : ""}` : t("YousufOS stopped responding and was started again.")), 2500);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
@@ -1343,7 +1325,7 @@ export default function App() {
         front();
         const index = indexOf(q, surah, Math.min(ayah, q.surahs[surah - 1].count));
         go("quran");
-        if (!nestRead(index)) setQuranOpen({ index });
+        setQuranOpen({ index });
       },
     });
     const acts = () => makeActs(asker.run);
@@ -1499,24 +1481,14 @@ export default function App() {
   };
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
-  const nested = useNest({
+  useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!((!isAndroid() && (toast || launching || volume || sleep)) || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
-      || ((kidsOn || simpleOn) && !isAndroid()) || !!settings.fun?.sky || recitation.active || wallSource === "custom"
-      || (!!ramadan && shownPage === "prayer" && !isAndroid())
+    covered: !!(toast || launching || volume || sleep || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || appOpen || tvPlaying)
+      || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
+      || (!!ramadan && shownPage === "prayer")
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast, loud: volume,
-    state: {
-      sleep: sleep ? (sleep.end ? t("At the end") : formatCountdown(Math.max(60000, sleepLeft), t)) : "", sleepEnd: !!sleep?.end, sleepUntil: sleep?.until || 0, canEnd: mediaPlaying,
-      matches: kidsOn ? [] : family.matches.slice(0, 5).map((m) => {
-        const own = settings.matches?.channels?.[m.league];
-        const usual = usualChannel(m.league);
-        return { id: m.id, title: matchName(m, i18n.lang), sub: [t(m.league), own ? own.name : usual && t("Usually on {name}", { name: usual })].filter(Boolean).join(" · "), when: m.at <= minute * 60000 ? t("Playing now") : whenWords(m.at, new Date(minute * 60000), t, i18n.locale, settings.clock24, m.noTime), own };
-      }),
-    },
-    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch, report, setSleepTimer }),
-    quick: falconAll(settings),
+    photo: wallSource === "builtin" ? null : wallpaper, family: family.items,
     onPage: (p) => {
       pendingFocus.current = null;
       setPage(p);
@@ -1525,17 +1497,9 @@ export default function App() {
       const app = w.app && [...apps, ...moreApps].find((a) => a.id === w.app);
       if (app) onLaunch(app);
       else if (w.read) onLaunch({ id: "news", name: t("News"), url: w.read, bg: "#0b0d12" });
-      else if (w.watch) watchKept(w.watch);
-      else if (w.film) {
-        setJfStart({ item: w.film, play: false });
-        setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
-      }
-      else if (w.page === "sleep") setSleepMenu(true);
-      else if (w.page === "board") window.dispatchEvent(new Event("yos-board"));
       else if (w.page) go(w.page, w.section);
     },
   });
-  useFalcon({ on: loaded && falconAll(settings) && !nested, name: jellyfin ? "jellyfin" : simpleOn ? "simple" : shownPage });
   const pages = {
     home: simpleOn ? (
       <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onReport={report} />
@@ -1543,7 +1507,7 @@ export default function App() {
       loaded && (layout.load ? <Page key={layout.id} name={`home:${layout.id}`} onPlayingChange={setTvPlaying} {...common} {...homeProps} /> : <Home {...common} {...homeProps} />)
     ),
     apps: <Page name="apps" apps={apps} more={kidsOn ? [] : moreApps} onLaunch={onLaunch} />,
-    search: nested && isAndroid() ? null : (
+    search: (
       <Page name="search"
         ask={askTv}
         settings={settings}
@@ -1555,7 +1519,7 @@ export default function App() {
         }}
       />
     ),
-    livetv: nested && isAndroid() ? null : <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
+    livetv: <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
     games: <Page name="games" settings={settings} update={update} paused={!!adhan} onPlayingChange={setGamePlaying} />,
     prayer: (
       <Page name="prayer"
@@ -1565,14 +1529,14 @@ export default function App() {
         onReadJuz={async (j) => {
           const q = await loadQuran();
           go("quran");
-          if (!nestRead(q.juzStart[j - 1])) setQuranOpen({ index: q.juzStart[j - 1] });
+          setQuranOpen({ index: q.juzStart[j - 1] });
         }}
       />
     ),
-    quran: nested && isAndroid() ? null : <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
+    quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
     news: <Page name="news" settings={settings} onOpen={onLaunch} />,
-    cameras: nested && isAndroid() ? null : <Page name="cameras" settings={settings} go={go} />,
-    settings: nested && isAndroid() ? null : locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
+    cameras: <Page name="cameras" settings={settings} go={go} />,
+    settings: locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
       setUnlocked(true);
       requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
     }} /> : (
@@ -1664,8 +1628,8 @@ export default function App() {
         </Suspense>
       )}
       {morning && <MorningScreen now={now} settings={settings} schedule={schedule} onClose={() => setMorning(false)} />}
-      {launching && !(nested && isAndroid()) && <LaunchSplash app={launching} />}
-      {volume && !(nested && isAndroid()) && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}
+      {launching && <LaunchSplash app={launching} />}
+      {volume && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}
       {screensaver && !lockReason && <Screensaver mode={screensaver} fallback={builtIn} settings={settings} schedule={schedule} wallpapers={wallpapers} />}
       {isAndroid() && <UpdateHelp onToast={setToast} />}
       {reminder && !adhan && <ReminderBanner reminder={reminder} volume={settings.adhan.volume} onDone={() => setReminder(null)} />}
@@ -1684,7 +1648,7 @@ export default function App() {
           }}
         />
       )}
-      {sleep?.until && sleepLeft <= 60000 && !sleepMenu && !(nested && isAndroid()) && (
+      {sleep?.until && sleepLeft <= 60000 && !sleepMenu && (
         <SleepWarning
           seconds={Math.max(0, Math.round(sleepLeft / 1000))}
           onMore={() => setSleep({ until: Date.now() + 15 * 60000, minutes: 15 })}

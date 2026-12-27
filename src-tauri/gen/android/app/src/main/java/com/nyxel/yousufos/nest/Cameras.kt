@@ -18,7 +18,7 @@ class Cams(private val a: App) {
   val shots = ConcurrentHashMap<String, Bitmap>(); val bad = ConcurrentHashMap<String, String>()
   private val ui = Handler(Looper.getMainLooper()); @Volatile private var run: Thread? = null
   val list get() = a.o.get("cameras.list").let { (it as? JSONArray)?.objects() ?: emptyList() }
-  private fun home(): String {
+  fun home(): String {
     var v = a.o.str("appUrls.homeassistant").ifEmpty { "http://homeassistant.local:8123" }.trim().trimEnd('/')
     if (!Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(v)) v = "http://$v"
     if (!Regex(":\\d+$").containsMatchIn(v.replace(Regex("^https?://"), ""))) v += ":8123"

@@ -12,7 +12,7 @@ import java.util.Locale
 class Store(private val ctx: Context) {
   private val base = JSONObject(ctx.assets.open("data.json").use { it.readBytes().decodeToString() })
   private val file = File(ctx.dataDir(), "config.json")
-  var all = JSONObject(); private set
+  @Volatile var all = JSONObject(); private set
   /** Goes up with every change. */
   var version = 0; private set
   lateinit var words: Words; private set
@@ -27,12 +27,22 @@ class Store(private val ctx: Context) {
     all = merge(JSONObject(base.getJSONObject("defaults").toString()), own)
     words = Words(ctx, str("language").ifEmpty { "en" }, base.getJSONArray("languages"))
   }
-  /** The web version changed something. */
+  /** Others, on top of the first settings. */
   fun put(own: JSONObject) { version++; val l = str("language"); all = merge(JSONObject(base.getJSONObject("defaults").toString()), own); if (str("language") != l) words = Words(ctx, str("language").ifEmpty { "en" }, base.getJSONArray("languages")) }
   private fun merge(a: JSONObject, b: JSONObject): JSONObject {
     for (k in b.keys()) { val v = b.get(k); val o = a.opt(k); a.put(k, if (v is JSONObject && o is JSONObject) merge(o, v) else v) }
     return a
   }
+  private fun copy(o: JSONObject) = JSONObject().also { for (k in o.keys()) it.put(k, o.get(k)) }
+  /** Written a moment after the last change; first beside the old file, so that a cut never leaves half of one. */
+  private val main = android.os.Handler(android.os.Looper.getMainLooper()); private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "settings") }
+  private val save = Runnable { val o = all; writer.execute { write(o) } }
+  private fun keep() { main.removeCallbacks(save); main.postDelayed(save, 400) }
+  private fun write(o: JSONObject) { try { val f = File(file.path + ".new"); java.io.FileOutputStream(f).use { it.write(o.toString(2).toByteArray()); it.fd.sync() }; if (!f.renameTo(file)) f.copyTo(file, true) } catch (e: Exception) { android.util.Log.w("YousufOS", "settings", e) } }
+  /** Now, before YousufOS is started again. */
+  fun flush() { main.removeCallbacks(save); val o = all; writer.submit { write(o) }.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+  /** All of them from a backup; the paired phones stay. */
+  fun replace(own: JSONObject) { val admin = all.optJSONObject("admin"); put(own); if (admin != null) all = copy(all).put("admin", admin); keep(); changed("", null) }
   fun data(name: String) = base.getJSONObject(name)
   fun list(name: String): JSONArray = base.getJSONArray(name)
 
@@ -45,10 +55,10 @@ class Store(private val ctx: Context) {
   fun obj(path: String) = get(path) as? JSONObject ?: JSONObject()
   fun set(path: String, v: Any?) {
     version++
-    val k = path.split('.')
-    var o = all
-    for (x in k.dropLast(1)) o = o.optJSONObject(x) ?: JSONObject().also { q -> o.put(x, q) }
-    o.put(k.last(), v ?: JSONObject.NULL)
+    // (The phones' threads read it too: what's changed is changed in a copy.)
+    val k = path.split('.'); val top = copy(all); var o = top
+    for (x in k.dropLast(1)) o = (o.optJSONObject(x)?.let { copy(it) } ?: JSONObject()).also { q -> o.put(x, q) }
+    o.put(k.last(), v ?: JSONObject.NULL); all = top; keep()
     if (path == "language") words = Words(ctx, str("language"), base.getJSONArray("languages"))
     changed(path, v)
   }
