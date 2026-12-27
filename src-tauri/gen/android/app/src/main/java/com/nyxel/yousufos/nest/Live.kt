@@ -71,7 +71,7 @@ class Live(private val act: MainActivity, private val o: Store) {
     if (work.isShutdown) return
     val want = "$by|${o.arr("iptv.regions")}|${t.lang}"
     val lists = o.arr("iptv.playlists").objects().map { it.optString("url") }.filter { it.isNotEmpty() && playlists[it] == null }
-    val types = o.arr("iptv.custom").length() > 0 && by != "type"
+    val types = o.arr("iptv.custom").let { it.length() > 0 || Kids.on(o) } && by != "type"
     if (show == "sat" && state == "ok" || net.first == want && net.second != null && lists.isEmpty()) return
     work.execute {
       val g = if (net.first == want && net.second != null) net.second else try { Catalog.load(act, o, by) } catch (_: Throwable) { null }
@@ -91,6 +91,11 @@ class Live(private val act: MainActivity, private val o: Store) {
     groups = if (show == "net") emptyList() else Tv.groups(dish, o)
     val out0 = ArrayList<Src>()
     fun add(id: String, label: String, icon: String, n: Int, note: String, action: String = "", rows: () -> List<JSONObject>) = out0.add(Src(id, label, icon, Later(rows), n, note, action))
+    if (Kids.on(o)) {
+      add("kids", t("Kids"), "", 0, t("No channels found.")) { net.third?.firstOrNull { it.label == "Kids" }?.let { tidy(it.list) } ?: emptyList() }
+      add("kidsquran", t("Qur'an & Sunnah"), "", 0, t("No channels found.")) { official.filter { it.group == "Islamic" }.map { it.row } }
+      byUrl = emptyMap(); mine = emptyList(); list = out0; changed(); tell(); return
+    }
     val hold = t("Hold OK"); val ok = "OK"; val none = t("No channels found.")
     if (query.isNotEmpty()) add("query", "“$query”", "", found.size, t("No channels match “{q}”.", "q" to query)) { found }
     val f = o.arr("iptv.favorites").objects(); val r = o.arr("iptv.recent").objects()
@@ -133,9 +138,12 @@ class Live(private val act: MainActivity, private val o: Store) {
 
   // ------------------------------------------------------------- the list
   /** The category it's on. */
-  val at: String get() = if (query.isNotEmpty()) "query" else (if (o.on("iptv.v13")) o.str("iptv.source") else "").let { s -> if (list.any { it.id == s }) s else list.firstOrNull { it.id == "official" }?.id ?: "recent" }
+  val at: String get() = if (query.isNotEmpty()) "query" else if (Kids.on(o)) kidsAt else (if (o.on("iptv.v13")) o.str("iptv.source") else "").let { s -> if (list.any { it.id == s }) s else list.firstOrNull { it.id == "official" }?.id ?: "recent" }
   private fun json(s: Src) = JSONObject().put("id", s.id).put("label", s.label).put("icon", s.icon).put("note", s.note).put("action", s.action).apply { if (s.rows != null) put("rows", s.rows) }
   private fun sources() = JSONArray(list.map { json(it) })
+  private var kidsAt = "kids"
+  /** The Kids profile's own channels, for its home screen. */
+  fun kids(): List<JSONObject> = if (Kids.on(o)) list.flatMap { it.rows?.take(8) ?: emptyList() } else emptyList()
   /** What Browse opens with. */
   fun with(still: Boolean): JSONObject {
     val hex = { c: Int -> "#%06x".format(c and 0xffffff) }; val menu = o.str("iptv.holdOk") == "menu"; val top = Layouts.bar(o) != "side"; val r = Look.rem; val wide = Look.wide
@@ -156,7 +164,7 @@ class Live(private val act: MainActivity, private val o: Store) {
     return JSONArray((listOf(t("Favourites") to dish.filter { it.url in favs }.map { it.id }) + mine.map { (c, l) -> c.optString("name") to l.filter { it.has("input") }.map { it.optLong("id") } } + groups.map { g -> t(g.label) to g.list.map { it.id } }).filter { it.second.isNotEmpty() }.map { (l, ids) -> JSONObject().put("label", l).put("ids", JSONArray(ids)) }).toString()
   }
   /** The TV's own channels, for typing a number. */
-  fun allJson() = JSONArray(every).toString()
+  fun allJson() = if (Kids.on(o)) "[]" else JSONArray(every).toString()
 
   /** The real thing, over the still one: the same picture, with the tuner behind it. */
   fun open(): Boolean {
@@ -213,6 +221,23 @@ class Live(private val act: MainActivity, private val o: Store) {
     }
   }
 
+  /** Simple mode's buttons: its first channel, or the one watched there last; Up and Down stay inside. Told what's wrong ("": nothing). */
+  fun category(cat: String, else_: () -> Unit, then: (String) -> Unit) {
+    val by = o.list("satCategories").let { a -> (0 until a.length()).associate { a.getJSONArray(it).getString(0) to a.getJSONArray(it).getString(1) } }
+    val sat = if (show == "net") emptyList() else dish; val tv = sat.filter { !it.radio }; val my = if (cat.startsWith("my:")) mine.firstOrNull { it.first.optString("id") == cat.substring(3) } else null
+    val rows = when { cat == "fav" -> o.arr("iptv.favorites").objects().mapNotNull { kept(it) }; my != null -> my.second; else -> null }
+    val here = rows?.map { it.optString("url") }?.toHashSet()?.let { u -> sat.filter { it.url in u } } ?: if (cat == "all") tv else tv.filter { cat in it.cats }
+    if (here.isNotEmpty()) {
+      val last = if (o.str("simple.start") == "last") (o.obj("simple.last")).optString(cat) else ""
+      Preview.then { Tv.play(act, o, here, here.firstOrNull { it.url == last } ?: here[0], allJson(), if (cat == "all") groupsJson() else "[]", if (cat == "all") t("Satellite") else my?.first?.optString("name") ?: t(by[cat] ?: SimpleHome.label0(cat)), true, cat == "all") }
+      return then("")
+    }
+    if (rows != null) { if (rows.isEmpty()) return then(t(if (cat == "fav") "No favourite channels yet." else "No channels here. Check the dish cable, or ask someone to scan for channels.")); Preview.then { stream(rows, rows[0]) }; return then("") }
+    else_()
+  }
+  /** A number typed on the remote, like on a receiver. */
+  fun number(n: String): Boolean { val c = dish.firstOrNull { it.number == n } ?: return false; Preview.then { Tv.play(act, o, dish, c, allJson(), groupsJson(), t("Satellite"), true, true) }; return true }
+
   // ------------------------------------------------------------- what's done to a channel
   private var works = 0L // when a channel last played
   private fun keep(r: JSONObject): JSONObject {
@@ -234,6 +259,7 @@ class Live(private val act: MainActivity, private val o: Store) {
   private fun hide(r: JSONObject) { val k = key(r); o.set("iptv.hiddenChannels", JSONArray(o.arr("iptv.hiddenChannels").objects().filter { it.optString("key") != k } + JSONObject().put("key", k).put("name", r.optString("name")))) }
   /** Watched: first in "Recent". */
   fun watched(r: JSONObject) {
+    if (Kids.on(o)) return
     val u = r.optString("url"); if (o.str("iptv.lastWatched.url") == u && o.arr("iptv.recent").optJSONObject(0)?.optString("url") == u) return
     val k = keep(r); o.set("iptv.lastWatched", JSONObject().put("url", u).put("name", r.optString("name")).apply { r.optString("ua").let { if (it.isNotEmpty()) put("ua", it) } })
     o.set("iptv.recent", JSONArray((listOf(k) + o.arr("iptv.recent").objects().filter { it.optString("url") != u }).take(8)))
@@ -241,7 +267,7 @@ class Live(private val act: MainActivity, private val o: Store) {
   /** What the tuner and the player tell. False: nothing for this. */
   fun heard(name: String, json: String): Boolean {
     when (name) {
-      "browse-source" -> { if (!up) return false; val id = JSONObject(json).optString("id"); if (id != "query") { query = ""; found = emptyList(); o.set("iptv.source", id); o.set("iptv.v13", true) } }
+      "browse-source" -> { if (!up) return false; val id = JSONObject(json).optString("id"); if (id != "query") { query = ""; found = emptyList(); if (Kids.on(o)) { kidsAt = id; return true }; o.set("iptv.source", id); o.set("iptv.v13", true) } }
       "browse-hide" -> { if (!up) return false; of(JSONObject(json).optString("url"))?.let { hide(it) } }
       "browse-category" -> {
         if (!up) return false

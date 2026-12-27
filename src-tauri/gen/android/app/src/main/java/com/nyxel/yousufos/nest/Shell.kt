@@ -56,6 +56,8 @@ class App(val o: Store) {
   val jelly get() = Jelly.of(o, version)
   /** Channels with these words in their names; watches one, the others with Up and Down; opens a film. */
   var hits: (String, Int, (List<org.json.JSONObject>) -> Unit) -> Unit = { _, _, _ -> }; var watch: (List<org.json.JSONObject>, org.json.JSONObject) -> Unit = { _, _ -> }; var film: (org.json.JSONObject) -> Unit = {}
+  /** Opens one of Simple mode's buttons (told what's wrong); a channel by its number. */
+  var category: (String, (String) -> Unit) -> Unit = { _, _ -> }; var number: (String) -> Boolean = { false }
   lateinit var recite: Recite; lateinit var kept: Kept
   /** Does something that takes a while elsewhere, then what that gives back here. */
   var work: (() -> (() -> Unit)) -> Unit = {}
@@ -100,13 +102,13 @@ object Shell {
     if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
     if (a.page != "quran") QuranPage.chip(this, a)
     for (s in a.sheets) s.build(this, a)
-    if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
+    if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, if (SimpleHome.on(a.o)) "rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-[1.8rem] font-semibold text-white" else "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 
   private fun El.side(a: App) = box("fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col px-[1.05rem] py-[2.2rem]") {
@@ -121,11 +123,11 @@ object Shell {
         text(a.time(a.clock), "tabular whitespace-nowrap text-[0.95rem] text-ink-faint")
       }
     }
-    box("relative my-auto flex flex-col gap-[0.45rem]") { for ((id, q) in MAIN) item(a, id, a.t(q.first), q.second, a.page == id, open) }
+    box("relative my-auto flex flex-col gap-[0.45rem]") { val may = Kids.pages(a.o); for ((id, q) in MAIN) if (may == null || id in may) item(a, id, a.t(q.first), q.second, a.page == id, open) }
     box("relative flex flex-col gap-[0.6rem]") {
       box("mx-[0.9rem] h-px bg-line") { key = "fade:line"; gone = if (open) 1f else 0.001f }
       item(a, "sleep", if (a.sleep.isEmpty()) a.t("Sleep timer") else "${a.t("Sleep timer")} · ${a.sleep}", "i:moon-star", a.sleep.isNotEmpty(), open)
-      item(a, "settings", a.t("Settings"), "i:settings", a.page == "settings", open)
+      if (Kids.on(a.o)) item(a, "exitkids", a.t("Leave Kids profile"), "i:lock", false, open) else item(a, "settings", a.t("Settings"), "i:settings", a.page == "settings", open)
       if (a.o.num("uiScale", 100.0) <= 115) box("ps-[1.1rem] pt-[0.4rem]") { key = "fade:next"; gone = if (open) 1f else 0.001f
         text(a.t("Next prayer"), "whitespace-nowrap text-[0.85rem] font-semibold uppercase tracking-[0.14em] text-ink-faint")
         box("flex gap-[0.3rem] text-[1.1rem] font-semibold text-ink") { text(a.t(Times.EN[a.times.next])); text("· ${a.t("in {time}", "time" to Times.left(a.times.nextAt - a.clock, a.t))}", "text-accent") }

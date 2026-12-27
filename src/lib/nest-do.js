@@ -3,13 +3,22 @@ import { makeBackup, backupName, readBackup } from "./backup";
 import { deviceVoices, speakDua } from "./dua-voice";
 import { notifyPhones } from "./notify";
 import { invoke } from "./platform";
+import { playCategory } from "./simple";
 import { checkChannels } from "./tuner-events";
 import { showUpdateHelp } from "./updates";
 
 let voice = null;
-export async function nestDo({ what, args }, { actions, settings, replace, t, lang, ask, apps, onLaunch }) {
+export async function nestDo({ what, args }, { actions, settings, replace, t, lang, ask, apps, onLaunch, report }) {
   const [kind, name] = what.split(/:(.*)/);
   if (kind === "action") return actions[name](args);
+  if (kind === "report") return void report();
+  if (kind === "simple") {
+    try {
+      return (await playCategory(name, settings, t, lang)) ? "" : t("No channels here. Check the dish cable, or ask someone to scan for channels.");
+    } catch {
+      return t("Couldn't load the channels. Check the internet connection.");
+    }
+  }
   if (kind === "ask") return ask[name](args);
   if (kind === "app") return onLaunch({ ...apps.find((a) => a.id === args.id), url: args.url });
   if (kind === "invoke") return invoke(name, args || undefined);

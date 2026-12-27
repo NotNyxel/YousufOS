@@ -50,9 +50,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.read = ::read; app.kept.changed = { if (app.page == "quran" || app.sheets.isNotEmpty()) nest.again() }
     app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again(); val on = app.recite.active; if (on != reciting) { reciting = on; if (web) Bridge.emit("nest-recite", "$on") } }
     app.hits = live::hits; app.watch = { l, c -> hush(); val d = dish.firstOrNull { it.url == c.optString("url") }; Preview.then { if (d != null) Tv.play(act, o, l.mapNotNull { x -> dish.firstOrNull { it.url == x.optString("url") } }, d, live.allJson(), live.groupsJson(), o.words("Search")) else live.stream(l, c) } }
+    app.category = { cat, then -> hush(); playing = cat; live.category(cat, { app.web("simple:$cat", null) { then(if (it is String) it else "") } }, then) }; app.number = { n -> hush(); playing = ""; live.number(n) }
     app.film = { x -> ask(JSONObject().put("film", x)) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
     app.ask = ::sheet; app.close = ::shut; app.say = ::say
-    live.changed = { if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
+    live.changed = { if (Kids.on(o)) { mine(); nest.again() }; if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
     live.say = ::say
     o.changed = ::changed
@@ -102,15 +103,16 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun uncover() { if (!shown && visibility == VISIBLE) { ui.removeCallbacks(away); ui.postDelayed(away, 40) } }
   private val away = Runnable { visibility = GONE; wait.hide(); wall.stop() }
   fun settings(json: String) {
-    val before = o.get("iptv").toString(); o.put(JSONObject(json))
+    val before = o.get("iptv").toString(); val who = o.on("kids.active") to o.arr("kids.apps").toString(); o.put(JSONObject(json))
     // (What was changed here a moment ago may not have got there yet.)
     val now = SystemClock.uptimeMillis(); mineAt.entries.removeAll { now - it.value.second > 1500 }; quiet = true; for ((k, v) in mineAt) o.set(k, v.first); quiet = false
+    if (who != o.on("kids.active") to o.arr("kids.apps").toString()) { live.make(); load() }
     if (o.get("iptv").toString() != before) tv()
     if (shown) { wall.show(o, app.times.night, app.page); mine(); nest.again() }
   }
   fun photo(json: String) = wall.photo(json)
   /** What the family board says now. */
-  fun family(json: String) { app.family = JSONArray(json).objects().map { Family(it.optString("id"), it.optString("kind"), it.optString("title"), it.optString("sub")) }; nest.again() }
+  fun family(json: String) { app.family = if (Kids.on(o)) emptyList() else JSONArray(json).objects().map { Family(it.optString("id"), it.optString("kind"), it.optString("title"), it.optString("sub")) }; nest.again() }
   fun ready() { web = true; unsent.forEach { Bridge.emit("nest-set", it) }; unsent.clear(); later?.let { later = null; ask(it) } }
   fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close() }
 
@@ -132,10 +134,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     mineAt[path] = v to SystemClock.uptimeMillis()
     val q = JSONObject().put("path", path).put("value", v ?: JSONObject.NULL).toString()
     if (web) Bridge.emit("nest-set", q) else unsent.add(q)
-    if (path.startsWith("iptv") || path == "language") { ui.removeCallbacks(again); ui.post(again) } else if (shown) { if (path.startsWith("backgrounds")) wall.show(o, app.times.night, app.page); if (path.startsWith("prayer") || path.startsWith("location")) app.tick(); nest.again() }
+    if (path.startsWith("iptv") || path == "language" || path == "kids.active") { ui.removeCallbacks(again); ui.post(again) } else if (shown) { if (path.startsWith("backgrounds")) wall.show(o, app.times.night, app.page); if (path.startsWith("prayer") || path.startsWith("location")) app.tick(); nest.again() }
   }
-  private val unsent = ArrayList<String>()
-  private val again = Runnable { mine(); tv(); if (shown) nest.again() }
+  private var kids = o.on("kids.active"); private val unsent = ArrayList<String>()
+  private val again = Runnable { mine(); tv(); if (o.on("kids.active") != kids) { kids = !kids; live.make(); load() }; if (shown) nest.again() }
 
   // -------------------------------------------------------------------- Live TV
   private var order = ""
@@ -185,6 +187,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (name == "remote-text" && shown && app.page == "search") { app.seek.type(JSONArray("[$json]").optString(0)); return true }
     if (name == "spoken" && shown && app.page == "search") { JSONObject(json).optString("text").let { if (it.isNotEmpty()) app.seek.set(it) }; return true }
     app.hears[name]?.let { it(JSONObject(json)); return true }
+    if (name == "tuner-channel" && SimpleHome.on(o)) { val id = JSONObject(json).opt("id"); if (playing.isNotEmpty() && id != null) o.set("simple.last", JSONObject(o.obj("simple.last").toString()).put(playing, "tv:$id")); return true }
     return live.heard(name, json)
   }
 
@@ -217,7 +220,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     val apps = Installed.list(act, o)
     val lat = o.num("location.lat"); val lng = o.num("location.lng"); val d = act.filesDir
     val w = Weather.kept(d, lat, lng); val n = News.kept(d); val want = o.on("news.enabled", true)
-    ui.post { scanned = found; dish = scan; live.dish(found, scan, rows); if (app.page == "livetv") live.fetch(); app.dish = scan.count { !it.radio }; app.apps = apps.first; app.more = apps.second; app.weather = w; app.news = n; app.newsLoading = want && n.isEmpty(); mine(); nest.again(); programs() }
+    ui.post { scanned = found; dish = scan; live.dish(found, scan, rows); if (app.page == "livetv") live.fetch(); app.dish = scan.count { !it.radio }; app.apps = Kids.apps(o, apps.first); app.more = if (Kids.on(o)) emptyList() else apps.second; app.weather = w; app.news = n; app.newsLoading = want && n.isEmpty(); mine(); nest.again(); programs() }
     if (File(d, "weather.json").let { System.currentTimeMillis() - it.lastModified() > 30 * 60000 } && Weather.fetch(d, lat, lng)) Weather.kept(d, lat, lng).let { q -> ui.post { app.weather = q; nest.again() } }
     if (want && News.stale(d)) { val q = News.fetch(d, o.arr("news.feeds").objects()); ui.post { app.news = q; app.newsLoading = false; nest.again() } }
   } }
@@ -225,6 +228,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private fun mine() {
     val by = dish.associateBy { it.url }; val seen = HashSet<String>(); val out = ArrayList<Channel>()
     fun add(c: JSONObject) { val u = c.optString("url"); if (c.optBoolean("web") || !seen.add(u)) return; val d = by[u]; if (d == null && u.startsWith("tv:")) return; out.add(if (d != null) of(d) else Channel(u, c.optString("name"), "", c.optString("logo").let { if (it.startsWith("http") || it.startsWith("pics/")) it else "" }, 0, raw = c, light = c.optBoolean("light"))) }
+    if (Kids.on(o)) { live.kids().forEach { add(it) }; app.channels = out.take(14); return }
     (o.arr("iptv.recent").objects().take(5) + o.arr("iptv.favorites").objects()).forEach { add(it) }
     if (out.size < 6) if (dish.isNotEmpty()) dish.filter { !it.radio }.take(10).forEach { if (seen.add(it.url)) out.add(of(it)) } else o.list("official").objects().forEach { add(it) }
     app.channels = out.take(14)
@@ -240,11 +244,15 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     val d = dish.firstOrNull { it.url == c.url } ?: return Preview.then { live.stream(app.channels.filter { it.tuner == 0 }.mapNotNull { it.raw }, c.raw ?: return@then) }
     Preview.then { Tv.play(act, o, app.channels.mapNotNull { x -> dish.firstOrNull { it.url == x.url } }, d, live.allJson(), live.groupsJson(), o.words("My channels")) }
   }
+  /** Which of Simple mode's buttons is playing: the last channel is remembered for each. */
+  private var playing = ""
   private fun launch(p: AppInfo) { hush(); ask(JSONObject().put("app", p.id)) }
 
   // --------------------------------------------------------------- moving about
   private fun go(page: String, section: String) {
     ui.removeCallbacks(peek); wait.hide()
+    if (page == "exitkids") return Kids.leave(app)
+    if (Kids.pages(o)?.contains(page) == false && page != "sleep") return
     if (page !in PAGES) return ask(JSONObject().put("page", page).put("section", section))
     if (page == "livetv") { page(page); return enter() }
     if (page == "settings" && section.isNotEmpty()) app.section = section
@@ -262,7 +270,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private fun leaving(e: El, way: Int): Boolean {
     if (!e.bar || way != (if (bar == "top") 3 else if (o.words.rtl) 0 else 2)) return false
     val id = e.key.removePrefix("menu:")
-    if (id in PAGES) go(id, "") else if (id != "sleep") ask(JSONObject().put("page", id)) else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
+    if (id in PAGES) go(id, "") else if (id != "sleep" && id != "exitkids") ask(JSONObject().put("page", id)) else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
     return true
   }
   private fun menu() { wait.hide(); app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
@@ -285,6 +293,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar
       if (c >= 32 && (c != 32 || app.seek.text.isNotEmpty())) { if (e.action == KeyEvent.ACTION_DOWN) app.seek.type(c.toChar().toString()); return true }
     }
+    if (app.page == "home" && app.sheets.isEmpty() && SimpleHome.on(o)) { val n = if (e.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) e.keyCode - KeyEvent.KEYCODE_0 else if (e.keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) e.keyCode - KeyEvent.KEYCODE_NUMPAD_0 else -1; if (n >= 0) { if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) SimpleHome.digit(app, '0' + n); return true } }
     val k = e.keyCode; val press = e.action == KeyEvent.ACTION_DOWN
     val way = when (k) { KeyEvent.KEYCODE_DPAD_LEFT -> 0; KeyEvent.KEYCODE_DPAD_UP -> 1; KeyEvent.KEYCODE_DPAD_RIGHT -> 2; KeyEvent.KEYCODE_DPAD_DOWN -> 3; else -> -1 }
     if (way >= 0) { if (press && !nest.go(way) && app.sheets.isEmpty() && bar != "none" && way == (if (bar == "top") 1 else if (o.words.rtl) 2 else 0) && !app.menu) menu(); return true }
@@ -323,11 +332,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       val q = try { JSONObject(File(act.dataDir(), "config.json").readText()) } catch (_: Exception) { return }
       val e = q.optJSONObject("experimental"); val wanted = if (e?.opt("falcon") is Boolean) e.getBoolean("falcon") else e?.optBoolean("nest") == true || q.optJSONObject("iptv")?.optBoolean("native") == true
       if (!wanted || tired(act)) return
-      fun off(k: String) = q.optJSONObject(k)?.optBoolean("active") != true
       // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
       val jf = q.optJSONObject("jellyfin"); val film = jf?.optJSONObject("auth") != null && jf.optBoolean("homeRow", true) && jf.optBoolean("native", true) && q.optString("layout", "classic") in setOf("classic", "cinema", "discover")
       val fun_ = q.optJSONObject("fun"); val more = fun_?.optBoolean("sky") == true || fun_?.optString("pet", "off").let { it != null && it != "off" && it.isNotEmpty() }
-      if (off("kids") && off("simple") && q.optJSONObject("setup")?.opt("done") != false && !film && !more) make(act)?.show("home", false)
+      if (q.optJSONObject("setup")?.opt("done") != false && !film && !more) make(act)?.show("home", false)
     }
     fun make(act: MainActivity): Host? {
       view?.let { if (it.act === act) return it }

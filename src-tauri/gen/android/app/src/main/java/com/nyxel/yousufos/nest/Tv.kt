@@ -111,12 +111,12 @@ object Tv {
     .put("no_signal", t("No signal. Check the dish cable, or scan again in the TV's settings.")).put("no_cable", t("The dish cable isn't connected to the TV.")).put("encrypted", t("This channel is encrypted (it needs an active card).")).put("unavailable", t("This channel isn't available right now.")).put("net_unavailable", t("This channel isn't working right now. Try another.")).put("no_number", t("There's no channel {n}")).put("blocked", t("Blocked by the TV's parental controls.")).put("failed", t("Couldn't open the TV's tuner.")))
 
   /** Plays one of [from] with the TV's tuner; Up and Down go through them. */
-  fun play(act: Activity, o: Store, from: List<Ch>, c: Ch, every: String, groups: String, label: String) {
+  fun play(act: Activity, o: Store, from: List<Ch>, c: Ch, every: String, groups: String, label: String, big: Boolean = false, full: Boolean = false) {
     val t = o.words
     TunerActivity.all = every; TunerActivity.groups = groups
     val favs = o.arr("iptv.favorites").objects().map { it.optString("url") }.filter { it.startsWith("tv:") }.map { it.substring(3).toLong() }
     act.startActivity(Intent(act, TunerActivity::class.java).putExtra(TunerActivity.EXTRA_LIST, JSONArray(from.map { it.json() }).toString()).putExtra(TunerActivity.EXTRA_INDEX, from.indexOf(c).coerceAtLeast(0))
-      .putExtra(TunerActivity.EXTRA_LABELS, words(t).put("big", false).put("full", false).put("skip", o.on("iptv.skipDead", true)).put("check", false).put("list", label).put("favs", JSONArray(favs)).toString()))
+      .putExtra(TunerActivity.EXTRA_LABELS, words(t).put("big", big).put("full", full).put("skip", o.on("iptv.skipDead", true)).put("check", false).put("list", label).put("favs", JSONArray(favs)).toString()))
   }
   /** An internet channel in the player. */
   fun stream(act: Activity, o: Store, list: List<JSONObject>, at: Int, proxy: String) {

@@ -1500,12 +1500,12 @@ export default function App() {
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
     covered: !!((toast && !isAndroid()) || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
-      || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
+      || ((kidsOn || simpleOn) && !isAndroid()) || !!settings.fun?.sky || recitation.active || wallSource === "custom"
       || (!!ramadan && shownPage === "prayer" && !isAndroid())
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
     photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast,
-    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch }),
+    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch, report }),
     quick: falconAll(settings),
     onPage: (p) => {
       pendingFocus.current = null;

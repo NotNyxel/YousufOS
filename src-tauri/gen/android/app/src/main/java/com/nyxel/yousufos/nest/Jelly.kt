@@ -47,7 +47,7 @@ class Jelly(server: String, val token: String = "", val user: String = "", priva
       return v
     }
     /** The one that's signed in to. */
-    fun of(o: Store, version: String): Jelly? { val s = address(o.str("appUrls.jellyfin").ifEmpty { "http://localhost:8096" }); val k = o.get("jellyfin.auth") as? JSONObject ?: return null; return if (!o.on("jellyfin.native", true) || k.optString("server") != s) null else Jelly(s, k.optString("token"), k.optString("userId"), "yousufos-tv", version) }
+    fun of(o: Store, version: String): Jelly? { val s = address(o.str("appUrls.jellyfin").ifEmpty { "http://localhost:8096" }); val k = (if (Kids.on(o)) Kids.account(o) else o.get("jellyfin.auth") as? JSONObject) ?: return null; return if (!o.on("jellyfin.native", true) || k.optString("server") != s) null else Jelly(s, k.optString("token"), k.optString("userId"), "yousufos-tv", version) }
   }
 }
 

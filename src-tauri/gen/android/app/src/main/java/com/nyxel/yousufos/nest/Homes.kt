@@ -5,7 +5,7 @@ import java.util.Date
 
 /** The layouts: which menu each has, and whether its pages need room for one at the side. */
 object Layouts {
-  fun bar(o: Store) = when (o.str("layout")) { "cinema", "discover" -> "top"; "calm" -> "none"; else -> "side" }
+  fun bar(o: Store) = if (SimpleHome.on(o)) "none" else if (Kids.on(o) && o.str("layout") == "calm") "side" else when (o.str("layout")) { "cinema", "discover" -> "top"; "calm" -> "none"; else -> "side" }
   /** Pages are written for the rail at the side: with a menu on top, or none, the room it needed goes back to them. */
   fun fit(names: String, bar: String) = if (bar == "side") names else names.replace("ps-[9rem]", "ps-[5rem]").let { if (bar == "top") it.replace("pt-[3.5rem]", "pt-[1.2rem]").replace("pt-[4rem]", "pt-[1.2rem]") else it }
 }
@@ -21,9 +21,9 @@ object TopNav {
         if (a.sleep.isNotEmpty()) text(a.sleep, "truncate text-[1rem] text-ink-dim")
       }
       box("flex items-center gap-[0.2rem] ${if (tabs) "" else "glass rounded-full p-[0.35rem]"}") {
-        item(a, "search", "", "i:search", tabs)
-        for ((id, label) in MAIN) item(a, id, t(label), "", tabs)
-        item(a, "sleep", "", "i:moon-star", tabs); item(a, "settings", "", "i:settings", tabs)
+        val may = Kids.pages(a.o); if (may == null) item(a, "search", "", "i:search", tabs)
+        for ((id, label) in MAIN) if (may == null || id in may) item(a, id, t(label), "", tabs)
+        item(a, "sleep", "", "i:moon-star", tabs); if (may != null) item(a, "exitkids", "", "i:lock", tabs) else item(a, "settings", "", "i:settings", tabs)
       }
       text(a.time(a.clock), "tabular w-[14rem] text-end text-[1.6rem] font-semibold text-ink ${if (tabs) "ms-auto" else ""}")
     }
