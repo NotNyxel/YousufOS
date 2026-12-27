@@ -6,6 +6,12 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.1.1 · 27 December 2026
+
+- **One Falcon Mode.** "Kotlin only" on the TV and the early Falcon Mode on computers are part of Falcon Mode now: one switch in Settings → Experimental. If yours is on, there's nothing to do. Home (Classic and Guide), Prayer, Apps and News run without the web engine; the other pages open as before.
+- **Switching pages.** The page you leave stays until the next one is really there, with a small ring if that takes a moment, instead of standing still or going blank. Pages Falcon Mode shows by itself are no longer prepared a second time in the background, which leaves more memory for the others.
+- With a PIN on Settings, the new pages work too.
+
 ## 4.1.0 · 27 December 2026
 
 - **Live TV from the top menu (Cinema and Discover) looks the same before you go in.** While the highlight was still on the menu the page was a plain copy: no programmes, no favourites, and an empty list that didn't say why. Now it shows what's on, the first channel's programme with its bar, hearts, logos, and "Loading channels…" or the reason when there's nothing. Going down only moves the highlight.

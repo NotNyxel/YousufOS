@@ -1,11 +1,11 @@
-// "Kotlin only" on the TV, "Rust only" on a computer (Settings -> Experimental):
-// the pages that are written in those already (nest/Host.kt, desktop/) lie over
-// this web version, which has the rest. This says when they may be in front, and
+// Falcon Mode's own pages, without a web engine: in Kotlin on the TV, in Rust on
+// a computer. Those that are written already (nest/Host.kt, desktop/) lie
+// over this web version, which has the rest. This says when they may be in front, and
 // does what they ask for.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-const PAGES = ["home", "prayer", "apps", "news"];
+export const NESTED = ["home", "prayer", "apps", "news"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
@@ -20,7 +20,9 @@ if (isTauri() && !isAndroid()) Promise.all([invoke("nest_there"), invoke("nest_o
 }, () => {});
 export const canNest = () => (isAndroid() ? typeof android().nestShow === "function" : pc.there);
 export const nestOk = () => (isAndroid() ? android().nestOk() : pc.ok);
-export const nestOn = (settings) => canNest() && settings.experimental?.nest === true && nestOk();
+/** Falcon Mode is switched on. (4.1.0 had a switch of its own for these.) */
+export const nestWanted = (settings) => settings.experimental?.falcon ?? (settings.experimental?.nest === true || settings.iptv?.native === true);
+export const nestOn = (settings) => canNest() && nestWanted(settings) && nestOk();
 /** Switched on again: as if nothing had happened. */
 export function nestAgain() {
   if (isAndroid()) return android().nestAgain();
@@ -38,7 +40,7 @@ export function useNestThere() {
   return canNest();
 }
 
-/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice. True while it's in front. */
+/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
 export function useNest({ loaded, on, page, covered, settings, photo, quick, onAsk, onPage }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
@@ -51,7 +53,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
     look();
     return () => eye.disconnect();
   }, [can, on]);
-  const up = can && on && !covered && !window_ && PAGES.includes(page);
+  const up = can && on && !covered && !window_ && NESTED.includes(page);
 
   const calls = useRef({});
   useLayoutEffect(() => {
@@ -89,7 +91,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
       // It moved there by itself: nothing to tell.
       if (!was.current || told.current !== page) api().nestShow(page, !!document.activeElement?.closest?.("nav[data-sidebar]"));
       api().nestReady();
-    } else api().nestHide(quick ? 60 : 260);
+    } else api().nestHide(quick ? 1500 : 260);
     told.current = "";
     was.current = up;
     // eslint-disable-next-line react-hooks/exhaustive-deps

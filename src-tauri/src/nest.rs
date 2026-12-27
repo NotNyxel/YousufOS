@@ -1,4 +1,4 @@
-//! "Rust only" (Settings -> Experimental): the version without a web engine is a
+//! Falcon Mode on a computer (Settings -> Experimental): the version without a web engine is a
 //! program of its own (desktop/), in front of this one while one of its pages is
 //! shown. They talk in lines of JSON; this passes them on to lib/nest.js.
 use crate::admin::app_data_dir;
@@ -163,7 +163,7 @@ pub fn begin(app: &AppHandle) {
     // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
     let film = layout == "classic" && !q["jellyfin"]["auth"].is_null() && q["jellyfin"]["homeRow"] != false && q["jellyfin"]["native"] != false;
     let more = q["fun"]["sky"] == true || !matches!(q["fun"]["pet"].as_str(), None | Some("" | "off"));
-    if q["experimental"]["nest"] == true && off("kids") && off("simple") && q["setup"]["done"] != false && matches!(layout, "classic" | "guide") && !film && !more && start(app) {
+    if (q["experimental"]["falcon"] == true || (q["experimental"]["falcon"].is_null() && q["experimental"]["nest"] == true)) && off("kids") && off("simple") && q["setup"]["done"] != false && matches!(layout, "classic" | "guide") && !film && !more && start(app) {
         write(app, &json!({ "settings": q }));
         app.state::<Nest>().front.store(true, Ordering::Relaxed);
         write(app, &json!({ "show": { "page": "home", "menu": false } }));

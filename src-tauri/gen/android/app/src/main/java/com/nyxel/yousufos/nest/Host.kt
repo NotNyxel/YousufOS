@@ -17,13 +17,13 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * YousufOS without a web engine ("Kotlin only", Settings -> Experimental): [Nest]
+ * YousufOS without a web engine (Falcon Mode, Settings -> Experimental): [Nest]
  * draws, [Shell] says what's on it, and this brings the channels, apps, weather
  * and news. It lies over the web version, which still has the pages that aren't
  * here yet; each one tells the other where to go on (lib/nest.js).
  */
 class Host(private val act: MainActivity) : FrameLayout(act) {
-  private val o = Store(act); private val app: App; private val nest = Nest(act); private val wall = Wall(act)
+  private val o = Store(act); private val app: App; private val nest = Nest(act); private val wall = Wall(act); private val wait = Wait(act)
   private val ui = Handler(Looper.getMainLooper()); private val work = Executors.newSingleThreadExecutor()
   private var dish: List<Tv.Ch> = emptyList()
   /** It's in front, and has the remote. */
@@ -37,7 +37,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     Hijri.load(o.data("hijri"))
     app = App(o)
     nest.page = { Look.set(o, nest.width.toFloat(), nest.height.toFloat(), nest.width / 960f); Shell.build(app) }
-    setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1)
+    setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1); addView(wait, LayoutParams(-1, -1))
     visibility = GONE
     app.again = { nest.again() }
     wall.now = { app.photo = it; nest.again() }
@@ -54,6 +54,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       ui.removeCallbacks(away)
       load(); ui.removeCallbacks(minute); minute.run(); ui.removeCallbacks(headline); ui.postDelayed(headline, 5000)
     }
+    wait.hide()
     if (same) return
     app.menu = menu; page(page); wall.show(o, app.times.night, page); nest.ready()
     if (menu) nest.focus("menu:$page", tell = false, glide = false) else inside()
@@ -65,7 +66,9 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(peek); ui.removeCallbacks(report)
     ui.removeCallbacks(away); ui.postDelayed(away, at)
   }
-  private val away = Runnable { visibility = GONE; wall.stop() }
+  /** The web version's page is drawn now. */
+  fun uncover() { if (!shown && visibility == VISIBLE) { ui.removeCallbacks(away); ui.postDelayed(away, 40) } }
+  private val away = Runnable { visibility = GONE; wait.hide(); wall.stop() }
   fun settings(json: String) { o.put(JSONObject(json)); if (shown) { wall.show(o, app.times.night, app.page); mine(); nest.again() } }
   fun photo(json: String) = wall.photo(json)
   fun ready() { web = true; later?.let { later = null; ask(it) } }
@@ -141,7 +144,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   private fun menu() { app.menu = true; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
   /** Something the web version does (a page that isn't here yet, an app, an internet channel). */
-  private fun ask(what: JSONObject) { if (web) Bridge.emit("nest-go", what.toString()) else later = what }
+  private fun ask(what: JSONObject) { wait.show(); if (web) Bridge.emit("nest-go", what.toString()) else later = what }
 
   private var down = false; private var long = false
   fun key(e: KeyEvent): Boolean {
@@ -175,7 +178,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     /** On top of [act], at once if the settings say so: before the web version is even there. */
     fun start(act: MainActivity) {
       val q = try { JSONObject(File(act.dataDir(), "config.json").readText()) } catch (_: Exception) { return }
-      if (q.optJSONObject("experimental")?.optBoolean("nest") != true || tired(act)) return
+      val e = q.optJSONObject("experimental"); val wanted = if (e?.opt("falcon") is Boolean) e.getBoolean("falcon") else e?.optBoolean("nest") == true || q.optJSONObject("iptv")?.optBoolean("native") == true
+      if (!wanted || tired(act)) return
       fun off(k: String) = q.optJSONObject(k)?.optBoolean("active") != true
       // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
       val jf = q.optJSONObject("jellyfin"); val film = jf?.optJSONObject("auth") != null && jf.optBoolean("homeRow", true) && jf.optBoolean("native", true) && q.optString("layout", "classic") == "classic"
@@ -196,6 +200,24 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       } catch (e: Throwable) { android.util.Log.w("YousufOS", "nest", e); null }
     }
     fun drop(act: MainActivity) { val v = view ?: return; if (v.act !== act) return; rested(act.applicationContext); v.close(); (v.parent as? ViewGroup)?.removeView(v); view = null }
+  }
+}
+
+/** A small turning ring when the web version needs a moment to open something, so that the press is seen to have worked. */
+class Wait(ctx: Context) : View(ctx) {
+  private var since = 0L; private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }; private val r = RectF(); private val far = Runnable { hide() }
+  init { visibility = GONE }
+  fun show() { since = SystemClock.uptimeMillis(); visibility = VISIBLE; removeCallbacks(far); postDelayed(far, 8000); invalidate() }
+  fun hide() { removeCallbacks(far); visibility = GONE }
+  override fun onDraw(c: Canvas) {
+    val t = SystemClock.uptimeMillis() - since; val k = ((t - 220) / 160f).coerceIn(0f, 1f) // (Not for what opens at once.)
+    if (k > 0) {
+      val s = Look.rem; val x = width / 2f; val y = height / 2f
+      p.style = Paint.Style.FILL; p.color = Look.fade(Look.canvas, 0.8f * k); c.drawCircle(x, y, 3.4f * s, p)
+      p.style = Paint.Style.STROKE; p.strokeWidth = 0.32f * s; r.set(x - 1.6f * s, y - 1.6f * s, x + 1.6f * s, y + 1.6f * s)
+      p.color = Look.fade(Look.ink, 0.15f * k); c.drawOval(r, p); p.color = Look.fade(Look.accent, k); c.drawArc(r, t * 0.36f % 360, 90f, false, p)
+    }
+    postInvalidateOnAnimation()
   }
 }
 

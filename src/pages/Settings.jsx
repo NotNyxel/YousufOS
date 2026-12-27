@@ -27,7 +27,7 @@ import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalo
 import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { canFalcon, falconOn } from "../lib/falcon";
-import { nestAgain, nestOk, useNestThere } from "../lib/nest";
+import { nestAgain, nestOk, nestWanted, useNestThere } from "../lib/nest";
 import { useUpdates } from "../lib/update-store";
 import { keyLabel } from "../lib/remote";
 import FunSection from "./SettingsFun";
@@ -561,18 +561,16 @@ function Settings({ settings, update, section, setSection, actions, customCount,
       experimental: (
         <>
           <p className="px-[1.5rem] pb-[1rem] text-[1.1rem] leading-relaxed text-ink-dim">{t("New things that are still being tried out. They come in the small updates (3.7.1, 3.7.2…); if one misbehaves, switch it off here.")}</p>
-          {canFalcon() && <ToggleRow label="Falcon Mode" hint="The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
-            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "", stops: null }, iptv: { nativeOff: "" } })} />}
-          {nestThere && <ToggleRow label={isAndroid() ? "Kotlin only (early)" : "Falcon Mode (early)"}
-            hint={isAndroid() ? "Without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before." : "Written in Rust, without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before."}
-            value={settings.experimental?.nest === true} onChange={(v) => {
+          <ToggleRow label="Falcon Mode" hint={isAndroid() ? "The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote." : "The screens are written in Rust and drawn by the graphics card, instead of the web engine: much quicker."}
+            value={nestWanted(settings)} onChange={(v) => {
               nestAgain();
-              update({ experimental: { nest: v } });
-            }} />}
+              update({ experimental: { falcon: v, nest: null, homeOff: "", stops: null }, iptv: { nativeOff: "" } });
+            }} />
           <div className="px-[1.5rem] pt-[0.8rem] text-[1.05rem] leading-relaxed text-ink-dim">
+            <div>{t("Home (Classic and Guide), Prayer, Apps and News no longer need the web engine at all. The others follow.")}</div>
             {canFalcon() && <div>{t("All the pages, menus and games, in every layout and language. Only a video that plays inside a page is still shown by the web engine.")}</div>}
             <div>{t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report.")}</div>
-            {((settings.experimental?.nest === true && nestThere && !nestOk()) || (canFalcon() && falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__)) && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
+            {((nestWanted(settings) && nestThere && !nestOk()) || (canFalcon() && falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__)) && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
           </div>
         </>
       ),

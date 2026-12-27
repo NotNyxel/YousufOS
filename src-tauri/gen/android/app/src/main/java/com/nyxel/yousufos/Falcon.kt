@@ -109,6 +109,7 @@ class Falcon(private val act: Activity, private val web: () -> WebView?) : Frame
       if (v != on) {
         on = v
         visibility = if (v) VISIBLE else INVISIBLE
+        if (v) com.nyxel.yousufos.nest.Host.view?.uncover()
         if (!v) { where = "web"; waiting = false; main.removeCallbacks(tell) }
       }
     }

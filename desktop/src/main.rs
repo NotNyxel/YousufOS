@@ -1,4 +1,4 @@
-//! YousufOS on a computer without a web engine ("Rust only", Settings -> Experimental).
+//! YousufOS on a computer without a web engine (Falcon Mode, Settings -> Experimental).
 //! The other version starts this and still has the pages that aren't here yet; they
 //! tell each other where to go on, one line of JSON at a time (src-tauri/src/nest.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

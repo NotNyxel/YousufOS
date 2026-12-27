@@ -63,7 +63,7 @@ import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
 import { falconAll, falconOn, useFalcon } from "./lib/falcon";
-import { nestOn, useNest } from "./lib/nest";
+import { NESTED, nestOn, useNest } from "./lib/nest";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -355,6 +355,7 @@ export default function App() {
   // showing it, not making it. Made ahead, one at a time, while nobody is
   // pressing anything, and only with memory to spare.
   const [kept, setKept] = useState(["home"]);
+  const nested0 = nestOn(settings);
   const roomy = () => !isAndroid() || !android().freeMemory || (+android().freeMemory() || 0) > 260;
   useEffect(() => {
     if (!loaded) return;
@@ -364,7 +365,8 @@ export default function App() {
       while (alive && (Date.now() - lastInput.current < 2500 || document.hidden));
     };
     const stop = loadAhead(async (name) => {
-      if (!KEEP.includes(name)) return;
+      // (What Falcon Mode shows by itself needn't be made here too: more room for the others.)
+      if (!KEEP.includes(name) || (nested0 && NESTED.includes(name))) return;
       if (name === "quran") await loadQuran().catch(() => {});
       await quiet();
       if (alive && roomy()) setKept((l) => (l.includes(name) ? l : [...l, name]));
@@ -373,7 +375,7 @@ export default function App() {
       alive = false;
       stop();
     };
-  }, [loaded]);
+  }, [loaded, nested0]);
   // When the home screen was first on screen (the speed test shows it).
   useEffect(() => {
     if (loaded) requestAnimationFrame(() => requestAnimationFrame(() => (window.__yosStarted ??= performance.now())));
@@ -1482,11 +1484,11 @@ export default function App() {
     },
   };
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
-  // Kotlin only: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
+  // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
     covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
-      || kidsOn || simpleOn || layout.nav !== "side" || !!settings.fun?.sky || recitation.active || locked || wallSource === "custom"
+      || kidsOn || simpleOn || layout.nav !== "side" || !!settings.fun?.sky || recitation.active || wallSource === "custom"
       || (!!ramadan && (shownPage === "home" || shownPage === "prayer"))
       || (shownPage === "home" && (!["classic", "guide"].includes(layout.id) || !!eid || family.items.length > 0 || petOn
         || (layout.id === "classic" && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),

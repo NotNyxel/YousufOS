@@ -10,7 +10,7 @@ import { describe, describeMenu, forget, forgetAll, idOf, moved, odd, refreshCan
 /** This YousufOS can do it (Android TV). */
 export const canFalcon = () => isAndroid() && typeof android().falconScene === "function";
 /** Switched on in Settings -> Experimental. (Before 3.6.1 it was "Fast Live TV", for that page alone.) */
-export const falconOn = (settings) => isAndroid() && (settings.experimental?.falcon ?? settings.iptv?.native === true);
+export const falconOn = (settings) => isAndroid() && (settings.experimental?.falcon ?? (settings.experimental?.nest === true || settings.iptv?.native === true));
 /** ...and it hasn't stopped the TV in this version. */
 export const falconAll = (settings) => canFalcon() && falconOn(settings) && settings.experimental?.homeOff !== __APP_VERSION__;
 
