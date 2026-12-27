@@ -32,6 +32,19 @@ jobs:
           mkdir -p out
           cp src-tauri/target/release/bundle/nsis/*-setup.exe out/
           ls -la out
+      - name: Does it run
+        shell: bash
+        run: |
+          mkdir -p r data && cp -r native r/native && cp -r src/assets/wallpapers r/wallpapers && cp -r src-tauri/gen/android/app/src/main/assets/fonts r/fonts
+          B=desktop/target/release/yousufos-rust.exe
+          echo '{"out":"shot.png","page":"home","conf":{"language":"ar","homeLayout":"focus"},"photo":{"url":"wall/desert-al-ain-dunes.jpg","title":"x"}}' > jobs.txt
+          $B --res r --data data --shots jobs.txt > o.txt 2>&1 || true; cat o.txt; ls -la shot.png
+          (echo '{"settings":{"language":"en"}}'; echo '{"show":{"page":"home"}}'; sleep 8; echo '{"key":"ArrowDown"}'; sleep 2) | $B --res r --data data > w.txt 2>&1 || echo "code $?"; cat w.txt; ls -la data
+          7z l out/*-setup.exe | grep -i "rust\|data.json" | head
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shot
+          path: shot.png
 
       - uses: actions/upload-artifact@v4
         with:
