@@ -50,7 +50,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.category = { cat, then -> hush(); playing = cat; live.category(cat, { app.web("simple:$cat", null) { then(if (it is String) it else "") } }, then) }; app.number = { n -> hush(); playing = ""; live.number(n) }
     app.channel = { c -> app.watch(listOf(c), c) }
     app.film = { x -> app.cinema.open(x) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
-    app.ask = ::sheet; app.close = { app.sheets.lastOrNull()?.let { shut(it) } }; app.say = ::say
+    app.ask = ::over; app.close = { app.sheets.lastOrNull()?.let { shut(it) } }; app.say = ::say
     live.changed = { if (Kids.on(o)) { mine(); nest.again() }; if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
     live.say = ::say
@@ -86,7 +86,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** The start: what's kept is drawn at once, the rest comes. */
   fun begin() {
     shown = true; load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
-    app.page = ""; page("home"); walls(); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000)
+    app.page = ""; page("home"); walls(); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000)
   }
   fun close() { shown = false; if (app.page == "games") app.party.close(); brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
   /** YousufOS is in front again, or no longer. */
@@ -172,7 +172,10 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   // ------------------------------------------------------------ over the page
   /** The highest lies on top and has the remote. */
-  fun sheet(s: Sheet) { s.from = nest.at; if (s.whole) wait.hide(); val i = app.sheets.indexOfFirst { it.z > s.z }.let { if (it < 0) app.sheets.size else it }; app.sheets.add(i, s); s.shown(); nest.again(); nest.ready(); nest.start0() }
+  fun sheet(s: Sheet) = lay(s, app.sheets.indexOfFirst { it.z > s.z }.let { if (it < 0) app.sheets.size else it })
+  /** Asked for by a button of what lies on top (a PIN for the Kids lock, a country in the first setup): over that, whatever it is, but never over the Adhan. */
+  private fun over(s: Sheet) = if ((app.sheets.lastOrNull()?.z ?: 0) in 1..7) lay(s, app.sheets.size) else sheet(s)
+  private fun lay(s: Sheet, i: Int) { s.from = nest.at; if (s.whole) wait.hide(); app.sheets.add(i, s); s.shown(); nest.again(); nest.ready(); nest.start0() }
   private fun shut(s: Sheet) { val top = app.sheets.lastOrNull() === s; if (!app.sheets.remove(s)) return; s.gone(); nest.again(); nest.ready(); if (top) back0(s.from) }
   /** The highlight where it was. */
   private fun back0(from: String?) { if (nest.get(from) != null) nest.focus(from, tell = false, glide = false) else if (app.sheets.isNotEmpty()) nest.start0() else if (app.page == "livetv") menu() else inside() }
