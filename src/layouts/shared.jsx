@@ -2,6 +2,7 @@
 import { logoClass, logoOf } from "../lib/apps";
 import { androidImage } from "../lib/android-apps";
 import { fileSrc, isAndroid } from "../lib/platform";
+import { share } from "../lib/programs";
 import { useI18n } from "../lib/settings-store";
 
 export function AppFace({ app, big = false }) {
@@ -41,8 +42,6 @@ export function ChannelLogo({ ch, className = "" }) {
   // No logo (most of the dish's channels): the name does it better than an icon.
   return <span dir="auto" className="line-clamp-2 px-[1.2rem] text-center text-[1.6rem] font-extrabold leading-tight opacity-85">{ch.name}</span>;
 }
-
-const share = (p) => (p?.end > p?.start ? Math.max(3, Math.min(100, ((Date.now() - p.start) / (p.end - p.start)) * 100)) : 0);
 
 export function Bar({ p, className = "" }) {
   const k = share(p);

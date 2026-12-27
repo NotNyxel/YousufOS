@@ -635,7 +635,7 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
       if (s.tall) { edge[1] = round(edge[1] - 200); edge[3] = round(edge[3] + 400); }
       if (s.wide) { edge[0] = round(edge[0] - 400); edge[2] = round(edge[2] + 800); }
       const now = c.clip ? cross(c.clip, [...edge, rad]) : [...edge, rad];
-      next = { ...c, clip: now, cut: s.more || s.clamp || /hidden|clip/.test("hidden") ? { l: r[0], t: r[1], r: r[0] + r[2], b: r[1] + r[3], more: s.more || !!s.clamp, clamp: s.clamp } : c.cut };
+      next = { ...c, clip: now, cut: s.more || s.clamp || /hidden|clip/.test("hidden") ? { l: r[0], t: r[1], r: r[0] + r[2], b: r[1] + r[3], more: s.more || !!s.clamp, clamp: s.clamp, out: c.clip } : c.cut };
     }
     // Painted by depth: what's put below, the rest, what's put on top.
     const kids = e.childNodes;
@@ -833,12 +833,14 @@ export function describe(root, menu, { api, rest = false, lit = true }) {
           short = 1;
         }
       }
+      // Words that fit aren't cut by their own box: the last letter can hang over its edge.
+      const clip = cut?.more ? cut.out : c.clip;
       const b = [round((left + c.dx) * k), round((l.top + c.dy) * k), round(width * k), round(l.height * k)];
       put(c.layer, {
         t: up(l.t), x: b[0], y: round((l.top + c.dy + l.height * feet(s)) * k), w: b[2], z: round(size * k), wt: s.wt, c: color,
         ...(s.face !== "ui" ? { f: s.face } : {}), ...(short ? { cut: 1 } : {}), ...(rtl || (short && s.rtl) ? { r: 1 } : {}),
         ...(s.ls ? { ls: +(s.ls / s.size).toFixed(3) } : {}), ...(s.tn ? { tn: 1 } : {}), ...(s.st === "italic" ? { it: 1 } : {}), ...(s.ul ? { ul: 1 } : {}),
-        ...(s.tsh ? { sh: [faded(s.tsh.c, c.a), round(s.tsh.y * k), round(s.tsh.b * k)] } : {}), ...(c.clip && !short ? { clip: c.clip } : {}),
+        ...(s.tsh ? { sh: [faded(s.tsh.c, c.a), round(s.tsh.y * k), round(s.tsh.b * k)] } : {}), ...(clip && !short ? { clip } : {}),
       }, b);
     }
   };

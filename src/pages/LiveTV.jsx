@@ -6,6 +6,7 @@ import Page from "../components/Page";
 import ChannelInfo from "../layouts/ChannelInfo";
 import ChannelList from "../layouts/ChannelList";
 import { usePrograms } from "../layouts/useHomeTv";
+import { share } from "../lib/programs";
 import { allChannels, matchChannels, normalize } from "../lib/channels";
 import { OFFICIAL, SOURCES, loadSource } from "../lib/iptv";
 import { DEFAULT_REGIONS, loadCatalog } from "../lib/catalog";
@@ -87,11 +88,17 @@ function inCategory(cat, ch, on) {
 const hideKey = (s) => (s.id && s.id !== "sat:all" && /^(sat|type|country|language):/.test(s.id) ? s.id.slice(s.id.indexOf(":") + 1) : null);
 
 // Live TV on Android TV is a native screen (Browse.kt). This is what's behind it:
-// the same page standing still, for passing by in the side menu. Going in opens
-// the native one in its place, with everything where it is here.
+// the same page standing still, for passing by in the menu (with a menu on top
+// all of it shows). It has everything the native one opens with, in the same
+// place, so that going in only moves the highlight.
 const SOURCE_ICONS = { search: Search, fav: Heart, recent: History, official: Radio, mine: FolderHeart };
-const Still = memo(function Still({ title, sources, active, label, total, channels, room, onOpen }) {
+const Still = memo(function Still({ title, sources, active, label, total, channels, favs, note, keys, clock24, onOpen }) {
+  const { t, locale } = useI18n();
   const ch = channels[0];
+  const programs = usePrograms(channels);
+  const on = (c) => (c?.tuner && programs[c.tuner.id]?.now ? programs[c.tuner.id] : null);
+  const p = on(ch);
+  const at = (ms) => formatTime(new Date(ms), clock24, locale);
   return (
     <button data-nav data-nav-default data-open-live onFocus={onOpen} onClick={onOpen}
       onKeyDown={(e) => {
@@ -117,20 +124,35 @@ const Still = memo(function Still({ title, sources, active, label, total, channe
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex h-[3.4rem] shrink-0 items-center justify-between px-[1.3rem] text-[1.15rem] text-ink-dim"><span className="truncate">{label}</span><span className="tabular">{total || ""}</span></span>
         <span data-at-list className="mt-[0.6rem] block min-h-0 flex-1 overflow-hidden">
+          {note && <span className="block whitespace-pre-line px-[1.3rem] pt-[0.6rem] text-[1.25rem] leading-[1.7] text-ink-dim">{note}</span>}
           {channels.map((c, i) => (
-            <span key={c.url} className="mb-[0.29rem] flex h-[3.81rem] items-center">
+            <span key={c.url} className={`mb-[0.29rem] flex h-[3.81rem] items-center rounded-[0.9rem] pe-[1.3rem] ${i ? "" : "bg-ink/8"}`}>
               <span className="tabular me-[1.3rem] w-[4.7rem] shrink-0 text-end text-[1.2rem] opacity-55">{c.number || i + 1}</span>
               {c.logo && <span className={`me-[1.2rem] flex h-[2.6rem] w-[3.8rem] shrink-0 items-center justify-center rounded-[0.4rem] ${c.light ? "bg-white/85" : ""}`}><img src={c.logo} alt="" className="max-h-[2.6rem] max-w-[3.8rem] object-contain" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /></span>}
-              <span className="truncate text-[1.4rem] font-semibold"><bdi>{c.name}</bdi></span>
+              <span className="min-w-0 truncate text-[1.4rem] font-semibold"><bdi>{c.name}</bdi></span>
+              {favs.has(c.url) && <span className="ms-[0.9rem] shrink-0 text-[1.1rem] text-red-400">♥</span>}
+              {(on(c) || c.radio) && <span className="ms-auto max-w-[45%] shrink-0 truncate ps-[2rem] text-[1.15rem] opacity-60"><bdi>{on(c)?.now || t("Radio")}</bdi></span>}
             </span>
           ))}
         </span>
       </span>
       <span className="flex w-[31rem] shrink-0 flex-col ps-[2.4rem] pt-[0.4rem]">
         <span data-at-info className="block">
-          {ch && <span className="block text-[1.4rem] font-semibold text-accent">{ch.number || (ch.tuner ? "" : room)}</span>}
-          {ch && <span className="mt-[0.1rem] block truncate text-[2.2rem] font-bold leading-[1.3] tracking-tight"><bdi>{ch.name}</bdi></span>}
+          {ch && (
+            <span className="flex items-start gap-[1.2rem]">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[1.4rem] font-semibold leading-[1.35] text-accent">{ch.number || (ch.tuner ? "" : t("Internet"))}</span>
+                <span className="line-clamp-2 text-[2.2rem] font-bold leading-[1.3]"><bdi>{ch.name}</bdi></span>
+              </span>
+              {ch.logo && <span className={`flex h-[5rem] w-[7rem] shrink-0 items-center justify-center ${ch.light ? "rounded-[0.8rem] bg-white/85" : ""}`}><img src={ch.logo} alt="" className="max-h-[5rem] max-w-[7rem] object-contain" /></span>}
+            </span>
+          )}
+          {ch && <span className="mt-[1.8rem] flex justify-between text-[1.05rem] leading-[1.35] text-ink-dim"><span>{p ? t("On now") : ch.radio ? t("Radio") : ch.group || ""}</span>{p && <span className="tabular">{at(p.start)} – {at(p.end)}</span>}</span>}
+          {p && <span className="mt-[0.5rem] line-clamp-2 text-[1.6rem] font-semibold leading-[1.3]"><bdi>{p.now}</bdi></span>}
+          {p && p.end > p.start && <span className="mt-[0.9rem] block h-[0.35rem] bg-ink/15"><span className="block h-full bg-accent" style={{ width: `${share(p)}%` }} /></span>}
+          {p?.next && <span className="mt-[1rem] block truncate text-[1.15rem] text-ink-dim">{t("Next")}: {p.next}&nbsp;&nbsp; {at(p.nextAt)}</span>}
         </span>
+        <span className="mt-auto flex h-[1.5rem] items-center justify-between text-[1.05rem] text-ink-dim"><span>{keys[0]}</span><span>{keys[1]}</span></span>
       </span>
     </button>
   );
@@ -261,9 +283,12 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
     const pick = (list) => (list || []).filter((c) => !c.web).map((c) => now.get(c.url) || (c.tuner && satChannels.length ? null : c)).filter(Boolean);
     return { fav: pick(iptv.favorites), recent: pick(iptv.recent) };
   }, [satChannels, iptv.favorites, iptv.recent]);
+  // The dish's are there already: shown at once, not a moment later.
   const state =
     source.id === "fav" || source.id === "recent"
       ? { status: "ok", channels: mineNow[source.id] }
+      : source.channels
+        ? { status: "ok", channels: source.channels }
       : loaded.key === key
         ? loaded
         : { status: "loading", channels: [] };
@@ -526,25 +551,27 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       offs.forEach((o) => o.then((f) => f()));
     };
   }, [native, up, onEnter]);
+  // Why there's nothing in the list.
+  const why = status === "error" ? t("Couldn't load channels. Check the internet connection.")
+    : query ? t("No channels match “{q}”.", { q: query })
+    : source.satStatus === "permission" ? `${t("Allow YousufOS to read the TV's channel list to show the satellite channels here.")}\n${keyLabel("ok", t)}: ${t("Allow")}`
+    : source.satStatus ? `${t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}\n${keyLabel("ok", t)}: ${t("Scan for channels")}`
+    : source.id === "fav" ? t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", { key: keyLabel("y", t) })
+    : source.id === "recent" ? t("The channels you watch show up here.") : t("No channels found.");
   // The channels of the category it's on, whenever they change.
   const told = useRef({});
   useEffect(() => {
     if (!up) return;
     for (const c of [...satChannels, ...channels]) sent.current.set(c.url, c);
     nowPlayable([...sent.current.values()]);
-    const words = status === "error" ? t("Couldn't load channels. Check the internet connection.")
-      : query ? t("No channels match “{q}”.", { q: query })
-      : source.satStatus === "permission" ? `${t("Allow YousufOS to read the TV's channel list to show the satellite channels here.")}\n${keyLabel("ok", t)}: ${t("Allow")}`
-      : source.satStatus ? `${t("No satellite channels yet. Connect the dish cable to the TV's SAT socket, then scan for channels (choose Satellite, then Nilesat or Arabsat).")}\n${keyLabel("ok", t)}: ${t("Scan for channels")}`
-      : source.id === "fav" ? t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", { key: keyLabel("y", t) })
-      : source.id === "recent" ? t("The channels you watch show up here.") : t("No channels found.");
+    const words = why;
     const list = status === "loading" && !query ? null : channels.filter((c) => !c.web);
     // Settings change often (what was watched, a favourite); the list seldom does.
     const now = `${listKey}|${words}|${list && list.map((c) => `${c.number || ""}${c.url}${c.logo ? 1 : 0}`).join()}`;
     if (told.current.list === now) return;
     told.current.list = now;
     browseList(listKey, list, words, query || !source.satStatus ? "" : source.satStatus === "permission" ? "allow" : "scan");
-  }, [up, listKey, channels, status, query, source.id, source.satStatus, satChannels, t]);
+  }, [up, listKey, channels, status, query, why, source.satStatus, satChannels, t]);
   // More categories (the internet's lists can arrive later), logos, a hidden category.
   useEffect(() => {
     if (!up) {
@@ -667,10 +694,13 @@ function LiveTV({ settings, update, paused, onPlayingChange, kids = false }) {
       }}
     />
   );
+  const first = channels.filter((c) => !c.web).slice(0, 14);
   if (native)
     return (
       <>
-        <Still title={t("Live TV")} sources={[{ id: "", label: t("Search"), icon: "search" }, ...nativeSources.slice(0, 13)]} active={listKey} label={query ? `“${query}”` : t(source.label || source.name)} total={channels.length} channels={channels.slice(0, 14)} room={t("Internet")} onOpen={onEnter} />
+        <Still title={t("Live TV")} sources={[{ id: "", label: t("Search"), icon: "search" }, ...nativeSources.slice(0, 13)]} active={listKey} label={query ? `“${query}”` : t(source.label || source.name)} total={channels.length} channels={first}
+          favs={favUrls} note={channels.length ? "" : status === "loading" && !query ? t("Loading channels…") : why} clock24={settings.clock24}
+          keys={[`${keyLabel("ok", t)}: ${t("Watch")}`, `${keyLabel("y", t)}: ${t(holdMenu ? "Options" : "Favourite")}`]} onOpen={onEnter} />
         {entry}
       </>
     );

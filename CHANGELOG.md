@@ -6,6 +6,17 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.1.0 · 27 December 2026
+
+- **Live TV from the top menu (Cinema and Discover) looks the same before you go in.** While the highlight was still on the menu the page was a plain copy: no programmes, no favourites, and an empty list that didn't say why. Now it shows what's on, the first channel's programme with its bar, hearts, logos, and "Loading channels…" or the reason when there's nothing. Going down only moves the highlight.
+- In Falcon Mode the last letter of some names was cut ("Gulf", "Official channels"). Not any more.
+
+**The start of YousufOS without a web engine.** Both parts are early, and switched off until you turn them on in Settings → Experimental.
+
+- **On the TV: "Kotlin only (early)".** The home screen (Classic and Guide), Prayer, Apps and News, written completely in Kotlin.
+- **On computers: "Falcon Mode (early)".** The same pages, written completely in Rust and drawn by the graphics card. Computers have an Experimental page now.
+- Every other page opens as before, and the two hand over to each other. If the new version stops twice, YousufOS goes on without it until you switch it on again.
+
 ## 4.0.0 · 27 December 2026
 
 **Falcon Mode is complete**
