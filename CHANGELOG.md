@@ -6,6 +6,20 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.5.0 · 27 December 2026
+
+**Falcon Mode on the TV is complete: no web engine at all** (Settings → Experimental)
+- **Everything is Kotlin now.** After the home screens, Live TV and Settings, this adds the Qur'an with its reader and recitation, cameras, searching and asking, Jellyfin (films, series, music, downloads, watching together), the first setup, the Kids profile and Simple mode, the Adhan and every reminder, screensavers, updates, badges and your family's year, photos and documents from a phone, and the phone panel itself.
+- **All sixteen games too**, with the page the phones open. Those looking on see the TV's real picture, moving as it does there.
+- **Nothing runs underneath any more.** The web version isn't even started, so nothing is loaded twice, and a page doesn't have to wait for it.
+- **Switching Falcon Mode starts YousufOS again**, only in the version you chose. If it stops twice in a row, the web version comes back by itself.
+- Your badges, statistics and Jellyfin sign-in come along.
+
+**On computers**
+- **One window.** Falcon Mode and the web version showed up as two YousufOS windows in Alt+Tab. Now only the one you're looking at is there.
+- Switching Falcon Mode starts YousufOS again here as well.
+- Home, Prayer, Apps and News are the Rust pages so far. The rest still opens in the web version, and is what comes next.
+
 ## 4.2.0 · 27 December 2026
 
 More of Falcon Mode runs without the web engine (Settings → Experimental).
