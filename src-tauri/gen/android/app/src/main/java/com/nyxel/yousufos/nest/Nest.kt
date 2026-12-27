@@ -61,6 +61,8 @@ class Nest(ctx: Context) : View(ctx) {
   private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
   /** How far something is scrolled (or will be). */
   fun slid(key: String) = live[key]?.ty ?: 0f
+  /** The first button of a part ("enter") of the page. */
+  fun into(part: String): Boolean { ready(); val l = buttons.filter { b -> up(b) { it.enter == part } != null }; focus((l.firstOrNull { it.first } ?: l.firstOrNull() ?: return false).key); return true }
   /** It's on the page, but not on its first button. */
   fun away(): Boolean { ready(); val s = start() ?: return false; return !s.bar && s.key != at }
   /** To the page's own first button. */

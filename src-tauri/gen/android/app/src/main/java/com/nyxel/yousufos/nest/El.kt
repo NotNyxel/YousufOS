@@ -84,7 +84,10 @@ class El(val kind: Int, val names: String) {
   fun shown() = (if (upper) words.uppercase() else words)
 
   /** The lines of its words in a width. */
-  fun wrap(width: Float): List<Line> {
+  fun wrap(width: Float): List<Line> = lay(width).let { l -> if (mark != null || auto) l else l.map { x -> val s = turned(x.s, rtl); if (s === x.s) x else Line(s, x.w, x.from) } }
+  /** Both kinds of letters in one line: it runs the page's way, whichever comes first. */
+  private fun turned(s: String, rtl: Boolean): String { var ar = false; var la = false; for (c in s) { if (c in '\u0590'..'\u08ff') ar = true else if (c.isLetter()) la = true }; return if (ar && la && first(s) != rtl) (if (rtl) "\u200f" else "\u200e") + s else s }
+  private fun lay(width: Float): List<Line> {
     val p = pen
     val t = shown()
     val out = ArrayList<Line>()

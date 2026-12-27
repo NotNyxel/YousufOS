@@ -1840,5 +1840,6 @@
   "As it's sent": "كما يُبث",
   "Hold OK: picture size": "اضغط OK مطولاً: حجم الصورة",
   "The screens are written in Rust and drawn by the graphics card, instead of the web engine: much quicker.": "الشاشات مكتوبة بلغة Rust وترسمها بطاقة الرسومات بدلاً من محرك الويب: أسرع بكثير.",
-  "Home (Classic and Guide), Prayer, Apps and News no longer need the web engine at all. The others follow.": "الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار لم تعد تحتاج إلى محرك الويب إطلاقاً. والبقية قادمة."
+  "Home (Classic and Guide), Prayer, Apps and News no longer need the web engine at all. The others follow.": "الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار لم تعد تحتاج إلى محرك الويب إطلاقاً. والبقية قادمة.",
+  "Television first: the channel you watched last, and your own channels with what's on": "التلفاز أولًا: آخر قناة شاهدتها، وقنواتك مع ما يُعرض عليها الآن"
 }

@@ -64,6 +64,7 @@ import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
 import { falconAll, falconOn, useFalcon } from "./lib/falcon";
 import { NESTED, nestOn, useNest } from "./lib/nest";
+import { nestDo } from "./lib/nest-do";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -1493,7 +1494,7 @@ export default function App() {
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
     photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast,
-    onSet: update,
+    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang }),
     quick: falconAll(settings),
     onPage: (p) => {
       pendingFocus.current = null;
@@ -1546,7 +1547,7 @@ export default function App() {
     quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
     news: <Page name="news" settings={settings} onOpen={onLaunch} />,
     cameras: <Page name="cameras" settings={settings} go={go} />,
-    settings: locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
+    settings: nested && isAndroid() ? null : locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {
       setUnlocked(true);
       requestAnimationFrame(() => requestAnimationFrame(() => focusDefault(document.querySelector("[data-main]"))));
     }} /> : (

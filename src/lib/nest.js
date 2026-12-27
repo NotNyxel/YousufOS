@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv"] : [])];
+export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv", "settings"] : [])];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
@@ -42,7 +42,7 @@ export function useNestThere() {
 }
 
 /** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, toast, quick, onAsk, onPage, onSet }) {
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, quick, onAsk, onPage, onSet, onDo }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -58,7 +58,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
 
   const calls = useRef({});
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage, onSet };
+    calls.current = { onAsk, onPage, onSet, onDo };
   });
   const told = useRef(""); // the page it said it's on
   useEffect(() => {
@@ -67,6 +67,15 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
       listen("nest-go", (what) => calls.current.onAsk(what)),
       // Something was changed there: {path, value}.
       listen("nest-set", (x) => calls.current.onSet(x.path, x.value)),
+      listen("nest-do", async ({ id, ...ask }) => {
+        let out;
+        try {
+          out = await calls.current.onDo(ask);
+        } catch (e) {
+          out = String(e?.message || e);
+        }
+        api().nestAnswer?.(id, JSON.stringify(out ?? null));
+      }),
       listen("nest-page", (p) => {
         told.current = p;
         calls.current.onPage(p);

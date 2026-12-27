@@ -70,7 +70,7 @@ object Tv {
   fun guess(n: String) = KINDS.firstOrNull { it.second.containsMatchIn(n.lowercase()) }?.first ?: "General"
   fun kind(n: String): String { val k = KINDS.firstOrNull { it.second.containsMatchIn(n.lowercase()) }?.first ?: "General"; return if (k == "Movies" || k == "Series") "${if (FOREIGN.containsMatchIn(n)) "Foreign" else "Arabic"} $k" else k }
 
-  private fun dead(key: String, d: JSONObject): Boolean { val o = d.optJSONObject(key) ?: return false; return o.optInt("n") >= if (o.optString("why") == "encrypted") 2 else 3 }
+  fun dead(key: String, d: JSONObject): Boolean { val o = d.optJSONObject(key) ?: return false; return o.optInt("n") >= if (o.optString("why") == "encrypted") 2 else 3 }
   private val HD = Regex("\\b(hd|fhd|uhd|4k)\\b", RegexOption.IGNORE_CASE)
   /** Sorted, numbered, one of each, as Settings → Live TV wants them. */
   fun order(ctx: Context, all: List<Ch>, o: Store): List<Ch> {

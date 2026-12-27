@@ -65,8 +65,8 @@ class Words(ctx: Context, code: String, langs: JSONArray) {
   private val dict = try { JSONObject(ctx.assets.open("words/$lang.json").use { it.readBytes().decodeToString() }) } catch (_: Exception) { JSONObject() }
   operator fun invoke(s: String, vararg v: Pair<String, Any?>): String { var o = dict.optString(s).ifEmpty { s }; for ((k, x) in v) o = o.replace("{$k}", x.toString()); return o }
 
-  private val made = HashMap<String, SimpleDateFormat>()
+  private val made = HashMap<String, SimpleDateFormat>(); private val ALONE = Regex("c{3,5}")
   /** A date the way this language writes it: "EEEEMMMMd". Always with 0-9. */
-  fun date(d: Date, parts: String): String = made.getOrPut(parts) { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, parts), locale) }.format(d).map { if (it in '\u0660'..'\u0669') '0' + (it - '\u0660') else if (it in '\u06f0'..'\u06f9') '0' + (it - '\u06f0') else it }.joinToString("")
+  fun date(d: Date, parts: String): String = made.getOrPut(parts) { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, parts).replace(ALONE) { it.value.replace('c', 'E') }, locale) }.format(d).map { if (it in '\u0660'..'\u0669') '0' + (it - '\u0660') else if (it in '\u06f0'..'\u06f9') '0' + (it - '\u06f0') else it }.joinToString("")
   fun time(d: Date, h24: Boolean) = date(d, if (h24) "HHmm" else "hmma").replace('\u202f', ' ')
 }

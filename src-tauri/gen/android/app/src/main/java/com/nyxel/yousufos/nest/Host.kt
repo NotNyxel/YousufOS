@@ -43,6 +43,9 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1); addView(wait, LayoutParams(-1, -1))
     visibility = GONE
     app.again = { nest.again() }
+    app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
+    app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+    app.web = { what, args, then -> val id = asked++; if (web) { answers[id] = then; Bridge.emit("nest-do", JSONObject().put("id", id).put("what", what).put("args", args ?: JSONObject.NULL).toString()) } }
     app.ask = ::sheet; app.close = ::shut; app.say = ::say
     live.changed = { if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
@@ -107,13 +110,16 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close() }
 
   // ------------------------------------------------------- settings changed here
+  private val soon = HashMap<String, Runnable>(); private var asked = 0; private val answers = HashMap<Int, (Any?) -> Unit>()
+  /** The other version did what it was asked. */
+  fun answer(id: Int, json: String) { answers.remove(id)?.invoke(JSONArray("[$json]").opt(0).let { if (it == JSONObject.NULL) null else it }) }
   private val mineAt = HashMap<String, Pair<Any?, Long>>(); private var quiet = false
   private fun changed(path: String, v: Any?) {
     if (quiet) return
     mineAt[path] = v to SystemClock.uptimeMillis()
     val q = JSONObject().put("path", path).put("value", v ?: JSONObject.NULL).toString()
     if (web) Bridge.emit("nest-set", q) else unsent.add(q)
-    if (path.startsWith("iptv.")) { ui.removeCallbacks(again); ui.post(again) }
+    if (path.startsWith("iptv") || path == "language") { ui.removeCallbacks(again); ui.post(again) } else if (shown) { if (path.startsWith("backgrounds")) wall.show(o, app.times.night, app.page); if (path.startsWith("prayer") || path.startsWith("location")) app.tick(); nest.again() }
   }
   private val unsent = ArrayList<String>()
   private val again = Runnable { mine(); tv(); if (shown) nest.again() }
@@ -162,6 +168,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun heard(name: String, json: String): Boolean {
     if (name == "tv-permission") { load(); return false }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
+    app.hears[name]?.let { it(JSONObject(json)); return true }
     return live.heard(name, json)
   }
 
@@ -220,12 +227,13 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   // --------------------------------------------------------------- moving about
   private fun go(page: String, section: String) {
-    ui.removeCallbacks(peek)
+    ui.removeCallbacks(peek); wait.hide()
     if (page !in PAGES) return ask(JSONObject().put("page", page).put("section", section))
     if (page == "livetv") { page(page); return enter() }
+    if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() }
   private var next = ""
@@ -240,7 +248,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (id in PAGES) go(id, "") else if (id != "sleep") ask(JSONObject().put("page", id)) else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
     return true
   }
-  private fun menu() { app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
+  private fun menu() { wait.hide(); app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
   /** Something the web version does (a page that isn't here yet, an app, an internet channel). */
   private fun ask(what: JSONObject) { wait.show(); if (web) Bridge.emit("nest-go", what.toString()) else later = what }
 
@@ -274,13 +282,14 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private fun back() {
     app.sheets.lastOrNull()?.let { if (!it.back(app)) shut(); return }
     if (app.menu) { if (app.page == "home") { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() } else go("home", "") }
+    else if (app.page == "settings" && SettingsPage.back(app, nest.at) != null) nest.focus(SettingsPage.back(app, nest.at))
     else if (app.page == "home" && nest.away()) inside()
     else if (bar != "none") menu() else if (app.page != "home") go("home", "")
   }
 
   companion object {
     /** The pages that are here. */
-    val PAGES = setOf("home", "prayer", "apps", "news", "livetv")
+    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings")
     @Volatile var view: Host? = null
     private fun notes(c: Context) = c.getSharedPreferences("nest", 0)
     /** It stopped the app twice in a row while it was in front: it rests until it's switched on again. */

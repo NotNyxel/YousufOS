@@ -34,6 +34,33 @@ class App(val o: Store) {
   /** Over the page: typing, a menu… The last one has the remote. */
   val sheets = ArrayList<Sheet>()
   var ask: (Sheet) -> Unit = {}; var close: () -> Unit = {}
+  /** An action that asks twice was pressed once: its name. */
+  var armed = ""
+  fun arm(k: String) { armed = k; again(); later("armed", 3500) { armed = ""; again() } }
+  /** Does something in a moment; asked again with the same name, only the last counts. */
+  var later: (String, Long, () -> Unit) -> Unit = { _, _, _ -> }
+  /** Moves the highlight. */
+  var focus: (String) -> Unit = {}
+  /** Something the other version still does ("action:testAdhan"); its answer, if it has one. */
+  var web: (String, Any?, (Any?) -> Unit) -> Unit = { _, _, _ -> }
+  /** Who wants to know when something happens ("remote-learn"). */
+  val hears = HashMap<String, (org.json.JSONObject) -> Unit>()
+  /** What Android can do for it. */
+  lateinit var tv: com.nyxel.yousufos.JsApi
+  /** This TV has a tuner of its own; the way around it that Live TV takes ("": none). */
+  var tuner = false; var proxy = ""
+  /** Its version, and whether a newer one is out. */
+  var version = ""; var fresh = false
+  /** The address of the phone panel; the backups found; the device's Arabic voices. */
+  var panel: org.json.JSONObject? = null; var backups: org.json.JSONArray? = null; var voices: List<Pair<String, String>> = emptyList()
+  fun askPanel() = later("panel", 600) { web("invoke:admin_info", null) { panel = it as? org.json.JSONObject; again() } }
+  /** To the first button of a part of the page. */
+  var focusIn: (String) -> Unit = {}
+  /** The settings page: where it is and what's being looked for. */
+  var section = "appearance"; var find = ""
+  /** The settings ask for a PIN first; not again until they're left. */
+  val locked get() = o.on("lock.on") && o.str("lock.pin").isNotEmpty() && !openSettings
+  var openSettings = false
   /** A few words at the bottom, for a moment. */
   var toast = ""; var say: (String) -> Unit = {}
   var family: List<Family> = emptyList(); var eid = ""; var ramadan: Ramadan? = null
@@ -63,7 +90,7 @@ object Shell {
     if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
