@@ -280,7 +280,7 @@ The new **Search** page (top of the sidebar) looks through your apps, Live TV ch
 
 ### Live TV: small window and recordings (1.7)
 - **X on a channel**: it keeps playing in a small window on top of everything (YousufOS, Netflix, anything). X on it again closes it. Corner, size and starting muted: Settings → Live TV.
-- **Recording** (from the phone: Watch → Live TV → Rec): now, or at a time you choose, for as long as you choose. Recordings are in `Videos/YousufOS/Recordings` and play from the phone's Files tab. (Needs `ffmpeg`, installed with YousufOS.)
+- **Recording** (from the phone: Watch → Live TV → Rec): now, or at a time you choose, for as long as you choose. Recordings are in `Videos/YousufOS/Recordings` and play from the phone's Files tab. (Needs `ffmpeg`, installed with YousufOS.) On Android TV, in Falcon Mode, internet channels can be recorded too (4.6): yellow on a channel in Live TV, then *Record*; they're kept on the TV, under *Recordings*.
 
 ### Jellyfin extras (1.7)
 - **Continue watching on Home**: your in-progress films and Next up on the YousufOS home screen; OK resumes straight away (Settings → Home or the phone).

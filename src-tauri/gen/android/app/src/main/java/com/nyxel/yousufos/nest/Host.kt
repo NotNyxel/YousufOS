@@ -162,10 +162,12 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       else -> { stand(true); menu() }
     }
   }
+  /** Into the list again, as soon as the player is really gone. */
+  private fun again0(n: Int) { if (app.page != "livetv" || live.up || app.sheets.isNotEmpty()) return; if (n > 0 && (!shown || !Bridge.mainResumed || Bridge.player != null || Bridge.tuner != null)) { ui.postDelayed({ again0(n - 1) }, 200); return }; stand(true); enter() }
   /** Something the players, the tuner or the TV told. True: dealt with here. */
   fun heard(name: String, json: String): Boolean {
     // A recording is over: back to where it was chosen.
-    if ((name == "media-closed" || name == "player-closed") && film0) { film0 = false; if (app.page == "livetv" && app.sheets.isEmpty()) ui.postDelayed({ if (shown && app.page == "livetv" && !live.up) { stand(true); enter() } }, 300) }
+    if ((name == "media-closed" || name == "player-closed") && film0) { film0 = false; ui.postDelayed({ again0(12) }, 250) }
     if (name == "android-resume") awake(true); if (name == "android-pause") awake(false); app.panel_.heard(name, json)
     if (name == "tv-permission") { load(); return true }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
@@ -317,11 +319,12 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (shown && Bridge.mainResumed && app.sheets.isEmpty() && app.splash == null && nest.width > 0 && nest.rests(1200) && bar != "none") {
       val old = System.currentTimeMillis() / 60000
       val id = ORDER.firstOrNull { it != app.page && (Kids.pages(o)?.contains(it) != false) && (it != "games" || o.num("uiScale", 100.0) <= 112) && !(app.page == "games" && o.num("uiScale", 100.0) > 112) && (if (it == "livetv") still == null || stale else app.parts[it]?.look != Look.turn || made[it] != old) }
-      if (id != null) { made[id] = old; if (id == "livetv") { if (still == null || stale) stand(true) } else { val (r, e) = Shell.ahead(app, id); nest.ahead(r, e) }; wait = 350 } else wait = 3000
+      if (id == "quran" && Book.now == null) { if (!book) { book = true; app.work { Book.load(act); { made.remove("quran"); app.parts.remove("quran") } } }; made[id] = old }
+      else if (id != null) { made[id] = old; if (id == "livetv") { if (still == null || stale) stand(true) } else { val (r, e) = Shell.ahead(app, id); nest.ahead(r, e) }; wait = 350 } else wait = 3000
     }
     ui.postDelayed(this, wait)
   } }
-  private val made = HashMap<String, Long>(); private val ORDER = listOf("home", "livetv", "apps", "prayer", "games", "quran", "search", "news", "cameras", "settings")
+  private var book = false; private val made = HashMap<String, Long>(); private val ORDER = listOf("home", "livetv", "apps", "prayer", "games", "quran", "search", "news", "cameras", "settings")
   private fun leaving(e: El, way: Int): Boolean {
     if (!e.bar || way != (if (bar == "top") 3 else if (o.words.rtl) 0 else 2)) return false
     val id = e.key.removePrefix("menu:")
