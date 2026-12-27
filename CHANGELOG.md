@@ -6,6 +6,16 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.2.0 · 27 December 2026
+
+More of Falcon Mode runs without the web engine (Settings → Experimental).
+
+- **On the TV: every home layout.** Cinema, Discover, Mosaic and Calm are written in Kotlin now, like Classic and Guide, with the menu on top, Ramadan times and the family board.
+- **On the TV: Live TV in the menu is the real one.** Resting on it shows the channel list itself, with your channels, what's on, logos and every category; going in only moves the highlight. Searching for a channel and the on-screen keyboard are part of it.
+- **On the TV: Settings**, all of it, with finding a setting by name.
+- **On computers:** the Cinema, Discover, Mosaic and Calm home screens are written in Rust.
+- Going between these pages no longer waits for the web engine.
+
 ## 4.1.1 · 27 December 2026
 
 - **One Falcon Mode.** "Kotlin only" on the TV and the early Falcon Mode on computers are part of Falcon Mode now: one switch in Settings → Experimental. If yours is on, there's nothing to do. Home (Classic and Guide), Prayer, Apps and News run without the web engine; the other pages open as before.
