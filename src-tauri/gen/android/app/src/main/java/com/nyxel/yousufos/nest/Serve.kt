@@ -38,9 +38,9 @@ class Reply(val code: Int, val type: String, val bytes: ByteArray? = null, val l
 }
 
 /** A small web server for the phones at home. */
-class Serve(val port: Int, private val answer: (Ask0) -> Reply) {
+class Serve(val port: Int, private val answer: (Ask0) -> Reply, most: Int = 160) {
   private var socket: ServerSocket? = null
-  private val pool = ThreadPoolExecutor(0, 160, 20, TimeUnit.SECONDS, SynchronousQueue()) { r -> Thread(r, "serve").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+  private val pool = ThreadPoolExecutor(0, most, 20, TimeUnit.SECONDS, SynchronousQueue()) { r -> Thread(null, r, "serve", 384L shl 10).apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
   private val open = java.util.Collections.newSetFromMap(ConcurrentHashMap<Socket, Boolean>())
   val on get() = socket != null
   fun start(): Boolean { if (socket != null) return true

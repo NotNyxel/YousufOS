@@ -41,15 +41,21 @@ object Tones {
     val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(d.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
     t.write(d, 0, d.size); t.notificationMarkerPosition = d.size - 1; t.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener { override fun onMarkerReached(x: AudioTrack) = x.release(); override fun onPeriodicNotification(x: AudioTrack) {} }); t.play()
   } catch (_: Throwable) {} }
+  /** The same notes round and round, [secs] each time, until what it answers with is called. */
+  fun loop(secs: Double, l: List<Note>): () -> Unit { var t: AudioTrack? = null; var over = false
+    Thread { try { val d = mixed(l.toTypedArray(), (secs * RATE).toInt()); val x = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setBufferSizeInBytes(d.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+      x.write(d, 0, d.size); x.setLoopPoints(0, d.size, -1); synchronized(l) { if (over) x.release() else { t = x; x.play() } } } catch (_: Throwable) {} }.start()
+    return { synchronized(l) { over = true; try { t?.stop(); t?.release() } catch (_: Throwable) {}; t = null } } }
   /** (when it starts, how high, how high at the end, how long, how loud, "sine|square|saw|noise") */
   class Note(val at: Double, val from: Double, val to: Double, val long: Double, val loud: Double, val shape: String = "sine", val soft: Double = 0.012)
-  fun notes(vararg l: Note) {
-    val d = FloatArray(((l.maxOf { it.at + it.long } + 0.03) * RATE).toInt()); val r = java.util.Random()
+  fun notes(vararg l: Note) = play(mixed(l, ((l.maxOf { it.at + it.long } + 0.03) * RATE).toInt()))
+  private fun mixed(l: Array<out Note>, size: Int): ShortArray {
+    val d = FloatArray(size); val r = java.util.Random()
     for (n in l) { var ph = 0.0; val a = (n.at * RATE).toInt(); val c = (n.long * RATE).toInt()
-      for (i in 0 until c) { val k = i.toDouble() / c; ph += n.from * (n.to / n.from).pow(k) / RATE; val x = ph % 1.0
+      for (i in 0 until min(c, size - a)) { val k = i.toDouble() / c; ph += n.from * (n.to / n.from).pow(k) / RATE; val x = ph % 1.0
         val v = when (n.shape) { "square" -> if (x < 0.5) 0.7 else -0.7; "saw" -> x * 2 - 1; "tri" -> 4 * kotlin.math.abs(x - 0.5) - 1; "noise" -> r.nextDouble() * 2 - 1; else -> sin(2 * PI * x) }
         d[a + i] += (v * n.loud * min(1.0, i / (n.soft * RATE)) * exp(-k * 6.5)).toFloat() } }
-    play(ShortArray(d.size) { (d[it].coerceIn(-1f, 1f) * 32000).toInt().toShort() })
+    return ShortArray(d.size) { (d[it].coerceIn(-1f, 1f) * 32000).toInt().toShort() }
   }
   fun chime(volume: Double) = notes(Note(0.0, 880.0, 880.0, 1.8, 0.32 * volume), Note(0.28, 1318.5, 1318.5, 1.8, 0.32 * volume))
 }

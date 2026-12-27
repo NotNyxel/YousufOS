@@ -104,6 +104,10 @@ for (const f of ["index.html", "app.js", "style.css", "ar.json", "manifest.json"
 cpSync("node_modules/hls.js/dist/hls.light.min.js", `${OUT}/phone/hls.js`);
 cpSync("src-tauri/icons/128x128@2x.png", `${OUT}/phone/icon.png`);
 cpSync("src-tauri/play", `${OUT}/play`, { recursive: true });
+cpSync("src/party/dice.css", `${OUT}/play/dice.css`);
+// What the games ask, draw and tell.
+const [{ PLAY }, { QUIZ, KINDS }, { WORDS }, { FACTS, SECRETS }, { LIKELY }] = await Promise.all(["games", "questions", "words", "facts", "likely-list"].map((f) => load(`party/${f}.js`)));
+writeFileSync(`${OUT}/play/games.json`, JSON.stringify({ games: PLAY.map(({ Icon, ...g }) => g), quiz: QUIZ, kinds: KINDS, words: WORDS, facts: FACTS, secrets: SECRETS, likely: LIKELY }));
 cpSync("src/data/satellite.json", `${OUT}/satellite.json`);
 cpSync("src/assets/wallpapers-tv", `${OUT}/pics`, { recursive: true });
 for (const f of readdirSync("src/assets/apps")) cpSync(`src/assets/apps/${f}`, `${OUT}/pics/app-${f}`);

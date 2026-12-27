@@ -1843,5 +1843,18 @@
   "Home (Classic and Guide), Prayer, Apps and News no longer need the web engine at all. The others follow.": "الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار لم تعد تحتاج إلى محرك الويب إطلاقاً. والبقية قادمة.",
   "Television first: the channel you watched last, and your own channels with what's on": "التلفاز أولًا: آخر قناة شاهدتها، وقنواتك مع ما يُعرض عليها الآن",
   "Home in every layout, Live TV, Prayer, Apps, News and Settings no longer need the web engine at all. The others follow.": "الشاشة الرئيسية بكل تصاميمها والبث المباشر والصلاة والتطبيقات والأخبار والإعدادات لم تعد تحتاج إلى محرك الويب إطلاقًا، والباقي قادم.",
-  "Home in every layout, Prayer, Apps and News no longer need the web engine at all. The others follow.": "الشاشة الرئيسية بكل تصاميمها والصلاة والتطبيقات والأخبار لم تعد تحتاج إلى محرك الويب إطلاقًا، والباقي قادم."
+  "Home in every layout, Prayer, Apps and News no longer need the web engine at all. The others follow.": "الشاشة الرئيسية بكل تصاميمها والصلاة والتطبيقات والأخبار لم تعد تحتاج إلى محرك الويب إطلاقًا، والباقي قادم.",
+  "Allow YousufOS to display over other apps, then try again.": "اسمح لـ YousufOS بالظهور فوق التطبيقات الأخرى ثم حاول مرة أخرى.",
+  "The TV stopped while opening Live TV. The live preview is off now.": "توقف التلفاز أثناء فتح البث المباشر. تم إيقاف المعاينة المباشرة الآن.",
+  "The TV has no browser for this page.": "لا يوجد متصفح على هذا التلفاز لفتح هذه الصفحة.",
+  "“{name}” is on this TV now": "«{name}» موجود الآن على هذا التلفاز",
+  "Measuring… {n}%": "جارٍ القياس… {n}٪",
+  "One moment…": "لحظة من فضلك…",
+  "rtsp://user:password@192.168.1.40:554/stream1, or an http(s) address": "rtsp://user:password@192.168.1.40:554/stream1 أو عنوان http(s)",
+  "It isn't installed on this TV, and Google Play didn't open.": "غير مثبت على هذا التلفاز، ولم يفتح متجر Google Play.",
+  "This isn't a YousufOS backup.": "هذه ليست نسخة احتياطية من YousufOS.",
+  "Your team plays in 15 minutes": "فريقك يلعب بعد 15 دقيقة",
+  "Shows backups on this TV and USB drives": "يعرض النسخ الاحتياطية على هذا التلفاز وعلى أقراص USB",
+  "Nothing in it needs the web engine any more.": "لا شيء فيه يحتاج إلى محرك الويب بعد الآن.",
+  "YousufOS starts again when you switch it.": "يعيد YousufOS التشغيل عند تبديله."
 }

@@ -51,13 +51,16 @@ class Nest(ctx: Context) : View(ctx) {
     if (buttons.none { it.key == at }) at = start()?.key
     if (at != null && !bare) r.dress(at, false)
     Flow.page(r, width.toFloat(), height.toFloat())
-    count = 0; name(r)
+    count = 0; there.clear(); name(r); if (born.isNotEmpty()) born.keys.retainAll(there); if (ways.isNotEmpty()) ways.keys.retainAll(there)
     // Put back, or brought into view, where the list got shorter.
     (get(at))?.let { reveal(it, false) }
   }
   private fun list(r: El) { buttons.clear(); var top: El? = null; fun find(e: El) { if (e.modal) top = e; e.kids.forEach { find(it) } }; find(r); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(top ?: r) }
   private var count = 0
-  private fun name(e: El) { if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
+  private val born = HashMap<String, Long>(); private var there = HashSet<String>()
+  private class Way(var x: Float, var y: Float) { var fx = 0f; var fy = 0f; var t = 0L }
+  private val ways = HashMap<String, Way>()
+  private fun name(e: El) { e.anim?.let { there.add(it.id) }; if (e.slide.isNotEmpty()) there.add(e.slide); if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
   private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
   /** How far something is scrolled (or will be). */
   fun slid(key: String) = live[key]?.ty ?: 0f
@@ -196,11 +199,13 @@ class Nest(ctx: Context) : View(ctx) {
   private val r1 = RectF(); private val r2 = RectF()
   private val shape = Path()
   private var clock = 0L
+  /** How many pictures it has drawn. */
+  var drawn = 0L; private set
 
   override fun onDraw(c: Canvas) {
     if (dirty) make()
     val r = root ?: return
-    clock = SystemClock.uptimeMillis(); moving = false
+    clock = SystemClock.uptimeMillis(); moving = false; drawn++
     draw(c, r, Look.ink)
     if (moving) postInvalidateOnAnimation()
   }
@@ -221,7 +226,10 @@ class Nest(ctx: Context) : View(ctx) {
     if (e.showsFor.isNotEmpty()) { val l = live("for:${e.showsFor}"); val on = if (e.showsFor == at) 1f else 0f; if (l.a.isNaN()) { l.a = on; l.at = on }; if (l.at != on) { l.af = l.a; l.at = on; l.ast = clock }; l.a = step(l.af, l.at, l.ast, 200f); alpha *= l.a }
     if (alpha <= 0.004f) return
     val save = c.save()
+    if (e.slide.isNotEmpty()) { val q = ways.getOrPut(e.slide) { Way(e.x, e.y) }; var k = if (still || q.t == 0L) 1f else min(1f, (clock - q.t) / 620f); if (q.x != e.x || q.y != e.y) { val g = Moves.slide.getInterpolation(k); q.fx = q.fx + (q.x - q.fx) * g; q.fy = q.fy + (q.y - q.fy) * g; if (q.t == 0L) { q.fx = q.x; q.fy = q.y }; q.x = e.x; q.y = e.y; q.t = clock; k = if (still) 1f else 0f }
+      if (k < 1) { moving = true; val g = Moves.slide.getInterpolation(k) - 1; c.translate((e.x - q.fx) * g, (e.y - q.fy) * g) } }
     c.translate(e.x + (s.tx?.of(e.w) ?: 0f), e.y + (s.ty?.of(e.h) ?: 0f))
+    e.anim?.let { m -> val t0 = born.getOrPut(m.id) { clock }; val t = if (still) 1e6f else (clock - t0 - m.wait).toFloat(); val a = Moves.go(m.kind, c, t, e.w, e.h); if (a < 0) moving = true; alpha *= abs(a); if (alpha <= 0.004f) { c.restoreToCount(save); return } }
     if (e.nav) {
       // Out of sight in a long list.
       val far = 90 * Look.px; @Suppress("DEPRECATION") if (c.quickReject(-far, -far, e.w + far, e.h + far, Canvas.EdgeType.BW)) { c.restoreToCount(save); return }
@@ -382,6 +390,36 @@ class Nest(ctx: Context) : View(ctx) {
       val a = Math.toRadians(g.angle.toDouble()); val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
       val l = (abs(w * dx) + abs(h * dy)) / 2
       return LinearGradient(w / 2 - dx * l, h / 2 - dy * l, w / 2 + dx * l, h / 2 + dy * l, g.colors, g.at, Shader.TileMode.CLAMP)
+    }
+  }
+}
+
+/** The ways things come in and move (as the games' styles have them on the web). */
+object Moves {
+  private fun ease(a: Float, b: Float, c: Float, d: Float) = PathInterpolator(a, b, c, d)
+  val slide = ease(0.3f, 1.25f, 0.4f, 1f); private val inn = ease(0.2f, 1.2f, 0.35f, 1f); private val rise = ease(0.2f, 1.1f, 0.3f, 1f); private val pop = ease(0.3f, 1.9f, 0.5f, 1f); private val right = ease(0.3f, 1.6f, 0.5f, 1f)
+  private val count = ease(0.2f, 1.4f, 0.4f, 1f); private val icon = ease(0.3f, 1.7f, 0.45f, 1f); private val boom = ease(0.1f, 0.9f, 0.3f, 1f); private val both = ease(0.42f, 0f, 0.58f, 1f)
+  /** There and back again. */
+  fun swing(t: Float, ms: Float): Float { val k = t.coerceAtLeast(0f) / ms; val n = k.toInt(); return both.getInterpolation(if (n % 2 == 0) k - n else 1 - (k - n)) }
+  /** Puts [c] where it is after [t] ms. Its answer: how much of it shows; below zero (that much, too): it's still going. */
+  fun go(kind: String, c: Canvas, t: Float, w: Float, h: Float): Float {
+    val r = Look.rem; val x = w / 2; val y = h / 2
+    fun k(ms: Float, e: PathInterpolator) = e.getInterpolation((t / ms).coerceIn(0f, 1f))
+    fun out(a: Float, ms: Float) = a.coerceIn(0.001f, 1f).let { if (t < ms) -it else it }
+    return when (kind) {
+      "in" -> { val q = k(420f, inn); c.translate(0f, 2.5f * r * (1 - q)); val s = 0.94f + 0.06f * q; c.scale(s, s, x, y); out(q, 420f) }
+      "rise" -> { val q = k(460f, rise); c.translate(0f, 3 * r * (1 - q)); out(q, 460f) }
+      "pop" -> { val q = k(420f, pop); val s = 0.2f + 0.8f * q; c.scale(s, s, x, y); out(q, 420f) }
+      "right" -> { val q = (t / 620f).coerceIn(0f, 1f); val s = if (q < 0.4f) 1 + 0.06f * right.getInterpolation(q / 0.4f) else 1.06f - 0.06f * right.getInterpolation((q - 0.4f) / 0.6f); c.scale(s, s, x, y); out(1f, 620f) }
+      "count" -> { val q = (t / 900f).coerceIn(0f, 1f); val s: Float; var turn = 0f; val a: Float
+        if (q < 0.35f) { val g = count.getInterpolation(q / 0.35f); s = 2.6f - 1.6f * g; turn = -8 * (1 - g); a = g } else if (q < 0.78f) { s = 1 - 0.06f * count.getInterpolation((q - 0.35f) / 0.43f); a = 1f } else { val g = count.getInterpolation((q - 0.78f) / 0.22f); s = 0.94f - 0.44f * g; a = 1 - g }
+        c.rotate(turn, x, y); c.scale(s, s, x, y); out(a, 900f) }
+      "icon" -> { val q = k(700f, icon); c.rotate(-140 * (1 - q), x, y); val s = 0.1f + 0.9f * q; c.scale(s, s, x, y); out(q, 700f) }
+      "hop" -> { c.translate(0f, -1.1f * r * swing(t, 640f)); -1f }
+      "nudge" -> { val q = (t / 560f).coerceIn(0f, 1f) * 5; val n = q.toInt().coerceAtMost(4); val g = both.getInterpolation(q - n); val at = floatArrayOf(0f, -2f, 2f, -2f, 2f, 0f); val big = floatArrayOf(1f, 1.07f, 1.07f, 1.07f, 1.07f, 1f); val s = big[n] + (big[n + 1] - big[n]) * g; c.rotate(at[n] + (at[n + 1] - at[n]) * g, x, y); c.scale(s, s, x, y); out(1f, 560f) }
+      "boom" -> { val q = (t / 700f).coerceIn(0f, 1f); val s: Float; val a: Float; if (q < 0.4f) { s = 0.1f + 1.3f * boom.getInterpolation(q / 0.4f); a = 1f } else { val g = boom.getInterpolation((q - 0.4f) / 0.6f); s = 1.4f + 0.4f * g; a = 1 - g }; c.scale(s, s, x, y); out(a, 700f) }
+      "run" -> { val g = swing(t, 320f); c.rotate(-3 + 6 * g, x, h * 0.9f); c.translate(0f, h * (0.02f - 0.07f * g)); -1f }
+      else -> 1f
     }
   }
 }

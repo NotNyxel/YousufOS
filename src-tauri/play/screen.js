@@ -1,6 +1,7 @@
 // The TV's screen on this phone. The TV sends its page as it is (see
 // src/party/mirror.js); here it's drawn in a frame of its own, changing only
-// what changed, so everything glides as it does on the TV.
+// what changed, so everything glides as it does on the TV. (In Falcon Mode there is
+// no page: then it sends small pictures, one after the other.)
 window.tvScreen = (box, key, gone) => {
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin"); // looks only: nothing in it can run
@@ -74,6 +75,19 @@ window.tvScreen = (box, key, gone) => {
     const next = new DOMParser().parseFromString(s.body, "text/html").body;
     same(doc.body, next);
   }
+  let sheet = null; // where the pictures go
+  let link = "";
+  async function picture(blob) {
+    if (!sheet) box.replaceChildren((sheet = Object.assign(document.createElement("img"), { alt: "" })));
+    // Decoded before it's shown: no blank moment in between.
+    const next = URL.createObjectURL(blob);
+    const img = new Image();
+    img.src = next;
+    await img.decode().catch(() => {});
+    sheet.src = next;
+    if (link) { const old = link; setTimeout(() => URL.revokeObjectURL(old), 400); }
+    link = next;
+  }
   (async () => {
     let css = null;
     let v = 0;
@@ -81,7 +95,17 @@ window.tvScreen = (box, key, gone) => {
     while (on) {
       if (document.hidden) { await new Promise((r) => setTimeout(r, 500)); continue; }
       try {
-        const j = await (await get("/game/screen?v=" + v, 26000)).json();
+        const r = await get("/game/screen?v=" + v, 26000);
+        if ((r.headers.get("Content-Type") || "").startsWith("image/")) {
+          const next = +r.headers.get("X-V") || 0;
+          await picture(await r.blob());
+          if (!on) return;
+          v = next;
+          fails = 0;
+          box.classList.add("ready");
+          continue;
+        }
+        const j = await r.json();
         if (!on) return;
         fails = 0;
         v = j.v;
@@ -115,6 +139,7 @@ html,body{margin:0;background:var(--canvas,#0a0c16)!important;overflow:hidden!im
     on = false;
     stop?.abort();
     eye.disconnect();
+    if (link) URL.revokeObjectURL(link);
     box.classList.remove("ready");
     box.replaceChildren();
   };

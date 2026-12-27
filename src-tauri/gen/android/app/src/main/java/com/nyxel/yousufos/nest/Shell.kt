@@ -62,7 +62,7 @@ class App(val o: Store) {
   var state = org.json.JSONObject(); var splash: AppInfo? = null; var loud = -1; var channel: (org.json.JSONObject) -> Unit = {}
   lateinit var recite: Recite; lateinit var kept: Kept
   /** What runs by itself; what's been counted; Jellyfin; the phones; "Ask the TV". */
-  lateinit var brain: Brain; lateinit var fun_: Fun_; lateinit var cinema: Cinema; lateinit var jam: Jam; lateinit var panel_: Panel; lateinit var asker: Asker
+  lateinit var brain: Brain; lateinit var fun_: Fun_; lateinit var party: Party; lateinit var cinema: Cinema; lateinit var jam: Jam; lateinit var panel_: Panel; lateinit var asker: Asker
   val reports by lazy { Reports(this) }; val updates by lazy { Updates(this) }
   /** Closes this one, wherever it lies; another picture as soon as the screen can. */
   var shut: (Sheet) -> Unit = { close() }; var spin: () -> Unit = {}
@@ -76,6 +76,8 @@ class App(val o: Store) {
   var top: (String) -> Unit = {}
   /** Called when the next picture is on the screen. */
   var measure: (() -> Unit) -> Unit = { it() }
+  /** How many pictures the screen has had; copies it, smaller. */
+  var drawn: () -> Long = { 0 }; var copy: (android.graphics.Bitmap, (Boolean) -> Unit) -> Unit = { _, f -> f(false) }
   private val main = android.os.Handler(android.os.Looper.getMainLooper())
   /** On the drawing thread, in a moment; or now, waiting for its answer. */
   fun post(f: () -> Unit) { main.post(f) }
@@ -125,7 +127,7 @@ object Shell {
     if (a.page != "home" && a.page != "livetv" && a.page != "jellyfin") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv", "jellyfin" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv", "jellyfin" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "games" -> if (!a.party.full) { a.party.stage.page(this); a.party.over(this) }; "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     if (a.page == "home" && !SimpleHome.on(a.o)) { val l = a.o.str("layout").ifEmpty { "classic" }; a.fun_.pet(this, l); if (a.o.on("fun.sky") && a.o.str("effects") != "performance") Sky.falls(a).let { k -> if (k > 0) box("absolute inset-0 -z-10") { paint = { c, w, h -> if (k == 2) Fun_.snow(c, w, h) else Fun_.rain(c, w, h); a.spin() } } } }
     El.bar = "side"

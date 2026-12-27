@@ -42,9 +42,22 @@ pub fn nest_ok(app: AppHandle) -> bool {
 pub fn nest_there() -> bool {
     program().is_some()
 }
+/// Falcon Mode was switched on or off: everything starts again, in the version that was chosen.
 #[tauri::command]
-pub fn nest_again(app: AppHandle) {
+pub fn nest_restart(app: AppHandle) {
     let _ = std::fs::remove_file(tries(&app));
+    stop(&app);
+    app.request_restart();
+}
+/// Home was asked for and it's in front: it stays there, and gets the keys.
+pub fn raise(app: &AppHandle) -> bool {
+    app.state::<Nest>().front.load(Ordering::Relaxed) && write(app, &json!({ "raise": true }))
+}
+/// Only one YousufOS window at a time (Alt+Tab, the taskbar): the web version's is only there while it's needed.
+fn web(app: &AppHandle, on: bool) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = if on { w.show() } else { w.hide() };
+    }
 }
 /// Something for it: {show: {page, menu}}, {hide: ms}, {settings}, {photo}.
 #[tauri::command]
@@ -123,6 +136,13 @@ fn start(app: &AppHandle) -> bool {
             let Ok(Value::Object(v)) = serde_json::from_str(&l) else { continue };
             for (k, v) in v {
                 match k.as_str() {
+                    // It's in front now; it's about to go, and what's behind it has to be there already.
+                    "nest-shown" => {
+                        if a.state::<Nest>().front.load(Ordering::Relaxed) {
+                            web(&a, false);
+                        }
+                    }
+                    "nest-hiding" => web(&a, true),
                     "nest-hidden" => {
                         if let Some(w) = a.get_webview_window("main") {
                             let _ = w.set_focus();
@@ -149,6 +169,7 @@ fn start(app: &AppHandle) -> bool {
         let was = s.to.lock().unwrap().take();
         if let Some((mut c, _)) = was {
             let _ = c.wait();
+            web(&a, true);
             let _ = a.emit("nest-gone", ());
         }
     });

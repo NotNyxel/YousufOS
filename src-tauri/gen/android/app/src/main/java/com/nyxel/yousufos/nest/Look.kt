@@ -16,6 +16,8 @@ object Look {
   /** "Performance" in Settings: rows don't grow, and have no shadow. */
   var calm = false
   private var last = ""
+  /** The games have to fit on one screen: a very big interface is held back a little there. */
+  var most = 1000.0
   var canvas = 0; var ink = 0; var dim = 0; var faint = 0; var accent = 0; var onAccent = 0; var panel = 0; var strong = 0; var line = 0
   var glow = 0; var heroShade = 0; var wallDim = 0f; var wallTint: Grad? = null; var scrimTop = 0; var scrimBottom = 0
   var ui = "ui"; var quran = "amiri"
@@ -24,11 +26,11 @@ object Look {
   private fun rgb(t: String, a: Float = 1f) = t.trim().split(' ').map { it.toInt() }.let { Color.argb((a * 255 + 0.5f).toInt(), it[0], it[1], it[2]) }
 
   fun set(o: Store, w: Float, h: Float, dpr: Float) {
-    val now = "${System.identityHashCode(o)} ${o.version} $w $h $dpr"; if (now == last) return
+    val now = "${System.identityHashCode(o)} ${o.version} $w $h $dpr $most"; if (now == last) return
     last = now
     wide = w; high = h; px = dpr
     calm = o.str("effects") == "performance"
-    rem = w / 120 * o.num("uiScale", 100.0).toFloat() / 100
+    rem = w / 120 * min(most, o.num("uiScale", 100.0)).toFloat() / 100
     rtl = o.words.rtl
     val t = o.data("themes").let { it.optJSONObject(if (o.str("theme") == "amoled") "onyx" else o.str("theme")) ?: it.getJSONObject("dark") }
     light = t.getString("scheme") == "light"

@@ -23,13 +23,8 @@ export const nestOk = () => (isAndroid() ? android().nestOk() : pc.ok);
 /** Falcon Mode is switched on. (4.1.0 had a switch of its own for these.) */
 export const nestWanted = (settings) => settings.experimental?.falcon ?? (settings.experimental?.nest === true || settings.iptv?.native === true);
 export const nestOn = (settings) => !isAndroid() && canNest() && nestWanted(settings) && nestOk();
-/** Switched on again: as if nothing had happened. */
-export function nestAgain() {
-  // (Once the settings are saved.)
-  if (isAndroid()) return void setTimeout(() => android().restart(), 1500);
-  pc.ok = pc.there;
-  invoke("nest_again").catch(() => {});
-}
+/** Switched on or off: YousufOS starts again in the version that was chosen, once the settings are saved. */
+export const nestAgain = () => setTimeout(() => (isAndroid() ? android().restart() : invoke("nest_restart").catch(() => {})), 1500);
 /** Draws again once the computer has answered. */
 export function useNestThere() {
   const [, set] = useState(0);

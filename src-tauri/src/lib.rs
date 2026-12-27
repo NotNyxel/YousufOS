@@ -176,6 +176,10 @@ static WINDOWED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 
 pub(crate) fn show_launcher(app: &AppHandle) {
     #[cfg(desktop)]
+    if nest::raise(app) {
+        return;
+    }
+    #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -1380,6 +1384,9 @@ mod tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Its window can be away for hours while Falcon Mode is in front: the Adhan's clock mustn't fall asleep with it.
+    #[cfg(windows)]
+    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
     let builder = tauri::Builder::default();
     // Running `yousufos` again (e.g. bound to the remote's Home key in
     // GNOME Settings > Keyboard) brings you back to the launcher.
@@ -1486,7 +1493,7 @@ pub fn run() {
             #[cfg(desktop)]
             nest::nest_there,
             #[cfg(desktop)]
-            nest::nest_again,
+            nest::nest_restart,
             #[cfg(desktop)]
             nest::nest_send,
             game::game_open,

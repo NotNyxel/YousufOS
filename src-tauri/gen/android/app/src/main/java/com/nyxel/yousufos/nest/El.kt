@@ -29,6 +29,8 @@ class El(val kind: Int, val names: String) {
   var area: IntArray? = null
   /** These letters in the accent colour. */
   var mark: IntRange? = null; var bold = false
+  /** How it comes in, or keeps moving (Move); slides to its new place in what it's in, known by this name. */
+  var anim: Move? = null; var slide = ""
   var over: El? = null
   // Worked out:
   lateinit var st: Style
@@ -141,6 +143,9 @@ class El(val kind: Int, val names: String) {
   }
   private fun trimmed(s: String, from: Int, to: Int): Int { var e = to; while (e > from && s[e - 1] == ' ') e--; return e }
 }
+
+/** A way of coming in or moving, by its name; [id] is known as long as it's there, so it happens once; [wait] ms later. */
+class Move(val kind: String, val id: String, val wait: Int = 0)
 
 object Pens {
   lateinit var ctx: android.content.Context

@@ -148,6 +148,7 @@ impl Host {
             g.window.set_cursor_visible(false);
             g.window.focus_window();
             g.window.request_redraw();
+            say(json!({ "nest-shown": true }));
         } else {
             g.window.set_visible(false);
             say(json!({ "nest-hidden": true }));
@@ -166,7 +167,20 @@ impl Host {
                     }
                     self.front(true);
                 }
+                // Home was pressed while it's here.
+                "raise" => {
+                    if let Some(g) = self.gl.as_ref().filter(|_| self.ui.shown) {
+                        g.window.set_minimized(false);
+                        g.window.focus_window();
+                    }
+                }
                 "hide" => {
+                    // The other one opens behind it first.
+                    if let Some(g) = self.gl.as_ref().filter(|_| self.ui.shown) {
+                        g.window.set_window_level(WindowLevel::AlwaysOnTop);
+                    }
+                    self.above = None;
+                    say(json!({ "nest-hiding": true }));
                     if self.ui.shown {
                         self.ui.shown = false;
                         self.hide = Some(self.clock() + v.as_f64().unwrap_or(0.0));

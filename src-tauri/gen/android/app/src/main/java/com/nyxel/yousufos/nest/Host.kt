@@ -34,13 +34,13 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   init {
     Hijri.load(o.data("hijri"))
     app = App(o)
-    nest.page = { Look.set(o, nest.width.toFloat(), nest.height.toFloat(), nest.width / 960f); Shell.build(app) }
+    nest.page = { Look.most = if (app.page != "games") 1000.0 else if (app.party.full) 100.0 else 112.0; Look.set(o, nest.width.toFloat(), nest.height.toFloat(), nest.width / 960f); Shell.build(app) }
     setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1); addView(wait, LayoutParams(-1, -1))
     visibility = GONE
     app.again = { nest.again() }
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
-    brain = Brain(this, app, act); app.brain = brain; app.fun_ = Fun_(app); app.cinema = Cinema(app); app.jam = Jam(app); app.panel_ = Panel(app, this); app.asker = Asker(app, this)
+    brain = Brain(this, app, act); app.brain = brain; app.fun_ = Fun_(app); app.cinema = Cinema(app); app.party = Party(app); app.drawn = { nest.drawn }; app.copy = ::copy; app.jam = Jam(app); app.panel_ = Panel(app, this); app.asker = Asker(app, this)
     app.web = { what, args, then -> brain.does(what, args, then) }; hide = { act.runOnUiThread { try { app.tv.clipHide(it) } catch (_: Throwable) {} } }; app.shut = ::shut; app.restart = { nest.ready(); nest.start0() }; app.at = { nest.at }; app.there = { nest.ready(); nest.get(it) != null }; app.held = { nest.held() }; app.top = { nest.top(it) }; app.spin = { nest.postInvalidateOnAnimation() }; app.updateHelp = { why, e -> if (app.sheets.none { it is UpdateHelp }) { lose { it is UpdateScreen }; sheet(UpdateHelp(why, e)) } }; app.updates.changed = { nest.again() }
     app.measure = { f -> nest.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener { var once = false; override fun onDraw() { if (once) return; once = true; val l = this; ui.post { f(); try { nest.viewTreeObserver.removeOnDrawListener(l) } catch (_: Exception) {} } } }); nest.again() }
     Reciter.load(o); app.recite = Recite(act); app.kept = Kept(act); app.work = { f -> if (!slow.isShutdown) slow.execute { val then = try { f() } catch (_: Exception) { null }; if (then != null) ui.post { then() } } }
@@ -64,6 +64,11 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.slid = { nest.slid(it) }
   }
 
+  /** What's on the screen, smaller: the chip does it by itself, nothing waits for it. */
+  private fun copy(b: Bitmap, then: (Boolean) -> Unit) {
+    if (android.os.Build.VERSION.SDK_INT >= 26) try { android.view.PixelCopy.request(act.window, b, { r -> then(r == android.view.PixelCopy.SUCCESS) }, ui); return } catch (_: Exception) {}
+    try { val c = Canvas(b); c.scale(b.width / width.toFloat(), b.height / height.toFloat()); draw(c); then(true) } catch (_: Exception) { then(false) }
+  }
   /** Which menu this layout has: "side", "top" or "none". */
   private val bar get() = if (app.page == "jellyfin") "none" else Layouts.bar(o)
   private var deep = false
@@ -83,7 +88,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     shown = true; load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
     app.page = ""; page("home"); walls(); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000)
   }
-  fun close() { shown = false; brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
+  fun close() { shown = false; if (app.page == "games") app.party.close(); brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
   /** YousufOS is in front again, or no longer. */
   private fun awake(on: Boolean) { if (on == shown) return; shown = on; ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); if (on) { minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000); if (app.page == "cameras") app.cams.start() } else { app.cams.stop(); wall.stop() }; if (on) walls() }
 
@@ -261,7 +266,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.fresh = app.updates.phase == "available"; app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  if (app.page == "jellyfin") app.cinema.leave(); app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); if (p == "jellyfin") app.cinema.enter() }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.fresh = app.updates.phase == "available"; app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  if (app.page == "jellyfin") app.cinema.leave(); if (app.page == "games") app.party.close(); app.page = p; if (p == "games") app.party.open(); nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); if (p == "jellyfin") app.cinema.enter() }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""

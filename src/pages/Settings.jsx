@@ -566,7 +566,8 @@ function Settings({ settings, update, section, setSection, actions, customCount,
               nestAgain();
             }} />
           <div className="px-[1.5rem] pt-[0.8rem] text-[1.05rem] leading-relaxed text-ink-dim">
-            <div>{t(isAndroid() ? "Nothing in it needs the web engine any more. YousufOS starts again when you switch it." : "Home in every layout, Prayer, Apps and News no longer need the web engine at all. The others follow.")}</div>
+            <div>{t(isAndroid() ? "Nothing in it needs the web engine any more." : "Home in every layout, Prayer, Apps and News no longer need the web engine at all. The others follow.")}</div>
+            <div>{t("YousufOS starts again when you switch it.")}</div>
             <div>{t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report.")}</div>
             {nestWanted(settings) && !nestOk() && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
           </div>
