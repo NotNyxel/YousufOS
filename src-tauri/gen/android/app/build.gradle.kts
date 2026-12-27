@@ -62,6 +62,8 @@ android {
         getByName("release") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             signingConfig = signingConfigs.getByName("release")
+            // Only for the test on the emulator (.github/workflows/try.yml), never for what's released.
+            isDebuggable = System.getenv("YOUSUFOS_TRY") == "1"
             optimization {
                enable = true
             }

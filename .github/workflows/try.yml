@@ -39,7 +39,7 @@ jobs:
           npm ci
           # Signed with a key made for this run only; the real one stays with the releases.
           keytool -genkeypair -keystore "$RUNNER_TEMP/try.jks" -storepass tryonly -keypass tryonly -alias yousufos -keyalg RSA -validity 99 -dname "CN=Try"
-          export YOUSUFOS_KEYSTORE="$RUNNER_TEMP/try.jks" YOUSUFOS_KEYSTORE_PASSWORD=tryonly
+          export YOUSUFOS_KEYSTORE="$RUNNER_TEMP/try.jks" YOUSUFOS_KEYSTORE_PASSWORD=tryonly YOUSUFOS_TRY=1
           npx tauri android build --apk --target i686
           mkdir -p out && find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp {} out/app.apk \; && ls -la out
       - name: The emulator may use the processor's own way
