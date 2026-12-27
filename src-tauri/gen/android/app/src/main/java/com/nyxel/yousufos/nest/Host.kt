@@ -41,7 +41,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
     brain = Brain(this, app, act); app.brain = brain; app.fun_ = Fun_(app); app.cinema = Cinema(app); app.jam = Jam(app); app.panel_ = Panel(app, this); app.asker = Asker(app, this)
-    app.web = { what, args, then -> brain.does(what, args, then) }; app.shut = ::shut; app.spin = { nest.postInvalidateOnAnimation() }; app.updateHelp = { why, e -> if (app.sheets.none { it is UpdateHelp }) { lose { it is UpdateScreen }; sheet(UpdateHelp(why, e)) } }; app.updates.changed = { nest.again() }
+    app.web = { what, args, then -> brain.does(what, args, then) }; hide = { act.runOnUiThread { try { app.tv.clipHide(it) } catch (_: Throwable) {} } }; app.shut = ::shut; app.restart = { nest.ready(); nest.start0() }; app.at = { nest.at }; app.there = { nest.ready(); nest.get(it) != null }; app.held = { nest.held() }; app.top = { nest.top(it) }; app.spin = { nest.postInvalidateOnAnimation() }; app.updateHelp = { why, e -> if (app.sheets.none { it is UpdateHelp }) { lose { it is UpdateScreen }; sheet(UpdateHelp(why, e)) } }; app.updates.changed = { nest.again() }
     app.measure = { f -> nest.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener { var once = false; override fun onDraw() { if (once) return; once = true; val l = this; ui.post { f(); try { nest.viewTreeObserver.removeOnDrawListener(l) } catch (_: Exception) {} } } }); nest.again() }
     Reciter.load(o); app.recite = Recite(act); app.kept = Kept(act); app.work = { f -> if (!slow.isShutdown) slow.execute { val then = try { f() } catch (_: Exception) { null }; if (then != null) ui.post { then() } } }
     app.read = ::read; app.kept.changed = { if (app.page == "quran" || app.sheets.isNotEmpty()) nest.again() }
@@ -65,7 +65,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
 
   /** Which menu this layout has: "side", "top" or "none". */
-  private val bar get() = Layouts.bar(o)
+  private val bar get() = if (app.page == "jellyfin") "none" else Layouts.bar(o)
   private var deep = false
   /** Discover: the top tells about what the highlight rests on, a moment after it stops there. */
   private var lookAt = ""
@@ -156,6 +156,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (name == "tv-permission") { load(); return true }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
     if (name == "remote-text" && shown && app.page == "search") { app.seek.type(JSONArray("[$json]").optString(0)); return true }
+    if (name == "remote-text" && app.cinema.typing(JSONArray("[$json]").optString(0))) return true
     if (name == "spoken" && shown && app.page == "search") { JSONObject(json).optString("text").let { if (it.isNotEmpty()) app.seek.set(it) }; return true }
     app.hears[name]?.let { it(JSONObject(json)); return true }
     if (name == "tuner-channel" && SimpleHome.on(o)) { val id = JSONObject(json).opt("id"); if (playing.isNotEmpty() && id != null) o.set("simple.last", JSONObject(o.obj("simple.last").toString()).put(playing, "tv:$id")); return true }
@@ -260,7 +261,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.fresh = app.updates.phase == "available"; app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); if (p == "jellyfin") app.cinema.enter() }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "cameras") app.cams.start() else app.cams.stop(); if (p != "search" && app.page == "search") app.seek.close();  if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.fresh = app.updates.phase == "available"; app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  if (app.page == "jellyfin") app.cinema.leave(); app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); if (p == "jellyfin") app.cinema.enter() }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""
@@ -290,6 +291,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar
       if (c >= 32 && e.action == KeyEvent.ACTION_DOWN && e.keyCode != KeyEvent.KEYCODE_ENTER && s.typed(app, c.toChar().toString())) return true
     }
+    if (app.page == "jellyfin" && app.sheets.isEmpty()) { if (e.keyCode == KeyEvent.KEYCODE_DEL && app.cinema.erase()) return true; val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar; if (c >= 32 && e.action == KeyEvent.ACTION_DOWN && e.keyCode != KeyEvent.KEYCODE_ENTER && app.cinema.typing(c.toChar().toString())) return true }
     if (app.page == "search" && app.sheets.isEmpty() && !app.menu) {
       if (e.keyCode == KeyEvent.KEYCODE_DEL && app.seek.text.isNotEmpty()) { if (e.action == KeyEvent.ACTION_DOWN) app.seek.erase(); return true }
       val c = if (e.isCtrlPressed || e.isAltPressed) 0 else e.unicodeChar

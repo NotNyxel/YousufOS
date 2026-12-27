@@ -158,6 +158,7 @@ object CinemaHome {
             bar(p, "mt-[0.35rem]")
           }
         } }
+        with(Cinema) { continueRow(a, true) }
         if (rest.isNotEmpty()) row(a, "More apps", "more") { for (p in rest) box("w-[14.5rem] shrink-0") {
           app(a, p, "relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-[1.1rem] focus:z-10 focus:scale-[1.1] focus:ring-[0.2rem] focus:ring-white")
           text(p.name, "mt-[0.8rem] truncate text-center text-[1.05rem] font-semibold text-ink-dim group-focus:text-ink").litBy = "app:${p.id}"
@@ -213,6 +214,7 @@ object DiscoverHome {
             if (now.isNotEmpty() || ch.logo.isNotEmpty()) box("w-full bg-black/45 px-[0.9rem] py-[0.5rem] text-start text-white") { text(now.ifEmpty { ch.name }, "truncate text-[1.05rem] font-semibold"); bar(p, "mt-[0.35rem]") }
           }
         } }
+        with(Cinema) { continueRow(a, true) }
         row(a, "Prayer times", "prayer") { for (i in listOf(0, 2, 3, 4, 5)) {
           val n = a.times; val next = i == n.next; val at = if (next) n.nextAt else n.today[i]
           button("pr$i", "$CARD h-[8.4rem] flex-1 flex-col gap-[0.3rem] ${if (next) "bg-accent text-on-accent" else "glass"}", { a.go("prayer", "") }) {

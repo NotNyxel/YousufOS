@@ -99,6 +99,8 @@ class RowSheet(private val title: String, private val hint: String = "", private
 /** Four numbers. [check] says whether they're right; it closes by itself what it has to. */
 class PinPad(private val title: String, private val hint: String = "", private val cancel: Boolean = true, private val check: (String) -> Boolean) : Sheet() {
   private var pin = ""; private var wrong = false
+  override fun shown() { hide?.invoke(true) }
+  override fun gone() { hide?.invoke(false) }
   private fun press(a: App, k: String) {
     if (k == "back") pin = pin.dropLast(1) else if (pin.length < 4) pin += k
     a.again()

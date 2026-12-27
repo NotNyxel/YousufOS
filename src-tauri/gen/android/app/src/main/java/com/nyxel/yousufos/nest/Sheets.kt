@@ -26,11 +26,17 @@ abstract class Sheet {
   open fun gone() {}
 }
 
+/** Told while something private is on the screen. */
+var hide: ((Boolean) -> Unit)? = null
+
 /** Typing with the remote: names, searches, passwords ("text"), or an address ("web"). */
 class Typing(private val title: String, private val hint: String = "", value: String = "", private val web: Boolean = false, private val port: String = "", private val secret: Boolean = false, private val saveLabel: String = "Save", arabic: Boolean = false, private val save: (String) -> Unit) : Sheet() {
   // What was there starts selected, like in a text box: the first key replaces it.
   private var s = value; private var all = value.isNotEmpty(); private var shift = false; private var signs = false; private var letters = arabic; private var seen = false; private var real = false
   private fun put(a: App, x: String) { s = (if (all) "" else s) + x; all = false; a.again() }
+  // (Nothing private in the last 30 seconds that go with a bug report.)
+  override fun shown() { if (secret) hide?.invoke(true) }
+  override fun gone() { if (secret) hide?.invoke(false) }
   override fun typed(a: App, s: String): Boolean { if (s == " " && !real) return false; real = true; put(a, s); return true }
   override fun erase(a: App): Boolean { s = if (all) "" else s.dropLast(1); all = false; a.again(); return true }
   override fun enter(a: App): Boolean { if (!real) return false; done(a); return true }

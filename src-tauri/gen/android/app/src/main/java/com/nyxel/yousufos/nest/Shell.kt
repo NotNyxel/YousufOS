@@ -70,6 +70,10 @@ class App(val o: Store) {
   var saver = ""; var banner: Brain.Banner? = null; var busy = false
   /** An update didn't get through: why, and other ways. */
   var updateHelp: (String, String) -> Unit = { _, _ -> }
+  /** The highlight on the page's first button; what has it; is that one there; hold what has it. */
+  var restart: () -> Unit = {}; var at: () -> String? = { null }; var there: (String) -> Boolean = { false }; var held: () -> Unit = {}
+  /** A list back to its start. */
+  var top: (String) -> Unit = {}
   /** Called when the next picture is on the screen. */
   var measure: (() -> Unit) -> Unit = { it() }
   private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -118,15 +122,15 @@ object Shell {
     val bar = Layouts.bar(a.o); El.bar = bar
     // (Nothing under what covers the whole screen.)
     val top = a.sheets.indexOfLast { it.whole }; if (top >= 0) { for (s in a.sheets.drop(top)) s.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a); return@apply }
-    if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
+    if (a.page != "home" && a.page != "livetv" && a.page != "jellyfin") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv", "jellyfin" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     if (a.page == "home" && !SimpleHome.on(a.o)) { val l = a.o.str("layout").ifEmpty { "classic" }; a.fun_.pet(this, l); if (a.o.on("fun.sky") && a.o.str("effects") != "performance") Sky.falls(a).let { k -> if (k > 0) box("absolute inset-0 -z-10") { paint = { c, w, h -> if (k == 2) Fun_.snow(c, w, h) else Fun_.rain(c, w, h); a.spin() } } } }
     El.bar = "side"
-    if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
-    if (a.page != "quran") QuranPage.chip(this, a)
+    if (a.page == "jellyfin") a.cinema.build(this) else if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
+    if (a.page != "quran" && a.page != "jellyfin") QuranPage.chip(this, a)
     for (s in a.sheets) s.build(this, a)
     Over.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a)
   }
@@ -191,10 +195,12 @@ object ClassicHome {
           }
           box("relative") { next(a, "w-[23rem]"); if (a.ramadan != null) box("absolute end-0 top-full z-10") { with(Bits) { ramadan(a, "mt-[1rem] w-[23rem]") } } }
         }
-        box("flex min-h-0 flex-1 flex-col items-center justify-center ps-[6.5rem] gap-[0.9rem] pb-[2rem]") {
-          clock(a)
+        val films = a.cinema.homeRow().isNotEmpty()
+        box("flex min-h-0 flex-1 flex-col items-center justify-center ps-[6.5rem] ${if (films) "gap-[0.5rem] pb-0" else "gap-[0.9rem] pb-[2rem]"}") {
+          clock(a, films)
           if (o.on("showWeather", true)) a.weather?.let { weather(a, it) }
         }
+        if (films) with(Cinema) { continueRow(a) }
         when {
           !showApps && !showQuran -> box("flex justify-end pb-[4.2rem] ps-[9rem] pe-[3.5rem]") { if (hadith) hadith(a) }
           !showApps -> box("flex items-stretch gap-[1.6rem] pb-[4.2rem] ps-[9rem] pe-[3.5rem]") { ayah(a, true, "flex-1"); if (hadith) hadith(a) }
@@ -215,13 +221,13 @@ object ClassicHome {
       if (ticker) headline(a)
     }
   } } }
-  private fun El.clock(a: App) = box("relative flex flex-col items-center text-center") {
+  private fun El.clock(a: App, less: Boolean = false) = box("relative flex flex-col items-center text-center") {
     val o = a.o; val t = a.t; val h24 = o.on("clock24"); val c = a.cal; val h = c.get(Calendar.HOUR_OF_DAY)
     val g = Shade(0f, 0.15f * Look.rem, 1.2f * Look.rem, 0f, Look.heroShade)
     box("absolute -inset-x-[14rem] -inset-y-[6rem] -z-10") { back = Grad(0f, intArrayOf(Look.glow, Look.fade(Look.glow, 0f)), floatArrayOf(0f, 1f), oval = true) }
     box("flex items-start") {
-      text("${if (h24) "%02d".format(Locale.US, h) else "${if (h % 12 == 0) 12 else h % 12}"}:${"%02d".format(Locale.US, c.get(Calendar.MINUTE))}", "tabular leading-[0.9] tracking-[-0.04em] text-ink text-[11.5rem]").also { it.glow = g; it.wish = o.int("clockWeight", 200) }
-      if (!h24) text(t(if (h >= 12) "PM" else "AM"), "ms-[0.8rem] font-medium tracking-wide text-ink-dim mt-[1.6rem] text-[2rem]").glow = g
+      text("${if (h24) "%02d".format(Locale.US, h) else "${if (h % 12 == 0) 12 else h % 12}"}:${"%02d".format(Locale.US, c.get(Calendar.MINUTE))}", "tabular leading-[0.9] tracking-[-0.04em] text-ink ${if (less) "text-[8.6rem]" else "text-[11.5rem]"}").also { it.glow = g; it.wish = o.int("clockWeight", 200) }
+      if (!h24) text(t(if (h >= 12) "PM" else "AM"), "ms-[0.8rem] font-medium tracking-wide text-ink-dim ${if (less) "mt-[1.2rem] text-[1.6rem]" else "mt-[1.6rem] text-[2rem]"}").glow = g
     }
     text(t.date(Date(a.clock), "EEEEdMMMMyyyy"), "mt-[1.4rem] font-medium text-ink text-[1.85rem]").glow = g
     text(Hijri.of(c, o.int("prayer.hijriOffset")).name(t.lang in setOf("ar", "ur", "fa")), "mt-[0.55rem] font-semibold text-accent text-[1.5rem]").glow = g

@@ -28,6 +28,9 @@ class Jelly(server: String, val token: String = "", val user: String = "", priva
   fun list(x: Any?): List<JSONObject> = ((x as? JSONObject)?.optJSONArray("Items") ?: x as? JSONArray)?.objects() ?: emptyList()
   fun items(vararg q: Pair<String, Any?>) = get("/Items", "userId" to user, "fields" to FIELDS, "enableTotalRecordCount" to true, *q)
   fun search(w: String) = list(items("searchTerm" to w, "recursive" to true, "includeItemTypes" to "Movie,Series,Episode,MusicAlbum", "limit" to 16))
+  /** The original file, as it is: the player knows every kind. */
+  fun stream(x: JSONObject) = "$base/${if (x.optString("MediaType") == "Audio") "Audio" else "Videos"}/${x.optString("Id")}/stream?static=true&mediaSourceId=${x.optJSONArray("MediaSources")?.optJSONObject(0)?.optString("Id")?.ifEmpty { null } ?: x.optString("Id")}&deviceId=$device"
+  fun audio(x: JSONObject) = "$base/Audio/${x.optString("Id")}/universal?container=mp3,aac,m4a,flac,ogg,opus,wav&audioCodec=aac&transcodingContainer=mp3&deviceId=$device&userId=$user"
   /** A picture's address; "" when it has none. */
   fun image(x: JSONObject, type: String = "Primary", height: Int = 0, width: Int = 0, series: Boolean = false): String {
     var id = x.optString("Id"); var tag = ""; val tags = x.optJSONObject("ImageTags")
