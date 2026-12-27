@@ -181,6 +181,7 @@ pub fn of(day: NaiveDate, lat: f64, lng: f64, method: &str, hanafi: bool, extra:
 #[derive(Clone)]
 pub struct Now {
     pub today: [i64; 6],
+    pub tomorrow: [i64; 6],
     pub next: usize,
     pub next_at: i64,
     pub is_tomorrow: bool,
@@ -192,7 +193,8 @@ pub fn now(o: &Store, at: DateTime<Local>) -> Now {
     let day = |n: i64| of(at.date_naive() + chrono::TimeDelta::days(n), o.num("location.lat", 25.3463), o.num("location.lng", 55.4209), &o.str("prayer.method"), o.str("prayer.madhab") == "hanafi", o.get("prayer.adjustments"));
     let (today, now) = (day(0), at.timestamp_millis());
     let n = (0..6).find(|&i| i != 1 && today[i] > now);
-    let next_at = n.map_or_else(|| day(1)[0], |i| today[i]);
+    let tomorrow = day(1);
+    let next_at = n.map_or_else(|| tomorrow[0], |i| today[i]);
     let (mut current, mut last) = (None, day(-1)[5]);
     for (i, t) in today.iter().enumerate() {
         if *t <= now {
@@ -204,7 +206,7 @@ pub fn now(o: &Store, at: DateTime<Local>) -> Now {
         current = Some(5)
     }
     let progress = if next_at > last { ((now - last) as f32 / (next_at - last) as f32).clamp(0.0, 1.0) } else { 0.0 };
-    Now { night: now >= today[4] || now < today[1], today, next: n.unwrap_or(0), next_at, is_tomorrow: n.is_none(), current, progress }
+    Now { night: now >= today[4] || now < today[1], today, tomorrow, next: n.unwrap_or(0), next_at, is_tomorrow: n.is_none(), current, progress }
 }
 pub fn left(ms: i64, t: &Words) -> String {
     let n = ((ms as f64 / 60000.0 + 0.5).floor() as i64).max(0);

@@ -1,7 +1,7 @@
 //! A page, drawn: it's laid out (el.rs), painted, the highlight moves over it, and it scrolls.
 //! When something changes the page is made anew and the highlight finds its button by name.
 use crate::{
-    el::{Act, Back, Id, Kind, Tree, With},
+    el::{Act, Back, El, Id, Kind, Tree, With},
     look::{Grad, Look, Rgba, Shape},
     pics::Pics,
     style::{of, Disp, Shade, Style},
@@ -197,8 +197,10 @@ impl Nest {
             Some(first.max(0.0) + side * 4.0 + mid.abs() * 0.15)
         };
         let n = &self.tree.n;
+        // Left and Right at the end of a row stop there.
+        let line = if way % 2 == 0 { self.up(cur, |e| !e.line.is_empty()) } else { None };
         let mut best = None;
-        for &b in self.buttons.iter().filter(|&&b| b != cur && n[b].bar == n[cur].bar) {
+        for &b in self.buttons.iter().filter(|&&b| b != cur && n[b].bar == n[cur].bar && (line.is_none() || self.up(b, |e| !e.line.is_empty()) == line)) {
             if let Some(s) = score(self.seen(b)) {
                 if best.is_none_or(|(low, _)| s < low) {
                     best = Some((s, b))
@@ -206,6 +208,25 @@ impl Nest {
             }
         }
         best.map(|x| x.1)
+    }
+    /// The nearest box it's in (itself first) that's like this.
+    fn up(&self, id: Id, f: impl Fn(&El) -> bool) -> Option<Id> {
+        let mut o = Some(id);
+        while let Some(i) = o {
+            if f(&self.tree.n[i]) {
+                return o;
+            }
+            o = self.tree.n[i].over;
+        }
+        None
+    }
+    /// How far something is scrolled down (or will be).
+    pub fn down(&self, key: &str) -> f32 {
+        self.slid(key).1
+    }
+    /// It's on the page, but not on its first button.
+    pub fn away(&self) -> bool {
+        self.start(true).is_some_and(|b| self.tree.n[b].key != self.at)
     }
     /// Taller than what it scrolls in: first through the rest of it, then on to the next.
     fn within(&mut self, cur: Id, way: u8, l: &Look) -> bool {
@@ -254,10 +275,15 @@ impl Nest {
                 let (mut dx, mut dy) = (0.0, 0.0);
                 if st.sy && my > 1.0 {
                     let pad = (pr.height() * 0.12).min(120.0 * l.px);
-                    if r.top < pr.top + pad {
-                        dy = r.top - pr.top - pad
-                    } else if r.bottom > pr.bottom - pad {
-                        dy = (r.bottom - pr.bottom + pad).min(r.top - pr.top - pad)
+                    let line = self.up(b, |e| e.row).map_or(r, |i| self.seen(i));
+                    if self.tree.n[i].snap {
+                        dy = line.top - pr.top
+                    } else if self.up(b, |e| e.top).is_some() {
+                        dy = -sy
+                    } else if line.top < pr.top + pad {
+                        dy = line.top - pr.top - pad
+                    } else if line.bottom > pr.bottom - pad {
+                        dy = (line.bottom - pr.bottom + pad).min(line.top - pr.top - pad)
                     }
                 }
                 if st.sx && mx > 1.0 {
@@ -356,10 +382,11 @@ impl Nest {
             self.life(&key).grow.0 = grow;
         }
         if grow != 1.0 || s.turn != 0.0 {
-            c.translate((ew / 2.0, eh / 2.0));
+            let mid = ew * self.tree.n[id].pivot;
+            c.translate((mid, eh / 2.0));
             c.rotate(s.turn, None);
             c.scale((grow, grow));
-            c.translate((-ew / 2.0, -eh / 2.0));
+            c.translate((-mid, -eh / 2.0));
         }
         if alpha < 0.996 {
             c.save_layer_alpha_f(None, alpha);

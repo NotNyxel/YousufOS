@@ -235,7 +235,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   private fun page(p: String) { if (app.page != p) { if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
-  private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() }
+  private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""
   private val peek = Runnable { if (next in PAGES && next != app.page) page(next) }
   /** The web version is told which page this is on: a phone asks it, and Home on the remote goes through it. */

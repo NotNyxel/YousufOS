@@ -161,9 +161,9 @@ pub fn begin(app: &AppHandle) {
     let layout = q["layout"].as_str().unwrap_or("classic");
     let off = |k: &str| q[k]["active"] != true;
     // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
-    let film = layout == "classic" && !q["jellyfin"]["auth"].is_null() && q["jellyfin"]["homeRow"] != false && q["jellyfin"]["native"] != false;
+    let film = matches!(layout, "classic" | "cinema" | "discover") && !q["jellyfin"]["auth"].is_null() && q["jellyfin"]["homeRow"] != false && q["jellyfin"]["native"] != false;
     let more = q["fun"]["sky"] == true || !matches!(q["fun"]["pet"].as_str(), None | Some("" | "off"));
-    if (q["experimental"]["falcon"] == true || (q["experimental"]["falcon"].is_null() && q["experimental"]["nest"] == true)) && off("kids") && off("simple") && q["setup"]["done"] != false && matches!(layout, "classic" | "guide") && !film && !more && start(app) {
+    if (q["experimental"]["falcon"] == true || (q["experimental"]["falcon"].is_null() && q["experimental"]["nest"] == true)) && off("kids") && off("simple") && q["setup"]["done"] != false && !film && !more && start(app) {
         write(app, &json!({ "settings": q }));
         app.state::<Nest>().front.store(true, Ordering::Relaxed);
         write(app, &json!({ "show": { "page": "home", "menu": false } }));

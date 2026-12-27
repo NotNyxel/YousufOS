@@ -54,6 +54,17 @@ pub struct El {
     pub wish: i32,
     /// Only there while this button has the highlight.
     pub shows_for: String,
+    /// Looks as if it were in this button ("group-focus:").
+    pub lit_by: String,
+    /// Where it grows from: 0 its left side, 0.5 the middle.
+    pub pivot: f32,
+    /// Its place in a grid: first row, first column, and those after its last ones.
+    pub area: Option<[usize; 4]>,
+    /// Left and right stay within it; the page scrolls all the way up for it; all of it is shown; the row with the highlight stands at the top.
+    pub line: String,
+    pub top: bool,
+    pub row: bool,
+    pub snap: bool,
     /// These bytes in the accent colour.
     pub mark: Option<(usize, usize)>,
     pub bold: bool,
@@ -97,6 +108,8 @@ impl El {
 pub struct Tree {
     pub n: Vec<El>,
     at: Id,
+    /// Which menu the layout has (homes.rs): pages are written for the one at the side.
+    pub bar: &'static str,
 }
 
 /// Making a page: boxes in boxes.
@@ -107,7 +120,7 @@ impl Default for Tree {
 }
 impl Tree {
     pub fn new(names: &str) -> Tree {
-        let mut t = Tree { n: vec![], at: 0 };
+        let mut t = Tree { n: vec![], at: 0, bar: "side" };
         t.add(Kind::Box, names, "");
         t.n[0].over = None;
         t.n[0].kids.clear();
@@ -117,7 +130,7 @@ impl Tree {
         let id = self.n.len();
         self.n.push(El {
             kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, bar: false, back: None, share: -1.0, glow: false, ltr: false,
-            gone: 1.0, wish: 0, shows_for: String::new(), mark: None, bold: false, turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
+            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
             least: f32::NAN, for_: (f32::NAN, f32::NAN), set: false, size: 0.0, weight: 400, lead: 1.5, lead_px: 0.0, track: 0.0, align: 0, upper: false, tab: false, quran: false, rtl: false,
         });
         if id != self.at {
@@ -134,7 +147,11 @@ impl Tree {
     pub fn boxed(&mut self, names: &str, f: impl FnOnce(&mut Tree)) {
         let was = self.at;
         let id = self.n.len();
-        self.add(Kind::Box, names, "");
+        if self.bar == "side" || !names.contains("[") {
+            self.add(Kind::Box, names, "");
+        } else {
+            self.add(Kind::Box, &crate::homes::fit(names, self.bar), "");
+        }
         self.at = id;
         f(self);
         self.at = was;
@@ -205,6 +222,7 @@ impl Tree {
     }
     fn dress_one(&mut self, id: Id, on: &str, near: bool, l: &Look) {
         let lit = self.n[id].nav() && self.n[id].key == on;
+        let near = near || (!self.n[id].lit_by.is_empty() && self.n[id].lit_by == on);
         let st = Style::of(&self.n[id].names, lit, near, l);
         let up = self.n[id].over.map(|o| {
             let o = &self.n[o];
@@ -767,9 +785,15 @@ impl Tree {
         // Where each goes: the next free place.
         let mut taken = std::collections::HashSet::new();
         let mut at = vec![(0, 0); k.len()];
+        let spans: Vec<[usize; 2]> = k.iter().map(|&c| self.n[c].area.map_or(self.n[c].st.span, |a| [a[3] - a[1], a[2] - a[0]])).collect();
         let (mut cell, mut rows) = (0, 0);
         for (i, &c) in k.iter().enumerate() {
-            let [sx, sy] = self.n[c].st.span;
+            if let Some(a) = self.n[c].area {
+                at[i] = (a[1] - 1, a[0] - 1);
+                rows = rows.max(a[2] - 1);
+                continue;
+            }
+            let [sx, sy] = spans[i];
             loop {
                 let (x, y) = (cell % n, cell / n);
                 if x + sx <= n && (0..sy).all(|b| (0..sx).all(|a| !taken.contains(&((y + b) * n + x + a)))) {
@@ -789,7 +813,7 @@ impl Tree {
         for x in 0..n {
             wide[x] = match cols[x] {
                 Track::Px(v) => v,
-                Track::Auto => (0..k.len()).fold(0.0, |most, i| if at[i].0 == x && self.n[k[i]].st.span[0] == 1 { self.wide(k[i], w).max(most) } else { most }),
+                Track::Auto => (0..k.len()).fold(0.0, |most, i| if at[i].0 == x && spans[i][0] == 1 { self.wide(k[i], w).max(most) } else { most }),
                 Track::Fr(_) => 0.0,
             }
         }
@@ -805,7 +829,7 @@ impl Tree {
         let mut high = vec![0.0f32; rows];
         let fr = |t: &Track| if let Track::Fr(v) = t { *v } else { 0.0 };
         let all_fr = s.rows.as_ref().is_some_and(|r| r.iter().all(|t| matches!(t, Track::Fr(_))));
-        let span = |i: usize, t: &Tree| x0[at[i].0 + t.n[k[i]].st.span[0]] - s.gap_x - x0[at[i].0];
+        let span = |i: usize, _: &Tree| x0[at[i].0 + spans[i][0]] - s.gap_x - x0[at[i].0];
         if all_fr && !ih.is_nan() {
             let r = s.rows.as_ref().unwrap();
             let per = (ih - s.gap_y * (r.len() - 1) as f32) / r.iter().map(fr).sum::<f32>();
@@ -815,7 +839,7 @@ impl Tree {
                 let width = self.cell(c, span(i, self), w);
                 let h = self.high(c, width, f32::NAN);
                 self.put(c, width, h, w);
-                if self.n[c].st.span[1] == 1 {
+                if spans[i][1] == 1 {
                     high[at[i].1] = high[at[i].1].max(self.n[c].h + my(&self.n[c].st))
                 }
             }
@@ -840,7 +864,7 @@ impl Tree {
             let a = if q.this >= 0 { q.this } else { s.items };
             let room = span(i, self);
             let width = self.cell(c, room, w);
-            let hh = y0[at[i].1 + q.span[1]] - s.gap_y - y0[at[i].1];
+            let hh = y0[at[i].1 + spans[i][1]] - s.gap_y - y0[at[i].1];
             let own = self.high(c, width, hh);
             self.put(c, width, if !own.is_nan() { own } else if a == 0 { lim_h(&q, hh - my(&q), hh) } else { f32::NAN }, w);
             let e = &mut self.n[c];

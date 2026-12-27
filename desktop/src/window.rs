@@ -177,6 +177,10 @@ impl Host {
                     self.fetch();
                     self.photo();
                 }
+                "family" => {
+                    self.ui.app.family = v.as_array().cloned().unwrap_or_default();
+                    self.ui.dirty = true;
+                }
                 "photo" => {
                     self.ui.wall.photo(v);
                     self.photo();

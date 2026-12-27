@@ -3,6 +3,7 @@
 //! tell each other where to go on, one line of JSON at a time (src-tauri/src/nest.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod el;
+mod homes;
 mod look;
 mod nest;
 mod news;
@@ -43,6 +44,9 @@ pub struct Ui {
     /// The other version isn't told yet which page this is on.
     told: Option<f64>,
     pub clock: f64,
+    /// Discover tells about what the highlight rests on, a moment later; Cinema's next slide.
+    look_at: Option<f64>,
+    pub slide_at: f64,
 }
 
 pub fn say(v: Value) {
@@ -57,9 +61,12 @@ impl Ui {
         let now = Local::now();
         let app = App {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
-            photo: Default::default(), one: 0, line: 0,
+            photo: Default::default(), one: 0, line: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
         };
-        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0 }
+        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, slide_at: 14000.0 }
+    }
+    fn bar(&self) -> &'static str {
+        homes::bar(&self.app.o.str("layout"))
     }
     pub fn make(&mut self) {
         let tree = shell::build(&self.app, &self.look);
@@ -84,6 +91,7 @@ impl Ui {
         self.wall.choose(&self.app.o, self.app.times.night);
     }
     pub fn show(&mut self, page: &str, menu: bool) {
+        let menu = menu && self.bar() != "none";
         self.app.menu = menu;
         self.page(page);
         self.ready();
@@ -92,6 +100,7 @@ impl Ui {
         } else {
             self.inside();
         }
+        self.moved();
         (self.shown, self.told) = (true, None);
     }
     fn page(&mut self, p: &str) {
@@ -116,6 +125,9 @@ impl Ui {
         }
     }
     fn menu(&mut self) {
+        if self.bar() == "none" {
+            return;
+        }
         self.app.menu = true;
         self.make();
         self.highlight(&format!("menu:{}", self.app.page));
@@ -124,6 +136,7 @@ impl Ui {
         self.app.menu = false;
         self.dirty = true;
         self.inside();
+        self.moved();
     }
     fn go(&mut self, page: &str, section: &str) {
         self.peek = None;
@@ -152,12 +165,17 @@ impl Ui {
     pub fn arrow(&mut self, way: u8) {
         self.ready();
         let rtl = self.app.o.words.rtl;
-        let (out, inward) = if rtl { (2, 0) } else { (0, 2) };
+        let (out, inward) = if self.bar() == "top" { (1, 3) } else if rtl { (2, 0) } else { (0, 2) };
         let at = self.nest.find(&self.nest.at);
         let (bar, turns) = at.map_or((false, false), |b| (self.nest.tree.n[b].bar, self.nest.tree.n[b].turns));
         if bar && way == inward {
             let id = self.nest.at.trim_start_matches("menu:").to_string();
             return if id == "sleep" { self.close_menu() } else { self.go(&id, "") };
+        }
+        if turns && way % 2 == 0 && self.nest.at == "slide" {
+            self.app.slide += if (way == 2) != rtl { 1 } else { -1 };
+            (self.slide_at, self.dirty) = (self.clock + 14000.0, true);
+            return;
         }
         if turns && way % 2 == 0 {
             let n = self.app.one as i64 + if way == 0 { -1 } else { 1 };
@@ -172,7 +190,17 @@ impl Ui {
             Went::No if way == out && !self.app.menu => self.menu(),
             _ => {}
         }
+        self.moved();
         self.rested();
+    }
+    /// What depends on where the highlight and the page are.
+    fn moved(&mut self) {
+        let at = self.nest.at.strip_prefix("menu:").unwrap_or("").to_string();
+        let deep = self.nest.down("cinema") > 60.0 * self.look.px;
+        if (deep, &at) != (self.app.deep, &self.app.menu_at) {
+            (self.app.deep, self.app.menu_at, self.dirty) = (deep, at, true);
+        }
+        self.look_at = (self.app.about != self.nest.at && self.app.page == "home" && self.app.o.str("layout") == "discover").then_some(self.clock + 110.0);
     }
     /// Resting on an entry of the side menu shows its page.
     fn rested(&mut self) {
@@ -180,7 +208,10 @@ impl Ui {
     }
     pub fn back(&mut self) {
         match (self.app.menu, self.app.page == "home") {
-            (false, _) => self.menu(),
+            (false, true) if self.nest.away() => self.inside(),
+            (false, _) if self.bar() != "none" => self.menu(),
+            (false, true) => {}
+            (false, false) => self.go("home", ""),
             (true, true) => self.close_menu(),
             (true, false) => self.go("home", ""),
         }
@@ -207,11 +238,22 @@ impl Ui {
             self.peek = None;
             self.page(&p);
         }
+        if self.look_at.is_some_and(|t| t <= clock) {
+            self.look_at = None;
+            (self.app.about, self.dirty) = (self.nest.at.clone(), true);
+        }
+        if self.slide_at <= clock {
+            self.slide_at = clock + 14000.0;
+            if self.app.page == "home" && self.app.o.str("layout") == "cinema" {
+                self.app.slide += 1;
+                self.dirty = true;
+            }
+        }
         if self.told.is_some_and(|t| t <= clock) {
             self.told = None;
             say(json!({ "nest-page": self.app.page }));
         }
-        [self.peek.as_ref().map(|x| x.1), self.told].into_iter().flatten().reduce(f64::min)
+        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at].into_iter().flatten().reduce(f64::min)
     }
     /// True while something moves.
     pub fn draw(&mut self, c: &skia_safe::Canvas, clock: f64) -> bool {

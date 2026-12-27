@@ -1,6 +1,7 @@
 //! The pages: what's on them. (The same names as the web version's and the TV's, so they look the same.)
 use crate::{
     el::{Act, Back, Tree},
+    homes,
     look::{css, fade, gradient, Grad, Look, Shape},
     news,
     store::{text, Store},
@@ -29,12 +30,22 @@ pub struct App {
     /// Which app the large card shows, and which headline the strip.
     pub one: usize,
     pub line: usize,
+    /// Cinema: the slide at the top, and whether the page is scrolled; Discover: what the highlight rests on.
+    pub slide: i64,
+    pub deep: bool,
+    pub about: String,
+    /// The entry of the menu with the highlight.
+    pub menu_at: String,
+    /// What the family board says now, the feast it is, and Ramadan.
+    pub family: Vec<Value>,
+    pub eid: String,
+    pub ramadan: Option<homes::Ramadan>,
 }
 
-fn act(page: &str) -> Act {
+pub fn act(page: &str) -> Act {
     Act::Go(page.into(), String::new())
 }
-fn when(ms: i64) -> DateTime<Local> {
+pub fn when(ms: i64) -> DateTime<Local> {
     Local.timestamp_millis_opt(ms).single().unwrap_or_else(Local::now)
 }
 
@@ -48,6 +59,8 @@ impl App {
     pub fn tick(&mut self, at: DateTime<Local>) {
         self.now = at;
         self.times = times::now(&self.o, at);
+        self.eid = homes::eid(self);
+        self.ramadan = homes::Ramadan::now(self);
     }
     /// The apps, as Settings has them.
     pub fn apps(&self) -> Vec<&Value> {
@@ -76,6 +89,11 @@ impl App {
         let feeds: Vec<String> = self.o.arr("news.feeds").iter().map(|f| text(f, "name")).collect();
         (0..6).flat_map(|i| feeds.iter().filter_map(move |f| self.news.get_key_value(f).and_then(|(k, l)| l.get(i).map(|x| (k.as_str(), x.title.as_str())))).collect::<Vec<_>>()).collect()
     }
+    /// The same, whole.
+    pub fn stories(&self) -> Vec<(&str, &news::Item)> {
+        let feeds: Vec<String> = self.o.arr("news.feeds").iter().map(|f| text(f, "name")).collect();
+        (0..6).flat_map(|i| feeds.iter().filter_map(move |f| self.news.get_key_value(f).and_then(|(k, l)| l.get(i).map(|x| (k.as_str(), x)))).collect::<Vec<_>>()).collect()
+    }
     fn place(&self) -> String {
         self.o.str("location.label").split(", ").map(|x| self.t(x)).collect::<Vec<_>>().join(if self.o.words.rtl { "، " } else { ", " })
     }
@@ -95,17 +113,31 @@ const MAIN: [(&str, &str, &str); 9] = [
 
 pub fn build(a: &App, l: &Look) -> Tree {
     let mut e = Tree::default();
-    e.boxed("absolute inset-0", |e| {
+    let layout = a.o.str("layout");
+    let bar = homes::bar(&layout);
+    e.bar = bar;
+    e.boxed(if bar == "top" { "absolute inset-0 pt-[6.4rem]" } else { "absolute inset-0" }, |e| e.boxed("h-full", |e| {
         e.me().key = format!("fade:{}", a.page);
         match a.page.as_str() {
             "prayer" => prayer(e, a),
             "apps" => apps(e, a, l),
             "news" => news(e, a),
-            _ if a.o.str("layout") == "guide" => guide(e, a, l),
-            _ => classic(e, a, l),
+            _ => match layout.as_str() {
+                "guide" => guide(e, a, l),
+                "cinema" => homes::cinema(e, a, l),
+                "discover" => homes::discover(e, a, l),
+                "mosaic" => homes::mosaic(e, a, l),
+                "calm" => homes::calm(e, a, l),
+                _ => classic(e, a, l),
+            },
         }
-    });
-    side(&mut e, a, l);
+    }));
+    e.bar = "side";
+    match bar {
+        "side" => side(&mut e, a, l),
+        "top" => homes::top_nav(&mut e, a),
+        _ => {}
+    }
     e
 }
 
@@ -178,10 +210,10 @@ fn item(e: &mut Tree, id: &str, label: &str, icon: &str, active: bool, open: boo
     });
 }
 
-fn paint_of(bg: &str, l: &Look) -> Option<Back> {
+pub fn paint_of(bg: &str, l: &Look) -> Option<Back> {
     Some(if bg.contains("gradient") { Back::Grad(gradient(bg, l)?) } else { Back::Color(css(bg, l).unwrap_or(0xff1b1d24)) })
 }
-fn face(e: &mut Tree, a: &App, p: &Value) {
+pub fn face(e: &mut Tree, a: &App, p: &Value) {
     let id = text(p, "id");
     let logo = p["icon"].as_str().map(String::from).unwrap_or_else(|| format!("pics/app-{}.png", p["logo"].as_str().unwrap_or(&id)));
     let wide = p["wordmark"] == true || p["icon"].is_string();
@@ -211,14 +243,14 @@ fn tile(e: &mut Tree, a: &App, l: &Look, p: &Value, names: &str, start: bool) {
         });
     });
 }
-fn wash(e: &mut Tree, l: &Look) {
+pub fn wash(e: &mut Tree, l: &Look) {
     let c = |a: f32| fade(l.canvas, a);
     e.boxed("fixed inset-0 -z-10", |e| {
         e.me().back = Some(Back::Grad(Grad { angle: if l.rtl { 270.0 } else { 90.0 }, colors: vec![c(0.84), c(0.6), c(0.45)], at: vec![0.0, 0.34, 1.0], shape: Shape::Line }));
         e.boxed("absolute inset-0", |e| e.me().back = Some(Back::Grad(Grad { angle: 180.0, colors: vec![c(0.88), c(0.55), c(0.0)], at: vec![0.0, 0.16, 0.32], shape: Shape::Line })));
     });
 }
-fn weather(e: &mut Tree, a: &App, w: &Today) {
+pub fn weather(e: &mut Tree, a: &App, w: &Today) {
     e.boxed("flex items-center justify-center gap-[0.7rem] text-[1.15rem] text-ink-dim", |e| {
         e.icon(weather::icon(w), "h-[1.5rem] w-[1.5rem] text-accent").share = 1.8;
         e.text(&format!("{}°", w.temp), "tabular font-semibold text-ink");
@@ -263,6 +295,12 @@ fn classic(e: &mut Tree, a: &App, l: &Look) {
             }
             e.boxed("flex items-start justify-between ps-[9rem] pe-[3.5rem] pt-[2.6rem]", |e| {
                 e.boxed("pt-[0.6rem]", |e| {
+                    if !a.eid.is_empty() {
+                        e.boxed("mb-[1rem] flex w-fit items-center gap-[0.8rem] rounded-full bg-accent px-[1.3rem] py-[0.5rem] text-on-accent shadow-xl", |e| {
+                            e.text("عيد مبارك", "arabic text-[1.3rem] font-bold");
+                            e.text(&a.t(&format!("{} Mubarak", a.eid)), "text-[1rem] font-semibold");
+                        });
+                    }
                     if !a.photo.0.is_empty() {
                         e.text(&a.t("Now showing"), "text-[0.85rem] font-semibold uppercase tracking-[0.22em] text-ink-faint");
                         e.text(&a.photo.0, "mt-[0.2rem] max-w-[34rem] truncate text-[1.15rem] font-medium text-ink-dim");
@@ -270,8 +308,14 @@ fn classic(e: &mut Tree, a: &App, l: &Look) {
                             e.text(&o.words.with("Photo: {credit}", &[("credit", &a.photo.1)]), "mt-[0.15rem] max-w-[34rem] truncate text-[0.8rem] text-ink-faint");
                         }
                     }
+                    homes::family(e, a, "mt-[1.4rem]", "w-[24rem]", 3);
                 });
-                e.boxed("relative", |e| next(e, a, "w-[23rem]"));
+                e.boxed("relative", |e| {
+                    next(e, a, "w-[23rem]");
+                    if a.ramadan.is_some() {
+                        e.boxed("absolute end-0 top-full z-10", |e| homes::ramadan(e, a, "mt-[1rem] w-[23rem]"));
+                    }
+                });
             });
             e.boxed("flex min-h-0 flex-1 flex-col items-center justify-center ps-[6.5rem] gap-[0.9rem] pb-[2rem]", |e| {
                 clock(e, a, l);
@@ -339,7 +383,7 @@ fn clock(e: &mut Tree, a: &App, l: &Look) {
         });
     });
 }
-fn hijri(a: &App) -> String {
+pub fn hijri(a: &App) -> String {
     a.calendar.of(a.now.date_naive(), a.o.int("prayer.hijriOffset", 0)).name(a.o.words.arabic())
 }
 fn hadith(e: &mut Tree, a: &App) {
@@ -363,9 +407,13 @@ fn hadith(e: &mut Tree, a: &App) {
         e.text(&format!("— {}", text(h, "ref")), "mt-[0.45rem] text-ink-faint text-[0.85rem]").ltr = true;
     });
 }
-fn ayah(e: &mut Tree, a: &App, wide: bool, names: &str) {
+/// The verse of the day.
+pub fn ayah_of(a: &App) -> &Value {
     let l = a.o.list("ayat");
-    let q = &l[(a.now.ordinal() as i32 * 7 + a.now.year()) as usize % l.len()];
+    &l[(a.now.ordinal() as i32 * 7 + a.now.year()) as usize % l.len()]
+}
+fn ayah(e: &mut Tree, a: &App, wide: bool, names: &str) {
+    let q = ayah_of(a);
     let how = a.o.str("quranCardText");
     let (ar, arabic, n) = (how != "en", a.o.words.lang == "ar", q["ayah"].as_i64().unwrap_or(1));
     e.boxed(&format!("glass flex min-w-0 flex-col rounded-[1.5rem] px-[1.8rem] py-[1.3rem] shadow-2xl {names}"), |e| {
@@ -526,6 +574,7 @@ fn guide(e: &mut Tree, a: &App, l: &Look) {
         });
         e.boxed("flex w-[25rem] shrink-0 flex-col gap-[1.6rem]", |e| {
             e.boxed("text-end", |e| {
+                homes::mubarak(e, a, "mb-[0.6rem] px-[1.1rem] py-[0.35rem]");
                 let t = e.text(&a.time(&a.now), "tabular text-[5.6rem] leading-none tracking-[-0.03em]");
                 (t.glow, t.wish) = (true, o.int("clockWeight", 200) as i32);
                 e.text(&o.words.date(&a.now, "EEEEMMMMd"), "mt-[0.8rem] text-[1.3rem] font-semibold").glow = true;
@@ -535,10 +584,12 @@ fn guide(e: &mut Tree, a: &App, l: &Look) {
                 }
             });
             next(e, a, "w-full");
+            homes::ramadan(e, a, "w-full");
+            homes::family(e, a, "", "w-full", if a.ramadan.is_some() { 1 } else { 2 });
             e.boxed("mt-auto grid grid-cols-2 gap-[1.1rem]", |e| {
                 let mut all: Vec<&Value> = a.apps().into_iter().filter(|p| p["hidden"] != true).collect();
                 all.sort_by_key(|p| p["pinned"] != true);
-                for p in all.into_iter().take(6) {
+                for p in all.into_iter().take(if a.ramadan.is_some() { 4 } else { 6 } - if a.family.is_empty() { 0 } else { 2 }) {
                     let id = text(p, "id");
                     e.button(&format!("app:{id}"), "ring-out relative flex aspect-video items-center justify-center overflow-hidden rounded-[1rem] focus:z-10 focus:scale-[1.05]", Act::App(id), |e| {
                         e.me().back = paint_of(p["bg"].as_str().unwrap_or("#1b1d24"), l);
@@ -549,7 +600,7 @@ fn guide(e: &mut Tree, a: &App, l: &Look) {
         });
     });
 }
-fn logo(c: &Value) -> Option<&str> {
+pub fn logo(c: &Value) -> Option<&str> {
     c["logo"].as_str().filter(|x| x.starts_with("http") || x.starts_with("pics/"))
 }
 

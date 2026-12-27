@@ -95,8 +95,12 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
   useEffect(() => {
     if (can && on && up) api().nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
   }, [can, on, up, photo]);
+  const said = useRef(""); // the words it was given last
   useEffect(() => {
-    if (can && on && up && toast) api().nestSay?.(toast);
+    if (!toast) said.current = "";
+    if (!can || !on || !up || !toast || said.current === toast) return;
+    said.current = toast;
+    api().nestSay?.(toast);
   }, [can, on, up, toast]);
   const board = JSON.stringify(family.map(({ id, kind, title, sub }) => ({ id, kind, title, sub })));
   useEffect(() => {
