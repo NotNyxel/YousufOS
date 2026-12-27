@@ -300,7 +300,8 @@ export function useSpatialNav({ onBack, enabled = true }) {
 // components can react to controller buttons with ordinary key handlers.
 export function pressKey(key) {
   const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
-  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  const ctrlKey = key.startsWith("Ctrl+"); // (Falcon Mode passes on what it doesn't know itself)
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: ctrlKey ? key.slice(5) : key, ctrlKey, bubbles: true, cancelable: true }));
 }
 
 // Gamepad -> synthetic key presses (D-pad / left stick / A / B / Start).

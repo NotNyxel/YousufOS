@@ -1,0 +1,32 @@
+// Falcon Mode on a computer: what its settings ask this version to do.
+import { invoke, setAutostart, system } from "./platform";
+import { deviceVoices, speakDua } from "./dua-voice";
+import { backupName, makeBackup, readBackup } from "./backup";
+import { nestAgain } from "./nest";
+import { notifyPhones } from "./notify";
+
+/** Text that comes back is shown along the bottom. */
+export async function nestDo(what, args, { actions, settings, replace, t }) {
+  const [kind, name] = what.split(":");
+  switch (kind) {
+    case "action": return actions[name]?.(args ?? undefined);
+    case "event": return void window.dispatchEvent(new CustomEvent(name, { detail: args }));
+    case "dua": return void speakDua(args, settings.adhan.volume);
+    case "panel": return invoke("admin_info").catch(() => null);
+    case "voices": return deviceVoices();
+    case "ntfy": return void (await notifyPhones(settings.notify, "YousufOS", args, "white_check_mark"));
+    case "autostart": return void (await setAutostart(args));
+    case "system": return void (await system(args));
+    case "restart": return void nestAgain();
+    case "backups": return invoke("backup_list");
+    case "backup": {
+      const targets = await invoke("backup_targets");
+      const target = targets.find((x) => x.usb) || targets[0];
+      return t("Backup saved: {path}", { path: await invoke("backup_write", { dir: target.path, name: backupName(), contents: JSON.stringify(makeBackup(settings), null, 2) }) });
+    }
+    case "restore":
+      replace(readBackup(await invoke("backup_read", { path: args })));
+      return t("Settings restored from the backup");
+    default: throw new Error(`unknown: ${what}`);
+  }
+}

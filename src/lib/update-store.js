@@ -12,6 +12,8 @@ const set = (what) => {
   ears.forEach((f) => f());
 };
 export const updateNow = () => now;
+/** One thing of it: draws again only when that changes. */
+export const useUpdatePart = (k) => useSyncExternalStore((f) => (ears.add(f), () => ears.delete(f)), () => updateNow()[k]);
 export const useUpdates = () => useSyncExternalStore((f) => (ears.add(f), () => ears.delete(f)), updateNow);
 
 const plain = (s) => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*(.+?)\*/g, "$1").replace(/`(.+?)`/g, "$1").replace(/\[(.+?)\]\(.+?\)/g, "$1").trim();

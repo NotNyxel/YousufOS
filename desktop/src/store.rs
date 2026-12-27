@@ -41,6 +41,21 @@ impl Store {
             self.words = Words::new(self, &lang);
         }
     }
+    /// One of them, changed here.
+    pub fn set(&mut self, path: &str, v: Value) {
+        let mut o = &mut self.all;
+        for k in path.split('.') {
+            if !o.is_object() {
+                *o = Value::Object(Map::new())
+            }
+            o = &mut o[k];
+        }
+        *o = v;
+        let lang = self.str("language");
+        if self.words.lang != lang {
+            self.words = Words::new(self, &lang);
+        }
+    }
     pub fn get(&self, path: &str) -> &Value {
         path.split('.').fold(&self.all, |o, k| &o[k])
     }

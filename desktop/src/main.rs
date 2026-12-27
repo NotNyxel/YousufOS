@@ -8,6 +8,8 @@ mod look;
 mod nest;
 mod news;
 mod pics;
+mod rows;
+mod settings;
 mod shell;
 mod store;
 mod style;
@@ -23,10 +25,10 @@ use look::Look;
 use nest::{Nest, Went};
 use serde_json::{json, Value};
 use shell::App;
-use std::{io::Write, path::PathBuf};
+use std::{collections::HashMap, io::Write, path::PathBuf};
 
 /// The pages that are here.
-const PAGES: [&str; 4] = ["home", "prayer", "apps", "news"];
+const PAGES: [&str; 5] = ["home", "prayer", "apps", "news", "settings"];
 
 /// Everything on the screen, and what the keys do to it.
 pub struct Ui {
@@ -46,8 +48,20 @@ pub struct Ui {
     pub clock: f64,
     /// Discover tells about what the highlight rests on, a moment later; Cinema's next slide.
     look_at: Option<f64>,
+    /// The part of the settings it's passing over, and when it shows.
+    part_at: Option<(String, f64)>,
     pub slide_at: f64,
+    /// The other version showed a page of its own since.
+    pub left: bool,
+    /// How often this changed a setting (what the other version had before that is old), and what it was asked.
+    sets: i64,
+    asked: u32,
+    answers: HashMap<u32, Then>,
+    learn: Option<f64>,
+    /// Someone was here: the other version is told now and then.
+    active: f64,
 }
+type Then = Box<dyn FnOnce(&mut Ui, Value)>;
 
 pub fn say(v: Value) {
     let mut o = std::io::stdout().lock();
@@ -62,8 +76,9 @@ impl Ui {
         let app = App {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
             photo: Default::default(), one: 0, line: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
+            section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}),
         };
-        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, slide_at: 14000.0 }
+        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN }
     }
     fn bar(&self) -> &'static str {
         homes::bar(&self.app.o.str("layout"))
@@ -84,14 +99,105 @@ impl Ui {
         style::forget();
         self.dirty = true;
     }
-    pub fn settings(&mut self, v: Value) {
+    /// n: how many of this version's own changes are in it already.
+    pub fn settings(&mut self, v: Value, n: Option<i64>) {
+        if n.is_some_and(|n| n < self.sets) {
+            return;
+        }
         self.app.o.put(v);
+        self.fresh()
+    }
+    /// Settings changed: everything as they say.
+    fn fresh(&mut self) {
         self.app.tick(self.app.now);
         self.resize(self.look.wide, self.look.high, self.look.px);
         self.wall.choose(&self.app.o, self.app.times.night);
     }
-    pub fn show(&mut self, page: &str, menu: bool) {
+    /// One setting, changed here: it shows at once, and the other version saves it.
+    pub fn put(&mut self, path: &str, v: Value) {
+        self.sets += 1;
+        self.app.o.set(path, v.clone());
+        self.fresh();
+        say(json!({ "nest-set": { "path": path, "value": v, "n": self.sets } }));
+    }
+    /// The other version does something; then: with what came of it.
+    pub fn ask(&mut self, what: &str, args: Value, then: impl FnOnce(&mut Ui, Value) + 'static) {
+        self.asked += 1;
+        self.answers.insert(self.asked, Box::new(then));
+        say(json!({ "nest-do": { "id": self.asked, "what": what, "args": args } }));
+    }
+    pub fn answer(&mut self, v: &Value) {
+        if let Some(f) = self.answers.remove(&(v["id"].as_u64().unwrap_or(0) as u32)) {
+            f(self, v["value"].clone());
+            self.dirty = true;
+        }
+    }
+    /// What some settings show that only the other version knows.
+    fn learn(&mut self) {
+        let (k, s) = match self.app.section.as_str() {
+            "phone" | "cameras" => ("panel", true),
+            "prayer" => ("voices", self.app.info["voices"].is_null()),
+            _ => return,
+        };
+        if s && self.app.page == "settings" {
+            self.ask(k, Value::Null, move |u, v| u.app.info[k] = v)
+        }
+    }
+    pub fn learn_soon(&mut self) {
+        self.learn = Some(self.clock + 700.0)
+    }
+    /// A word along the bottom.
+    pub fn toast(&mut self, s: String) {
+        let long = (s.chars().count() as f64 * 90.0).max(6000.0);
+        self.app.toast = (!s.is_empty()).then_some((s, self.clock + long));
+        self.dirty = true;
+    }
+    /// Opens a window over the page.
+    pub fn open(&mut self, sheet: rows::Sheet) {
+        self.asked += 1;
+        let from = self.nest.at.clone();
+        self.app.sheets.push(rows::Over { sheet, from, id: self.asked });
+        self.make();
+        self.begin();
+    }
+    pub fn shut(&mut self) {
+        if let Some(s) = self.app.sheets.pop() {
+            self.make();
+            self.highlight(&s.from);
+        }
+    }
+    pub fn type_in(&mut self, title: &str, hint: &str, path: &'static str, clean: fn(&str) -> String) {
+        let s = rows::typing(&self.app, self.app.t(title), self.app.t(hint), &self.app.o.str(path), move |u, v| u.put(path, json!(clean(&v))));
+        self.open(s)
+    }
+    /// The highlight into a part of the page.
+    pub fn into(&mut self, part: &str) {
+        self.ready();
+        if let Some(b) = self.nest.part(part) {
+            self.nest.focus(b, true, &With { look: &self.look, fonts: &self.fonts, pics: &self.pics });
+        }
+    }
+    fn begin(&mut self) -> bool {
+        self.nest.begin(&With { look: &self.look, fonts: &self.fonts, pics: &self.pics })
+    }
+    fn close_all(&mut self) {
+        self.app.sheets.clear();
+        self.app.armed = None;
+    }
+    pub fn show(&mut self, page: &str, section: &str, menu: bool) {
         let menu = menu && self.bar() != "none";
+        if std::mem::take(&mut self.left) {
+            self.close_all();
+            self.app.unlocked = false;
+            self.app.page.clear();
+        }
+        let section = if section == self.app.section { "" } else { section };
+        self.section(section);
+        // It was here already, behind something else: just as it was.
+        if !menu && !self.app.menu && self.app.page == page && section.is_empty() && !self.nest.at.starts_with("menu:") {
+            (self.shown, self.told, self.dirty) = (true, None, true);
+            return;
+        }
         self.app.menu = menu;
         self.page(page);
         self.ready();
@@ -103,8 +209,26 @@ impl Ui {
         self.moved();
         (self.shown, self.told) = (true, None);
     }
+    /// A part of the settings.
+    fn section(&mut self, s: &str) {
+        if settings::is_section(s) {
+            (self.app.section, self.dirty) = (s.into(), true);
+            self.app.find.clear();
+            say(json!({ "nest-section": s }));
+            self.learn();
+        }
+    }
+    /// Someone is here (the other version starts the screensaver when nobody is).
+    pub fn here(&mut self) {
+        if self.clock - self.active > 15000.0 {
+            self.active = self.clock;
+            say(json!({ "nest-active": true }));
+        }
+    }
     fn page(&mut self, p: &str) {
         if self.app.page != p {
+            self.close_all();
+            self.app.unlocked &= p == "settings";
             self.app.page = p.into();
             self.nest.top();
             self.told = Some(self.clock + 700.0);
@@ -112,7 +236,8 @@ impl Ui {
         self.wall.page(p == "home", self.clock);
         self.dirty = true;
     }
-    fn highlight(&mut self, key: &str) {
+    pub fn highlight(&mut self, key: &str) {
+        self.ready();
         if let Some(b) = self.nest.find(key) {
             self.nest.focus(b, true, &With { look: &self.look, fonts: &self.fonts, pics: &self.pics });
         }
@@ -120,7 +245,7 @@ impl Ui {
     /// The highlight onto the page; a page without buttons keeps it in the menu.
     fn inside(&mut self) {
         self.ready();
-        if !self.nest.begin(&With { look: &self.look, fonts: &self.fonts, pics: &self.pics }) {
+        if !self.begin() {
             self.menu();
         }
     }
@@ -141,6 +266,7 @@ impl Ui {
     fn go(&mut self, page: &str, section: &str) {
         self.peek = None;
         if PAGES.contains(&page) {
+            self.section(section);
             self.page(page);
             self.close_menu();
         } else {
@@ -151,6 +277,10 @@ impl Ui {
         self.ready();
         match self.nest.act() {
             Act::None => {}
+            Act::Run(f) => {
+                f(self);
+                self.moved()
+            }
             Act::Go(p, s) => self.go(&p, &s),
             Act::App(id) => say(json!({ "nest-go": { "app": id } })),
             Act::Read(url) => say(json!({ "nest-go": { "read": url } })),
@@ -167,6 +297,11 @@ impl Ui {
         let rtl = self.app.o.words.rtl;
         let (out, inward) = if self.bar() == "top" { (1, 3) } else if rtl { (2, 0) } else { (0, 2) };
         let at = self.nest.find(&self.nest.at);
+        if let Some(f) = at.and_then(|b| self.nest.tree.n[b].on_key.clone()) {
+            if f(self, way) {
+                return;
+            }
+        }
         let (bar, turns) = at.map_or((false, false), |b| (self.nest.tree.n[b].bar, self.nest.tree.n[b].turns));
         if bar && way == inward {
             let id = self.nest.at.trim_start_matches("menu:").to_string();
@@ -187,7 +322,7 @@ impl Ui {
         }
         let w = With { look: &self.look, fonts: &self.fonts, pics: &self.pics };
         match self.nest.go(way, &w) {
-            Went::No if way == out && !self.app.menu => self.menu(),
+            Went::No if way == out && !self.app.menu && self.app.sheets.is_empty() => self.menu(),
             _ => {}
         }
         self.moved();
@@ -200,6 +335,14 @@ impl Ui {
         if (deep, &at) != (self.app.deep, &self.app.menu_at) {
             (self.app.deep, self.app.menu_at, self.dirty) = (deep, at, true);
         }
+        // Passing over a part of the settings shows it.
+        if self.app.page == "settings" && self.app.sheets.is_empty() {
+            let s = self.nest.at.strip_prefix("sec:").filter(|s| settings::is_section(s) && (*s != self.app.section || !self.app.find.is_empty())).map(String::from);
+            self.part_at = s.map(|s| (s, self.clock + 60.0));
+            if self.app.armed.as_ref().is_some_and(|a| a.0 != self.nest.at) {
+                (self.app.armed, self.dirty) = (None, true);
+            }
+        }
         self.look_at = (self.app.about != self.nest.at && self.app.page == "home" && self.app.o.str("layout") == "discover").then_some(self.clock + 110.0);
     }
     /// Resting on an entry of the side menu shows its page.
@@ -207,6 +350,14 @@ impl Ui {
         self.peek = self.nest.at.strip_prefix("menu:").filter(|p| PAGES.contains(p) && *p != self.app.page).map(|p| (p.into(), self.clock + 120.0));
     }
     pub fn back(&mut self) {
+        if !self.app.sheets.is_empty() {
+            return self.shut();
+        }
+        if self.app.page == "settings" && !self.app.menu && !self.app.locked() && !self.nest.at.starts_with("sec:") {
+            let to = if self.app.find.is_empty() { format!("sec:{}", self.app.section) } else { "sec:find".into() };
+            self.highlight(&to);
+            return self.moved();
+        }
         match (self.app.menu, self.app.page == "home") {
             (false, true) if self.nest.away() => self.inside(),
             (false, _) if self.bar() != "none" => self.menu(),
@@ -238,6 +389,20 @@ impl Ui {
             self.peek = None;
             self.page(&p);
         }
+        if let Some((s, _)) = self.part_at.clone().filter(|x| x.1 <= clock) {
+            self.part_at = None;
+            self.section(&s);
+        }
+        if self.learn.is_some_and(|t| t <= clock) {
+            self.learn = None;
+            self.learn();
+        }
+        for t in [&mut self.app.armed, &mut self.app.toast] {
+            if t.as_ref().is_some_and(|x| x.1 <= clock) {
+                (*t, self.dirty) = (None, true);
+            }
+        }
+        rows::late(self);
         if self.look_at.is_some_and(|t| t <= clock) {
             self.look_at = None;
             (self.app.about, self.dirty) = (self.nest.at.clone(), true);
@@ -253,7 +418,7 @@ impl Ui {
             self.told = None;
             say(json!({ "nest-page": self.app.page }));
         }
-        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at].into_iter().flatten().reduce(f64::min)
+        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
     }
     /// True while something moves.
     pub fn draw(&mut self, c: &skia_safe::Canvas, clock: f64) -> bool {
@@ -349,7 +514,11 @@ fn shots(mut ui: Ui, file: &str) {
             }
         }
         let t = std::time::Instant::now();
-        ui.show(q["page"].as_str().unwrap_or("home"), q["menu"] == true);
+        ui.app.info = q["info"].clone();
+        ui.close_all();
+        (ui.app.page, ui.app.toast) = (String::new(), None);
+        ui.app.section = "appearance".into();
+        ui.show(q["page"].as_str().unwrap_or("home"), q["section"].as_str().unwrap_or(""), q["menu"] == true);
         for k in q["keys"].as_str().unwrap_or("").chars() {
             match k {
                 'l' => ui.arrow(0),

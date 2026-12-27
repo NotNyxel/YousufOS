@@ -19,7 +19,7 @@ pub struct Nest {
     front: AtomicBool,
     /// The web version listens; what it was asked for before it did.
     ready: AtomicBool,
-    later: Mutex<Option<Value>>,
+    later: Mutex<Vec<(String, Value)>>,
 }
 
 fn tries(app: &AppHandle) -> PathBuf {
@@ -53,9 +53,16 @@ pub fn nest_restart(app: AppHandle) {
 pub fn raise(app: &AppHandle) -> bool {
     app.state::<Nest>().front.load(Ordering::Relaxed) && write(app, &json!({ "raise": true }))
 }
+/// A window instead of the whole screen, or back. False: the web version's window is the one to change.
+pub fn window(app: &AppHandle, windowed: bool) -> bool {
+    app.state::<Nest>().front.load(Ordering::Relaxed) && write(app, &json!({ "window": windowed }))
+}
 /// Only one YousufOS window at a time (Alt+Tab, the taskbar): the web version's is only there while it's needed.
 fn web(app: &AppHandle, on: bool) {
     if let Some(w) = app.get_webview_window("main") {
+        if on {
+            crate::fit(&w);
+        }
         let _ = if on { w.show() } else { w.hide() };
     }
 }
@@ -65,8 +72,8 @@ pub fn nest_send(app: AppHandle, line: Value) {
     if line.get("ready").is_some() {
         let s = app.state::<Nest>();
         s.ready.store(true, Ordering::Relaxed);
-        if let Some(v) = s.later.lock().unwrap().take() {
-            let _ = app.emit("nest-go", v);
+        for (k, v) in s.later.lock().unwrap().drain(..) {
+            let _ = app.emit(&k, v);
         }
         return;
     }
@@ -156,7 +163,7 @@ fn start(app: &AppHandle) -> bool {
                     "nest-key" => {
                         let _ = a.emit("gamepad-key", v);
                     }
-                    "nest-go" if !a.state::<Nest>().ready.load(Ordering::Relaxed) => *a.state::<Nest>().later.lock().unwrap() = Some(v),
+                    k @ ("nest-go" | "nest-set" | "nest-do" | "nest-section") if !a.state::<Nest>().ready.load(Ordering::Relaxed) => a.state::<Nest>().later.lock().unwrap().push((k.into(), v)),
                     k => {
                         let _ = a.emit(k, v);
                     }

@@ -4,20 +4,29 @@ use crate::{
     pics::Pics,
     style::{of, Disp, Style, Track},
     text::{Pen, Type},
+    Ui,
 };
 use std::rc::Rc;
 
 pub type Id = usize;
 
 /// What a button does.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone)]
 pub enum Act {
     None,
     Go(String, String),
     App(String),
     Watch(usize),
     Read(String),
+    Run(Rc<dyn Fn(&mut Ui)>),
 }
+impl Act {
+    pub fn run(f: impl Fn(&mut Ui) + 'static) -> Act {
+        Act::Run(Rc::new(f))
+    }
+}
+/// Takes a key itself; false: it's an arrow like any other.
+pub type Keys = Rc<dyn Fn(&mut Ui, u8) -> bool>;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     Box,
@@ -68,6 +77,14 @@ pub struct El {
     /// These bytes in the accent colour.
     pub mark: Option<(usize, usize)>,
     pub bold: bool,
+    /// A window over the rest: only its buttons get the highlight. Up and down stay in this part; coming into this one from the side starts at its first button.
+    pub modal: bool,
+    pub trap: String,
+    pub enter: String,
+    pub on_key: Option<Keys>,
+    /// A circle of all colours; a code for phones.
+    pub wheel: bool,
+    pub qr: String,
     /// Left and right are its own.
     pub turns: bool,
     /// Goes by without end: seconds for half of its width.
@@ -130,7 +147,7 @@ impl Tree {
         let id = self.n.len();
         self.n.push(El {
             kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, bar: false, back: None, share: -1.0, glow: false, ltr: false,
-            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
+            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
             least: f32::NAN, for_: (f32::NAN, f32::NAN), set: false, size: 0.0, weight: 400, lead: 1.5, lead_px: 0.0, track: 0.0, align: 0, upper: false, tab: false, quran: false, rtl: false,
         });
         if id != self.at {

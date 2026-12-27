@@ -25,7 +25,7 @@ import MorningScreen from "./components/MorningScreen";
 import { useAdminBridge, useAdminServer, useRecordingScheduler } from "./lib/admin-bridge";
 import { notifyPhones } from "./lib/notify";
 import { CURRENT, showUpdateHelp } from "./lib/updates";
-import { lookForUpdate, startUpdate } from "./lib/update-store";
+import { lookForUpdate, startUpdate, useUpdatePart } from "./lib/update-store";
 import UpdateHelp from "./components/UpdateHelp";
 import PcHelp from "./components/PcHelp";
 import { usePcControls } from "./lib/pc-controls";
@@ -63,6 +63,7 @@ import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
 import { NESTED, nestOn, useNest } from "./lib/nest";
+import { nestDo } from "./lib/nest-do";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -1479,20 +1480,25 @@ export default function App() {
       setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
     },
   };
+  const [updatePhase, updateLatest] = [useUpdatePart("phase"), useUpdatePart("latest")];
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!(toast || launching || volume || sleep || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || appOpen || tvPlaying)
-      || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
+    covered: !!(launching || volume || sleep || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || appOpen || tvPlaying)
+      || kidsOn || simpleOn || recitation.active || (shownPage !== "settings" && (!!settings.fun?.sky || wallSource === "custom"))
       || (!!ramadan && shownPage === "prayer")
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" ? null : wallpaper, family: family.items,
+    photo: wallSource === "builtin" || wallSource === "custom" ? null : wallpaper, family: family.items, toast, section,
+    info: { version: __APP_VERSION__, fresh: updatePhase === "available", latest: updateLatest, proxy: liveProxy.active ? settings.iptv.proxy?.url || "" : "", images: custom.length },
     onPage: (p) => {
       pendingFocus.current = null;
       setPage(p);
     },
+    onSection: setSection,
+    onSet: update,
+    onDo: (what, args) => nestDo(what, args, { actions, settings, replace, t }),
     onAsk: (w) => {
       const app = w.app && [...apps, ...moreApps].find((a) => a.id === w.app);
       if (app) onLaunch(app);

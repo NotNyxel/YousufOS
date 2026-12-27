@@ -51,7 +51,7 @@ sleep 1; for i in 1 2 3 4 5; do key DPAD_DOWN; sleep 0.5; done; sleep 2; shot fa
 key DPAD_RIGHT; sleep 1; adb shell dumpsys gfxinfo $P reset > /dev/null
 for i in 1 2 3 4 5 6 7 8 9; do adb shell input keyevent DPAD_DOWN; done; for i in 1 2 3 4 5 6 7 8 9; do adb shell input keyevent DPAD_UP; done
 echo "a long list:"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|percentile" | head -5
-key DPAD_LEFT; sleep 1; key DPAD_CENTER; sleep 2; key DPAD_CENTER; sleep 4; shot falcon-reader; key BACK; sleep 1; key BACK; sleep 1; for i in 1 2 3 4; do key DPAD_DOWN; done; sleep 1; key DPAD_CENTER; sleep 1; shot falcon-settings; for i in $(seq 1 24); do key DPAD_DOWN; done; sleep 1; key DPAD_RIGHT; shot falcon-switch; key DPAD_CENTER
+key BACK; sleep 1; key DPAD_CENTER; sleep 2; key DPAD_CENTER; sleep 4; shot falcon-reader; key BACK; sleep 1; key BACK; sleep 1; for i in 1 2 3 4; do key DPAD_DOWN; done; sleep 1; key DPAD_CENTER; sleep 1; shot falcon-settings; for i in $(seq 1 24); do key DPAD_DOWN; done; sleep 1; key DPAD_RIGHT; shot falcon-switch; key DPAD_CENTER
 alive switched 18; B=$(adb shell pidof $P); echo "before $A after $B"; shot switched; adb shell run-as $P sh -c "'grep -o \"falcon.:[a-z]*\" config.json; ls falcon.on'" 2>&1
 adb logcat -d > "$OUT/logcat.txt"; adb logcat -d -s YousufOS | tail -30; echo "--- crashes"; grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$OUT/logcat.txt" | head -60
 grep -qE "FATAL EXCEPTION|Fatal signal" "$OUT/logcat.txt" && BAD=1

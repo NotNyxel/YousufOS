@@ -2,6 +2,8 @@
 use crate::{
     el::{Act, Back, Tree},
     homes,
+    rows::Over,
+    settings,
     look::{css, fade, gradient, Grad, Look, Shape},
     news,
     store::{text, Store},
@@ -40,6 +42,16 @@ pub struct App {
     pub family: Vec<Value>,
     pub eid: String,
     pub ramadan: Option<homes::Ramadan>,
+    /// Settings: the part that shows, what's looked for in it, whether its PIN was given; the line that asks once more, and until when.
+    pub section: String,
+    pub find: String,
+    pub unlocked: bool,
+    pub armed: Option<(String, f64)>,
+    /// What's open over the page; a word along the bottom, until then.
+    pub sheets: Vec<Over>,
+    pub toast: Option<(String, f64)>,
+    /// What the other version knows: the phone panel's address, voices, the version …
+    pub info: Value,
 }
 
 pub fn act(page: &str) -> Act {
@@ -52,6 +64,13 @@ pub fn when(ms: i64) -> DateTime<Local> {
 impl App {
     pub fn t(&self, s: &str) -> String {
         self.o.words.say(s)
+    }
+    pub fn told(&self, k: &str) -> &Value {
+        &self.info[k]
+    }
+    /// The settings ask for their PIN first.
+    pub fn locked(&self) -> bool {
+        self.o.on("lock.on", false) && !self.o.str("lock.pin").is_empty() && !self.unlocked
     }
     pub fn time(&self, d: &DateTime<Local>) -> String {
         self.o.words.time(d, self.o.on("clock24", false))
@@ -122,6 +141,8 @@ pub fn build(a: &App, l: &Look) -> Tree {
             "prayer" => prayer(e, a),
             "apps" => apps(e, a, l),
             "news" => news(e, a),
+            "settings" if a.locked() => settings::locked(e, a),
+            "settings" => settings::build(e, a, l),
             _ => match layout.as_str() {
                 "guide" => guide(e, a, l),
                 "cinema" => homes::cinema(e, a, l),
@@ -137,6 +158,14 @@ pub fn build(a: &App, l: &Look) -> Tree {
         "side" => side(&mut e, a, l),
         "top" => homes::top_nav(&mut e, a),
         _ => {}
+    }
+    for s in &a.sheets {
+        s.build(&mut e, a, l);
+    }
+    if let Some((s, _)) = &a.toast {
+        e.boxed("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center", |e| {
+            e.text(s, "glass-strong max-w-[70rem] rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl");
+        });
     }
     e
 }
@@ -178,7 +207,7 @@ fn side(e: &mut Tree, a: &App, l: &Look) {
             e.boxed("mx-[0.9rem] h-px bg-line", |e| fades(e, "line", open));
             let label = if a.sleep.is_empty() { a.t("Sleep timer") } else { format!("{} · {}", a.t("Sleep timer"), a.sleep) };
             item(e, "sleep", &label, "i:moon-star", !a.sleep.is_empty(), open);
-            item(e, "settings", &a.t("Settings"), "i:settings", false, open);
+            item(e, "settings", &a.t("Settings"), "i:settings", a.page == "settings", open);
             if a.o.num("uiScale", 100.0) <= 115.0 {
                 e.boxed("ps-[1.1rem] pt-[0.4rem]", |e| {
                     fades(e, "next", open);

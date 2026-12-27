@@ -17,6 +17,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 chrono = "0.4"
 ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "gzip", "proxy-from-env"] }
 roxmltree = "0.20"
+qrcodegen = "1"
+getrandom = "0.2"
 
 [profile.dev]
 opt-level = 1

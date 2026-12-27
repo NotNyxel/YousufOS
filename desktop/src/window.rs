@@ -65,6 +65,9 @@ struct Host {
     /// It's kept above everything only while it opens.
     above: Option<f64>,
     rest: Option<skia_safe::Image>,
+    ctrl: bool,
+    /// A window instead of the whole screen (F11).
+    window: bool,
 }
 
 pub fn run(ui: Ui) {
@@ -92,7 +95,7 @@ pub fn run(ui: Ui) {
         }
         let _ = t.send_event(Msg::Alone);
     });
-    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, headline: 5000.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None };
+    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, headline: 5000.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None, ctrl: false, window: false };
     let _ = ev.run_app(&mut h);
 }
 
@@ -134,6 +137,17 @@ impl Host {
     fn clock(&self) -> f64 {
         self.begun.elapsed().as_secs_f64() * 1000.0
     }
+    fn size(&self) {
+        let Some(g) = &self.gl else { return };
+        if self.window {
+            g.window.set_fullscreen(None);
+            g.window.set_decorations(true);
+            let _ = g.window.request_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0));
+        } else {
+            g.window.set_decorations(false);
+            g.window.set_fullscreen(Some(Fullscreen::Borderless(None)));
+        }
+    }
     /// In front, or out of the way.
     fn front(&mut self, on: bool) {
         self.ui.shown = on;
@@ -155,15 +169,17 @@ impl Host {
         }
     }
     fn heard(&mut self, v: Value) {
+        let n = v["n"].as_i64();
         for (k, v) in v.as_object().into_iter().flatten() {
             match k.as_str() {
                 "show" => {
                     self.hide = None;
                     let page = v["page"].as_str().unwrap_or("home");
-                    let same = self.ui.shown && self.ui.app.page == page && self.ui.app.menu == (v["menu"] == true);
+                    let section = v["section"].as_str().unwrap_or("");
+                    let same = self.ui.shown && self.ui.app.page == page && section.is_empty() && self.ui.app.menu == (v["menu"] == true);
                     self.tick(true);
                     if !same {
-                        self.ui.show(page, v["menu"] == true);
+                        self.ui.show(page, section, v["menu"] == true);
                     }
                     self.front(true);
                 }
@@ -187,7 +203,7 @@ impl Host {
                     }
                 }
                 "settings" => {
-                    self.ui.settings(v.clone());
+                    self.ui.settings(v.clone(), n);
                     self.fetch();
                     self.photo();
                 }
@@ -195,6 +211,20 @@ impl Host {
                     self.ui.app.family = v.as_array().cloned().unwrap_or_default();
                     self.ui.dirty = true;
                 }
+                // What it knows that shows in the settings; a word along the bottom.
+                "info" => {
+                    for (k, v) in v.as_object().into_iter().flatten() {
+                        self.ui.app.info[k] = v.clone();
+                    }
+                    self.ui.dirty = true;
+                }
+                "toast" => self.ui.toast(v.as_str().unwrap_or("").into()),
+                "answer" => self.ui.answer(v),
+                "window" => {
+                    self.window = v == true;
+                    self.size();
+                }
+                "left" => self.ui.left |= v == true,
                 "photo" => {
                     self.ui.wall.photo(v);
                     self.photo();
@@ -219,6 +249,7 @@ impl Host {
         if !self.ui.shown {
             return;
         }
+        self.ui.here();
         match k {
             "ArrowLeft" => self.ui.arrow(0),
             "ArrowUp" => self.ui.arrow(1),
@@ -377,6 +408,17 @@ impl ApplicationHandler<Msg> for Host {
                 if let Some(g) = &self.gl {
                     g.window.set_cursor_visible(false)
                 }
+                let typed = match &event.logical_key {
+                    Key::Named(NamedKey::Space) => " ",
+                    Key::Named(NamedKey::Backspace) => "Backspace",
+                    Key::Named(NamedKey::Enter) => "Enter",
+                    Key::Character(c) => c.as_str(),
+                    _ => "",
+                };
+                if !typed.is_empty() && self.ui.shown && !self.ctrl && crate::rows::typed(&mut self.ui, typed) {
+                    self.ui.here();
+                    return self.again();
+                }
                 let k = match &event.logical_key {
                     Key::Named(NamedKey::Space) => "Enter".into(),
                     Key::Named(NamedKey::Backspace | NamedKey::BrowserBack | NamedKey::GoBack) => "Escape".into(),
@@ -384,14 +426,20 @@ impl ApplicationHandler<Msg> for Host {
                     Key::Character(c) => c.to_string(),
                     _ => return,
                 };
+                if self.ctrl && self.ui.shown {
+                    self.ui.here();
+                    return say(json!({ "nest-key": format!("Ctrl+{k}") }));
+                }
                 // Held: arrows go on, the rest is one press.
                 if !event.repeat || k.starts_with("Arrow") {
                     self.key(&k)
                 }
             }
+            WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
             WindowEvent::CursorMoved { position, .. } => {
                 if (position.x - self.pointer.x).abs() + (position.y - self.pointer.y).abs() > 2.0 {
                     self.pointer = position;
+                    self.ui.here();
                     if let Some(g) = &self.gl {
                         g.window.set_cursor_visible(true)
                     }

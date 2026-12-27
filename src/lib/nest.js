@@ -5,12 +5,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news"];
+export const NESTED = ["home", "prayer", "apps", "news", "settings"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const api = {
-  nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
-  nestSettings: (json) => send({ settings: JSON.parse(json) }), nestPhoto: (json) => send({ photo: JSON.parse(json) }),
+  nestShow: (page, menu, section) => send({ show: { page, menu, section } }), nestHide: (ms, left) => send({ hide: ms, left }), nestReady: () => send({ ready: true }),
+  nestSettings: (settings, n) => send({ settings, ...(n && { n }) }), nestPhoto: (json) => send({ photo: JSON.parse(json) }),
   nestFamily: (json) => send({ family: JSON.parse(json) }),
+  nestInfo: (json) => send({ info: JSON.parse(json) }), nestToast: (toast) => send({ toast }),
 };
 /** It comes with this YousufOS; it hasn't stopped twice. (A computer has to be asked, once.) */
 const pc = { there: false, ok: false };
@@ -36,8 +37,8 @@ export function useNestThere() {
   return canNest();
 }
 
-/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now. True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, onAsk, onPage }) {
+/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; toast: a word along the bottom; info: what its settings show that only this version knows; onSet: a setting it changed; onDo: something it wants done, and what came of it. True while it's in front. */
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, info, section, onAsk, onPage, onSection, onSet, onDo }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -52,10 +53,12 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, on
   const up = can && on && !covered && !window_ && NESTED.includes(page);
 
   const calls = useRef({});
+  const [sets, setSets] = useState(0); // how many of its changes are in the settings here
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage };
+    calls.current = { onAsk, onPage, onSection, onSet, onDo, section };
   });
   const told = useRef(""); // the page it said it's on
+  const part = useRef(""); // the part of the settings it said it shows
   useEffect(() => {
     if (!can) return;
     const offs = [
@@ -63,6 +66,19 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, on
       listen("nest-page", (p) => {
         told.current = p;
         calls.current.onPage(p);
+      }),
+      listen("nest-section", (s) => {
+        part.current = s;
+        calls.current.onSection(s);
+      }),
+      listen("nest-active", () => window.dispatchEvent(new Event("yos-active"))),
+      listen("nest-set", ({ path, value, n }) => {
+        calls.current.onSet(path, value);
+        setSets(n);
+      }),
+      listen("nest-do", async ({ id, what, args }) => {
+        const value = await calls.current.onDo(what, args).catch((e) => String(e?.message || e));
+        send({ answer: { id, value: value ?? null } });
       }),
       // (A computer: it stopped by itself. This version goes on.)
       listen("nest-gone", () => {
@@ -74,8 +90,8 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, on
   }, [can]);
 
   useEffect(() => {
-    if (can && on) api.nestSettings(JSON.stringify(settings));
-  }, [can, on, settings, up]);
+    if (can && on) api.nestSettings(settings, sets);
+  }, [can, on, settings, sets, up]);
   useEffect(() => {
     if (can && on && up) api.nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
   }, [can, on, up, photo]);
@@ -83,19 +99,32 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, on
   useEffect(() => {
     if (can && on && up) api.nestFamily(board);
   }, [can, on, up, board]);
+  const more = JSON.stringify(info);
+  useEffect(() => {
+    if (can && on) api.nestInfo(more);
+  }, [can, on, up, more]);
+  useEffect(() => {
+    if (can && on && up && toast) api.nestToast(toast);
+  }, [can, on, up, toast]);
   const was = useRef(false);
   useEffect(() => {
     if (!can || !loaded) return;
     document.documentElement.classList.toggle("nest", up);
     if (up) {
       // It moved there by itself: nothing to tell.
-      if (!was.current || told.current !== page) api.nestShow(page, !!document.activeElement?.closest?.("nav[data-sidebar]"));
+      if (!was.current || told.current !== page) api.nestShow(page, !!document.activeElement?.closest?.("nav[data-sidebar]"), page === "settings" && !was.current ? calls.current.section : "");
       api.nestReady();
-    } else api.nestHide(260);
+    } else api.nestHide(260, !NESTED.includes(page)); // (left: not only behind something for now)
     told.current = "";
     was.current = up;
      
   }, [can, loaded, up, page]);
+  // Another part of the settings was asked for here (a phone, a message).
+  useEffect(() => {
+    if (can && up && page === "settings" && was.current && section !== part.current) api.nestShow(page, false, section);
+    part.current = section;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
   // The start: it asked for something before anyone could answer.
   useEffect(() => {
     if (can && on) api.nestReady();

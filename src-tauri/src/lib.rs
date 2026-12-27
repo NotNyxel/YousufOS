@@ -634,6 +634,22 @@ fn adhan_end(app: AppHandle, resume: Option<bool>) {
     show_launcher(&app);
 }
 
+/// The web version's window as F11 left it: full screen or a window (Falcon Mode can be in front while that changes).
+#[cfg(desktop)]
+pub(crate) fn fit(w: &tauri::WebviewWindow) {
+    static NOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let windowed = WINDOWED.load(std::sync::atomic::Ordering::Relaxed);
+    if NOW.swap(windowed, std::sync::atomic::Ordering::Relaxed) == windowed {
+        return;
+    }
+    let _ = w.set_fullscreen(!windowed);
+    let _ = w.set_decorations(windowed);
+    if windowed {
+        let _ = w.set_size(tauri::LogicalSize::new(1280.0, 720.0));
+        let _ = w.center();
+    }
+}
+
 #[tauri::command]
 fn system_action(app: AppHandle, action: String) -> Result<(), String> {
     do_system_action(app, action)
@@ -667,13 +683,10 @@ pub(crate) fn do_system_action(app: AppHandle, action: String) -> Result<(), Str
             if let Some(w) = app.get_webview_window("main") {
                 let windowed = !WINDOWED.load(std::sync::atomic::Ordering::Relaxed);
                 WINDOWED.store(windowed, std::sync::atomic::Ordering::Relaxed);
-                let _ = w.set_fullscreen(!windowed);
-                let _ = w.set_decorations(windowed);
-                if windowed {
-                    let _ = w.set_size(tauri::LogicalSize::new(1280.0, 720.0));
-                    let _ = w.center();
+                if !nest::window(&app, windowed) {
+                    fit(&w);
+                    let _ = w.set_focus();
                 }
-                let _ = w.set_focus();
             }
             Ok(())
         }

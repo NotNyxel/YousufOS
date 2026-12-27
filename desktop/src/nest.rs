@@ -81,7 +81,7 @@ impl Nest {
         self.tree = tree;
         self.tree.dress("", w.look);
         self.buttons.clear();
-        self.gather(0);
+        self.gather(self.tree.n.iter().rposition(|e| e.modal).unwrap_or(0));
         if !self.buttons.iter().any(|&b| self.tree.n[b].key == self.at) {
             self.at = self.start(false).map_or(String::new(), |b| self.tree.n[b].key.clone());
         }
@@ -197,17 +197,30 @@ impl Nest {
             Some(first.max(0.0) + side * 4.0 + mid.abs() * 0.15)
         };
         let n = &self.tree.n;
-        // Left and Right at the end of a row stop there.
-        let line = if way % 2 == 0 { self.up(cur, |e| !e.line.is_empty()) } else { None };
+        // Left and Right at the end of a row stop there; Up and Down stay in their part of the page.
+        let own = |e: &El| if way % 2 == 0 { !e.line.is_empty() } else { !e.trap.is_empty() };
+        let line = self.up(cur, own);
         let mut best = None;
-        for &b in self.buttons.iter().filter(|&&b| b != cur && n[b].bar == n[cur].bar && (line.is_none() || self.up(b, |e| !e.line.is_empty()) == line)) {
+        for &b in self.buttons.iter().filter(|&&b| b != cur && n[b].bar == n[cur].bar && (line.is_none() || self.up(b, own) == line)) {
             if let Some(s) = score(self.seen(b)) {
                 if best.is_none_or(|(low, _)| s < low) {
                     best = Some((s, b))
                 }
             }
         }
-        best.map(|x| x.1)
+        let best = best?.1;
+        // Into a part that says where to begin: there.
+        let part = |b| self.up(b, |e| !e.enter.is_empty());
+        let p = part(best);
+        if p.is_some() && p != part(cur) {
+            return self.buttons.iter().copied().find(|&b| n[b].first && part(b) == p).or(Some(best));
+        }
+        Some(best)
+    }
+    /// The first button of a part ("enter").
+    pub fn part(&self, name: &str) -> Option<Id> {
+        let l = || self.buttons.iter().copied().filter(|&b| self.up(b, |e| e.enter == name).is_some());
+        l().find(|&b| self.tree.n[b].first).or_else(|| l().next())
     }
     /// The nearest box it's in (itself first) that's like this.
     fn up(&self, id: Id, f: impl Fn(&El) -> bool) -> Option<Id> {
@@ -488,7 +501,15 @@ impl Nest {
                     c.restore();
                 }
             }
-            Kind::Box => {}
+            Kind::Box => {
+                let e = &self.tree.n[id];
+                if e.wheel {
+                    wheel(c, ew, eh)
+                }
+                if !e.qr.is_empty() {
+                    code(c, &e.qr, ew)
+                }
+            }
         }
         if self.tree.n[id].kids.is_empty() {
             return;
@@ -541,6 +562,35 @@ impl Nest {
         let (left, top) = (s.p[0] + s.bw[0], s.p[1] + s.bw[1]);
         let p = w.fonts.lay(&t, &self.tree.pen(id, w.look), (e.w - left - s.p[2] - s.bw[2]).max(0.0), tint, e.mark.map(|(a, b)| (a, b, w.look.accent, e.bold)));
         p.paint(c, (left, top));
+    }
+}
+
+/// All colours around, grey in the middle.
+fn wheel(c: &Canvas, w: f32, h: f32) {
+    let q = |colors: &[u32]| colors.iter().map(|x| Color::new(*x).into()).collect::<Vec<Color4f>>();
+    let mid = Point::new(w / 2.0, h / 2.0);
+    let mut p = Paint::default();
+    p.set_anti_alias(true);
+    let turn = Matrix::rotate_deg_pivot(-90.0, mid);
+    let all = q(&crate::settings::RAINBOW);
+    p.set_shader(gradient::shaders::sweep_gradient(mid, (0.0, 360.0), &gradient::Gradient::new(gradient::Colors::new(&all, None, TileMode::Clamp, None), gradient::Interpolation::default()), &turn));
+    c.draw_circle(mid, w / 2.0, &p);
+    let grey = q(&[0xff808080, 0x00808080]);
+    p.set_shader(gradient::shaders::radial_gradient((mid, w / 2.0), &gradient::Gradient::new(gradient::Colors::new(&grey, None, TileMode::Clamp, None), gradient::Interpolation::default()), None));
+    c.draw_circle(mid, w / 2.0, &p);
+}
+fn code(c: &Canvas, s: &str, w: f32) {
+    let Ok(q) = qrcodegen::QrCode::encode_text(s, qrcodegen::QrCodeEcc::Medium) else { return };
+    let n = q.size();
+    // Whole dots, or phones see lines between them.
+    let k = (w / (n + 4) as f32).floor().max(1.0);
+    let at = ((w - k * n as f32) / 2.0).round();
+    let mut p = Paint::default();
+    p.set_color(Color::BLACK);
+    for y in 0..n {
+        for x in (0..n).filter(|&x| q.get_module(x, y)) {
+            c.draw_rect(Rect::from_xywh(at + x as f32 * k, at + y as f32 * k, k, k), &p);
+        }
     }
 }
 
