@@ -1,0 +1,16 @@
+{
+  "build": {
+    "beforeDevCommand": "npm run desktop && npm run dev",
+    "beforeBuildCommand": "npm run build && npm run desktop"
+  },
+  "bundle": {
+    "externalBin": [
+      "binaries/yousufos-rust"
+    ],
+    "resources": {
+      "../native/": "nest/native/",
+      "../src/assets/wallpapers/": "nest/wallpapers/",
+      "gen/android/app/src/main/assets/fonts/": "nest/fonts/"
+    }
+  }
+}

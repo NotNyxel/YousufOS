@@ -27,7 +27,7 @@ import { DEFAULT_REGIONS, REGIONS, TYPE_ORDER, displayName } from "../lib/catalo
 import { SAT_CATEGORIES } from "../lib/satellite";
 import { hasTuner } from "../lib/tuner";
 import { canFalcon, falconOn } from "../lib/falcon";
-import { canNest } from "../lib/nest";
+import { nestAgain, nestOk, useNestThere } from "../lib/nest";
 import { useUpdates } from "../lib/update-store";
 import { keyLabel } from "../lib/remote";
 import FunSection from "./SettingsFun";
@@ -134,6 +134,7 @@ const every = (t, v) => (v < 60 ? t("Every {n} min", { n: v }) : t("Every {n} hr
 function Settings({ settings, update, section, setSection, actions, customCount, liveProxy, apps = [] }) {
   const { t, lang } = useI18n();
   const { replace: replaceSettings } = useSettings();
+  const nestThere = useNestThere();
   const [status, setStatus] = useState("");
   useEffect(() => {
     if (!status) return;
@@ -556,22 +557,22 @@ function Settings({ settings, update, section, setSection, actions, customCount,
     phone: <PhoneSection settings={settings} update={update} setStatus={setStatus} />,
     cameras: <CamerasSection settings={settings} update={update} actions={actions} />,
     kids: <KidsSection settings={settings} update={update} setStatus={setStatus} actions={actions} />,
-    ...(canFalcon() && {
+    ...((canFalcon() || nestThere) && {
       experimental: (
         <>
           <p className="px-[1.5rem] pb-[1rem] text-[1.1rem] leading-relaxed text-ink-dim">{t("New things that are still being tried out. They come in the small updates (3.7.1, 3.7.2…); if one misbehaves, switch it off here.")}</p>
-          <ToggleRow label="Falcon Mode" hint="The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
-            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "", stops: null }, iptv: { nativeOff: "" } })} />
-          {canNest() && <ToggleRow label="Kotlin only (early)" hint="Without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before."
+          {canFalcon() && <ToggleRow label="Falcon Mode" hint="The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote."
+            value={falconOn(settings)} onChange={(v) => update({ experimental: { falcon: v, homeOff: "", stops: null }, iptv: { nativeOff: "" } })} />}
+          {nestThere && <ToggleRow label={isAndroid() ? "Kotlin only (early)" : "Falcon Mode (early)"}
+            hint={isAndroid() ? "Without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before." : "Written in Rust, without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before."}
             value={settings.experimental?.nest === true} onChange={(v) => {
-              android().nestAgain();
+              nestAgain();
               update({ experimental: { nest: v } });
             }} />}
           <div className="px-[1.5rem] pt-[0.8rem] text-[1.05rem] leading-relaxed text-ink-dim">
-            <div>{t("All the pages, menus and games, in every layout and language. Only a video that plays inside a page is still shown by the web engine.")}</div>
+            {canFalcon() && <div>{t("All the pages, menus and games, in every layout and language. Only a video that plays inside a page is still shown by the web engine.")}</div>}
             <div>{t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report.")}</div>
-            {settings.experimental?.nest === true && canNest() && !android().nestOk() && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
-            {falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__ && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
+            {((settings.experimental?.nest === true && nestThere && !nestOk()) || (canFalcon() && falconOn(settings) && settings.experimental?.homeOff === __APP_VERSION__)) && <div className="mt-[0.6rem] text-accent">{t("It's resting for now, because YousufOS stopped twice in it. Switch it off and on to try again.")}</div>}
           </div>
         </>
       ),
@@ -633,7 +634,7 @@ function Settings({ settings, update, section, setSection, actions, customCount,
           {GROUPS.map((g) => (
             <div key={g.label}>
               <div className="px-[1.2rem] pb-[0.2rem] pt-[0.8rem] text-[0.85rem] font-bold uppercase tracking-[0.14em] text-ink-faint">{t(g.label)}</div>
-              {g.items.filter((s) => (s.id !== "tv" || isAndroid()) && (s.id !== "experimental" || canFalcon()) && (s.id !== "updates" || isTauri())).map(({ id, label, Icon }) => (
+              {g.items.filter((s) => (s.id !== "tv" || isAndroid()) && (s.id !== "experimental" || canFalcon() || nestThere) && (s.id !== "updates" || isTauri())).map(({ id, label, Icon }) => (
             <button
               key={id}
               data-nav

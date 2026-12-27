@@ -23,6 +23,8 @@ mod game;
 #[cfg_attr(mobile, path = "mobile/gamepad.rs")]
 mod gamepad;
 mod media;
+#[cfg(desktop)]
+mod nest;
 mod player;
 mod quran;
 mod reports;
@@ -1388,12 +1390,15 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ));
-    builder
+    let builder = builder
         .manage(Running::default())
         .manage(ChromeLink::default())
         .manage(AdhanHolder::default())
         .manage(Current::default())
-        .manage(player::Player::default())
+        .manage(player::Player::default());
+    #[cfg(desktop)]
+    let builder = builder.manage(nest::Nest::default());
+    builder
         .register_asynchronous_uri_scheme_protocol("iptv", |_ctx, request, responder| {
             let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(String::from);
             iptv_relay(request.uri().clone(), range, responder)
@@ -1402,6 +1407,8 @@ pub fn run() {
             share::clean(&admin::app_data_dir(app.handle()));
             #[cfg(target_os = "linux")]
             enable_gpu(app.handle());
+            #[cfg(desktop)]
+            nest::begin(app.handle());
             gamepad::spawn(app.handle().clone());
             gamepad::self_test(app.handle().clone());
             #[cfg(desktop)]
@@ -1433,6 +1440,8 @@ pub fn run() {
                 if window.label() == "main" {
                     stop_running(&window.app_handle().state::<Running>());
                     player::stop(window.app_handle());
+                    #[cfg(desktop)]
+                    nest::stop(window.app_handle());
                 }
             }
         })
@@ -1467,6 +1476,14 @@ pub fn run() {
             admin::admin_configure,
             admin::admin_reply,
             admin::admin_info,
+            #[cfg(desktop)]
+            nest::nest_ok,
+            #[cfg(desktop)]
+            nest::nest_there,
+            #[cfg(desktop)]
+            nest::nest_again,
+            #[cfg(desktop)]
+            nest::nest_send,
             game::game_open,
             game::game_push,
             game::game_players,

@@ -1840,5 +1840,7 @@
   "As it's sent": "كما يُبث",
   "Hold OK: picture size": "اضغط OK مطولاً: حجم الصورة",
   "Kotlin only (early)": "كوتلن فقط (نسخة مبكرة)",
-  "Without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before.": "من دون أي محرك ويب: حتى الآن الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار. وكل ما عداها يفتح كما كان."
+  "Without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before.": "من دون أي محرك ويب: حتى الآن الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار. وكل ما عداها يفتح كما كان.",
+  "Falcon Mode (early)": "وضع الصقر (نسخة مبكرة)",
+  "Written in Rust, without any web engine: so far Home (Classic and Guide), Prayer, Apps and News. Everything else opens as before.": "مكتوب بلغة Rust من دون أي محرك ويب: حتى الآن الرئيسية (كلاسيكي ودليل القنوات) والصلاة والتطبيقات والأخبار. وكل ما عداها يفتح كما كان."
 }

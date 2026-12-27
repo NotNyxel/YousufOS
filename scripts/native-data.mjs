@@ -60,9 +60,27 @@ while (!(hij(day).year === 1440 && hij(day).month === 1 && hij(day).day === 1)) 
 const hijri = { from: 1440, day, months: "" };
 for (let d = day; hijri.months.length < 61 * 12; ) { const n = hij(d + 29).day === 1 ? 29 : 30; hijri.months += n - 29; d += n; }
 
+// Dates as each language writes them, for Rust (Android knows them itself).
+const DATES = { EEEEMMMMd: { weekday: "long", month: "long", day: "numeric" }, EEEEdMMMMyyyy: { weekday: "long", month: "long", day: "numeric", year: "numeric" }, EEEdMMMyyyy: { weekday: "short", month: "short", day: "numeric", year: "numeric" } };
+const dates = Object.fromEntries(LANGUAGES.map(({ code, locale }) => {
+  const at = (y, m, d, h = 12) => new Date(Date.UTC(y, m, d, h));
+  const part = (f, d, type) => f.formatToParts(d).find((p) => p.type === type)?.value ?? "";
+  const out = Object.fromEntries(Object.entries(DATES).map(([k, o]) => {
+    const f = new Intl.DateTimeFormat(locale, { ...o, timeZone: "UTC", numberingSystem: "latn", calendar: "gregory" });
+    return [k, {
+      p: f.formatToParts(at(2026, 0, 4)).map((x) => ({ weekday: "{w}", month: "{m}", day: "{d}", year: "{y}" })[x.type] ?? (x.type === "era" ? "" : x.value)).join("").trim(),
+      w: [4, 5, 6, 7, 8, 9, 10].map((d) => part(f, at(2026, 0, d), "weekday")), m: [...Array(12).keys()].map((m) => part(f, at(2026, m, 4), "month")),
+    }];
+  }));
+  const f = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC", numberingSystem: "latn" });
+  out.time = f.formatToParts(at(2026, 0, 4, 9)).map((x) => ({ hour: "{h}", minute: "{mm}", dayPeriod: "{a}" })[x.type] ?? x.value).join("").replace(/\u202f/g, " ");
+  out.half = [9, 21].map((h) => part(f, at(2026, 0, 4, h), "dayPeriod"));
+  return [code, out];
+}));
+
 const wall = WALLPAPERS.map((w) => ({ src: `pics/${w.url.split("/").pop()}`, category: w.category, title: w.title, night: w.night }));
 const { effects, ...defaults } = DEFAULTS;
-writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, themes: THEMES, accents: ACCENTS, defaults, apps: DEFAULT_APPS, categories: CATEGORIES, languages: LANGUAGES, ayat: AYAT.map((a) => ({ ...a, ar: onTheWord(a.ar) })), hadith: HADITH, walls: wall, official: OFFICIAL.map((c) => ({ ...c, logo: c.logo ? `pics/ch-${c.logo.split("/").pop()}` : undefined })), satCategories: sat.SAT_CATEGORIES, countries: loc.COUNTRIES }));
+writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES, accents: ACCENTS, defaults, apps: DEFAULT_APPS, categories: CATEGORIES, languages: LANGUAGES, ayat: AYAT.map((a) => ({ ...a, ar: onTheWord(a.ar) })), hadith: HADITH, walls: wall, official: OFFICIAL.map((c) => ({ ...c, logo: c.logo ? `pics/ch-${c.logo.split("/").pop()}` : undefined })), satCategories: sat.SAT_CATEGORIES, countries: loc.COUNTRIES }));
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));
 for (const f of readdirSync("src/i18n/locales")) writeFileSync(`${OUT}/words/${f}`, JSON.stringify(JSON.parse(readFileSync(`src/i18n/locales/${f}`, "utf8"))));
 cpSync("src/data/satellite.json", `${OUT}/satellite.json`);

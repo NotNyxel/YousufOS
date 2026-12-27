@@ -195,7 +195,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
         }
       } catch (e: Throwable) { android.util.Log.w("YousufOS", "nest", e); null }
     }
-    fun drop(act: MainActivity) { val v = view ?: return; if (v.act !== act) return; v.close(); (v.parent as? ViewGroup)?.removeView(v); view = null }
+    fun drop(act: MainActivity) { val v = view ?: return; if (v.act !== act) return; rested(act.applicationContext); v.close(); (v.parent as? ViewGroup)?.removeView(v); view = null }
   }
 }
 

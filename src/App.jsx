@@ -1485,7 +1485,7 @@ export default function App() {
   // Kotlin only: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin)
+    covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
       || kidsOn || simpleOn || layout.nav !== "side" || !!settings.fun?.sky || recitation.active || locked || wallSource === "custom"
       || (!!ramadan && (shownPage === "home" || shownPage === "prayer"))
       || (shownPage === "home" && (!["classic", "guide"].includes(layout.id) || !!eid || family.items.length > 0 || petOn

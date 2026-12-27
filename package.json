@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/native-data.mjs && vite build",
+    "desktop": "node scripts/desktop.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "tv": "tauri dev",

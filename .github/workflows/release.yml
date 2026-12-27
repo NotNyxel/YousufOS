@@ -78,7 +78,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            desktop
 
       - name: Build
         run: |
@@ -171,7 +173,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            desktop
           key: windows
 
       - name: Build the Windows installer

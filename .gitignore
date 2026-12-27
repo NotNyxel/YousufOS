@@ -24,3 +24,8 @@ _keys/
 
 # Copied by scripts/native-data.mjs
 native/pics
+
+
+# The version without a web engine, for computers (scripts/desktop.mjs)
+desktop/target
+src-tauri/binaries

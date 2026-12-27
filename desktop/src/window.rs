@@ -1,0 +1,434 @@
+//! The window: full screen over the other version, drawn by the graphics chip, and gone when it isn't needed.
+use crate::{arg, news, say, wall, weather, Ui};
+use chrono::Local;
+use glutin::{
+    config::{ConfigTemplateBuilder, GlConfig},
+    context::{ContextApi, ContextAttributesBuilder, PossiblyCurrentContext},
+    display::{GetGlDisplay, GlDisplay},
+    prelude::*,
+    surface::{Surface, SwapInterval, WindowSurface},
+};
+use glutin_winit::{DisplayBuilder, GlWindow};
+use raw_window_handle::HasWindowHandle;
+use serde_json::{json, Value};
+use skia_safe::gpu::{self, backend_render_targets, gl::FramebufferInfo, surfaces, DirectContext, SurfaceOrigin};
+use std::{
+    io::BufRead,
+    num::NonZeroU32,
+    time::{Duration, Instant, SystemTime},
+};
+use winit::{
+    application::ApplicationHandler,
+    dpi::PhysicalPosition,
+    event::{ElementState, MouseButton, StartCause, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
+    keyboard::{Key, NamedKey},
+    window::{Fullscreen, Window, WindowId, WindowLevel},
+};
+
+pub enum Msg {
+    /// A line from the other version.
+    Line(Value),
+    /// It's gone.
+    Alone,
+    /// A picture has come.
+    Wake,
+    News(news::All),
+    Weather(Option<weather::Today>),
+    Wall(String, wall::Photo),
+}
+struct Gl {
+    // (In this order: what's drawn with goes before what it needs.)
+    skia: DirectContext,
+    surface: Surface<WindowSurface>,
+    context: PossiblyCurrentContext,
+    window: Window,
+    info: FramebufferInfo,
+    samples: usize,
+    stencil: usize,
+}
+struct Host {
+    ui: Ui,
+    gl: Option<Gl>,
+    tell: EventLoopProxy<Msg>,
+    begun: Instant,
+    minute: i64,
+    turn: f64,
+    headline: f64,
+    fetched: f64,
+    hide: Option<f64>,
+    pointer: PhysicalPosition<f64>,
+    moving: bool,
+    /// Something happened since the last time it was drawn.
+    changed: bool,
+    slides: bool,
+    /// It's kept above everything only while it opens.
+    above: Option<f64>,
+    rest: Option<skia_safe::Image>,
+}
+
+pub fn run(ui: Ui) {
+    let ev = match EventLoop::<Msg>::with_user_event().build() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("no screen: {e}");
+            std::process::exit(3);
+        }
+    };
+    let tell = ev.create_proxy();
+    let t = tell.clone();
+    ui.pics.on_wake(Box::new(move || {
+        let t = t.clone();
+        Box::new(move || {
+            let _ = t.send_event(Msg::Wake);
+        })
+    }));
+    let t = tell.clone();
+    std::thread::spawn(move || {
+        for l in std::io::stdin().lock().lines().map_while(Result::ok) {
+            if let Ok(v) = serde_json::from_str(&l) {
+                let _ = t.send_event(Msg::Line(v));
+            }
+        }
+        let _ = t.send_event(Msg::Alone);
+    });
+    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, headline: 5000.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None };
+    let _ = ev.run_app(&mut h);
+}
+
+fn open(ev: &ActiveEventLoop) -> Result<Gl, Box<dyn std::error::Error>> {
+    let mut look = Window::default_attributes().with_title("YousufOS").with_visible(false).with_window_level(WindowLevel::AlwaysOnTop).with_decorations(false);
+    if arg("--window").is_none() {
+        look = look.with_fullscreen(Some(Fullscreen::Borderless(None)));
+        // (Where nothing manages windows it has to be that large by itself.)
+        if let Some(m) = ev.primary_monitor().or_else(|| ev.available_monitors().next()) {
+            look = look.with_inner_size(m.size()).with_position(m.position());
+        }
+    } else {
+        look = look.with_inner_size(winit::dpi::PhysicalSize::new(1920, 1080));
+    }
+    let (window, config) = DisplayBuilder::new().with_window_attributes(Some(look)).build(ev, ConfigTemplateBuilder::new().with_alpha_size(8), |all| {
+        // The simplest one that will do: Skia smooths edges itself.
+        all.reduce(|a, b| if b.num_samples() < a.num_samples() { b } else { a }).expect("a way to draw")
+    })?;
+    let window = window.ok_or("no window")?;
+    let handle = window.window_handle()?.as_raw();
+    let display = config.display();
+    let how = ContextAttributesBuilder::new().build(Some(handle));
+    let es = ContextAttributesBuilder::new().with_context_api(ContextApi::Gles(None)).build(Some(handle));
+    let context = unsafe { display.create_context(&config, &how).or_else(|_| display.create_context(&config, &es))? };
+    let attrs = window.build_surface_attributes(Default::default())?;
+    let surface = unsafe { display.create_window_surface(&config, &attrs)? };
+    let context = context.make_current(&surface)?;
+    let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::MIN));
+    gl::load_with(|s| display.get_proc_address(&std::ffi::CString::new(s).unwrap()));
+    let interface = gpu::gl::Interface::new_load_with(|s| if s == "eglGetCurrentDisplay" { std::ptr::null() } else { display.get_proc_address(&std::ffi::CString::new(s).unwrap()) }).ok_or("no OpenGL")?;
+    let skia = gpu::direct_contexts::make_gl(interface, None).ok_or("no Skia on it")?;
+    let mut id = 0;
+    unsafe { gl::GetIntegerv(gl::FRAMEBUFFER_BINDING, &mut id) };
+    let info = FramebufferInfo { fboid: id as u32, format: gpu::gl::Format::RGBA8.into(), ..Default::default() };
+    Ok(Gl { samples: config.num_samples() as usize, stencil: config.stencil_size() as usize, skia, surface, context, window, info })
+}
+
+impl Host {
+    fn clock(&self) -> f64 {
+        self.begun.elapsed().as_secs_f64() * 1000.0
+    }
+    /// In front, or out of the way.
+    fn front(&mut self, on: bool) {
+        self.ui.shown = on;
+        let Some(g) = &self.gl else { return };
+        if on {
+            // (Drawn before it's seen.)
+            self.draw();
+            self.above = Some(self.clock() + 900.0);
+            let g = self.gl.as_ref().unwrap();
+            g.window.set_window_level(WindowLevel::AlwaysOnTop);
+            g.window.set_visible(true);
+            g.window.set_cursor_visible(false);
+            g.window.focus_window();
+            g.window.request_redraw();
+        } else {
+            g.window.set_visible(false);
+            say(json!({ "nest-hidden": true }));
+        }
+    }
+    fn heard(&mut self, v: Value) {
+        for (k, v) in v.as_object().into_iter().flatten() {
+            match k.as_str() {
+                "show" => {
+                    self.hide = None;
+                    let page = v["page"].as_str().unwrap_or("home");
+                    let same = self.ui.shown && self.ui.app.page == page && self.ui.app.menu == (v["menu"] == true);
+                    self.tick(true);
+                    if !same {
+                        self.ui.show(page, v["menu"] == true);
+                    }
+                    self.front(true);
+                }
+                "hide" => {
+                    if self.ui.shown {
+                        self.ui.shown = false;
+                        self.hide = Some(self.clock() + v.as_f64().unwrap_or(0.0));
+                    }
+                }
+                "settings" => {
+                    self.ui.settings(v.clone());
+                    self.fetch();
+                    self.photo();
+                }
+                "photo" => {
+                    self.ui.wall.photo(v);
+                    self.photo();
+                }
+                "key" => self.key(v.as_str().unwrap_or("")),
+                "quit" => std::process::exit(0),
+                _ => {}
+            }
+        }
+        self.again();
+    }
+    fn again(&mut self) {
+        self.changed = true;
+        self.next();
+    }
+    fn next(&self) {
+        if let Some(g) = self.gl.as_ref().filter(|_| self.ui.shown) {
+            g.window.request_redraw();
+        }
+    }
+    fn key(&mut self, k: &str) {
+        if !self.ui.shown {
+            return;
+        }
+        match k {
+            "ArrowLeft" => self.ui.arrow(0),
+            "ArrowUp" => self.ui.arrow(1),
+            "ArrowRight" => self.ui.arrow(2),
+            "ArrowDown" => self.ui.arrow(3),
+            "Enter" => self.ui.press(),
+            "Escape" | "GoBack" => self.ui.back(),
+            _ => say(json!({ "nest-key": k })),
+        }
+        self.again();
+    }
+    fn photo(&mut self) {
+        if let Some(src) = self.ui.wall.wants() {
+            let (res, keep, t) = (self.ui.app.o.res.clone(), self.ui.app.o.dir.join("pics"), self.tell.clone());
+            std::thread::spawn(move || {
+                if let Some(p) = wall::load(&src, &res, &keep) {
+                    let _ = t.send_event(Msg::Wall(src, p));
+                }
+            });
+        }
+    }
+    /// Weather and news: from what was kept, then new ones when those are old.
+    fn fetch(&mut self) {
+        self.fetched = self.clock();
+        let o = &self.ui.app.o;
+        let (dir, t) = (o.dir.clone(), self.tell.clone());
+        let (lat, lng) = (o.num("location.lat", 25.3463), o.num("location.lng", 55.4209));
+        let feeds: Vec<(String, String)> = if o.on("news.enabled", true) { o.arr("news.feeds").iter().map(|f| (crate::store::text(f, "name"), crate::store::text(f, "url"))).collect() } else { vec![] };
+        self.ui.app.news_loading = self.ui.app.news.is_empty() && !feeds.is_empty();
+        std::thread::spawn(move || {
+            let old = |f: &str, min: u64| std::fs::metadata(dir.join(f)).and_then(|m| m.modified()).map_or(true, |t| SystemTime::now().duration_since(t).is_ok_and(|d| d > Duration::from_secs(min * 60)));
+            let send = |m| {
+                let _ = t.send_event(m);
+            };
+            send(Msg::Weather(weather::kept(&dir, lat, lng, Local::now())));
+            let n = news::kept(&dir);
+            if !n.is_empty() {
+                send(Msg::News(n))
+            }
+            if (old("weather.json", 30) || weather::kept(&dir, lat, lng, Local::now()).is_none()) && weather::fetch(&dir, lat, lng).is_some() {
+                send(Msg::Weather(weather::kept(&dir, lat, lng, Local::now())))
+            }
+            if !feeds.is_empty() && old("news.json", 10) {
+                send(Msg::News(news::fetch(&dir, &feeds)))
+            }
+        });
+    }
+    /// The clock, and what comes with it.
+    fn tick(&mut self, now: bool) {
+        let t = Local::now();
+        let m = t.timestamp() / 60;
+        if m != self.minute || now {
+            self.minute = m;
+            let night = self.ui.app.times.night;
+            self.ui.app.tick(t);
+            if self.ui.app.times.night != night || now {
+                self.ui.wall.choose(&self.ui.app.o, self.ui.app.times.night);
+            }
+            self.ui.dirty = true;
+        }
+        let c = self.clock();
+        if c - self.fetched > 5.0 * 60000.0 {
+            self.fetch()
+        }
+        if c >= self.turn {
+            if self.turn > 0.0 {
+                self.ui.wall.turn()
+            }
+            self.turn = c + self.ui.wall.every.max(10000.0);
+        }
+        if c >= self.headline {
+            self.ui.app.line += 1;
+            let all = self.ui.app.headlines();
+            self.headline = c + if all.is_empty() { 5000.0 } else { (5000.0 + all[self.ui.app.line % all.len()].1.chars().count() as f64 * 70.0).min(14000.0) };
+            self.ui.dirty |= self.ui.app.page == "home";
+        }
+        self.photo();
+    }
+    fn draw(&mut self) {
+        let clock = self.clock();
+        let Some(g) = &mut self.gl else { return };
+        let size = g.window.inner_size();
+        let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else { return };
+        if (g.surface.width(), g.surface.height()) != (Some(size.width), Some(size.height)) {
+            g.surface.resize(&g.context, w, h);
+        }
+        if (self.ui.look.wide, self.ui.look.high) != (size.width as f32, size.height as f32) {
+            self.ui.resize(size.width as f32, size.height as f32, g.window.scale_factor() as f32);
+        }
+        let t = backend_render_targets::make_gl((size.width as i32, size.height as i32), g.samples, g.stencil, g.info);
+        let Some(mut s) = surfaces::wrap_backend_render_target(&mut g.skia, &t, SurfaceOrigin::BottomLeft, skia_safe::ColorType::RGBA8888, None, None) else { return };
+        // Only the news along the bottom going by: over a picture of everything else.
+        let same = self.rest.take().filter(|_| !self.moving && !self.changed && !self.ui.dirty && !self.ui.pics.take());
+        if let Some(i) = same {
+            s.canvas().draw_image(&i, (0, 0), None);
+            self.rest = Some(i);
+        } else {
+            self.moving = self.ui.draw(s.canvas(), clock);
+            self.changed = false;
+            if !self.moving && self.ui.nest.late.is_some() {
+                self.rest = Some(s.image_snapshot());
+            }
+        }
+        self.slides = self.ui.draw_late(s.canvas(), clock);
+        let _ = g.skia.flush_and_submit();
+        let _ = g.surface.swap_buffers(&g.context);
+    }
+}
+
+impl ApplicationHandler<Msg> for Host {
+    fn resumed(&mut self, ev: &ActiveEventLoop) {
+        if self.gl.is_some() {
+            return;
+        }
+        match open(ev) {
+            Ok(g) => {
+                self.gl = Some(g);
+                self.tick(true);
+                say(json!({ "nest-ready": true }));
+            }
+            Err(e) => {
+                // The other version goes on without it.
+                eprintln!("no window: {e}");
+                std::process::exit(4);
+            }
+        }
+    }
+    fn user_event(&mut self, _: &ActiveEventLoop, m: Msg) {
+        match m {
+            Msg::Line(v) => return self.heard(v),
+            Msg::Alone => std::process::exit(0),
+            Msg::Wake => {}
+            Msg::News(n) => {
+                (self.ui.app.news, self.ui.app.news_loading) = (n, false);
+            }
+            Msg::Weather(w) => self.ui.app.weather = w,
+            Msg::Wall(src, p) => {
+                let c = self.clock();
+                self.ui.wall.came(&src, p, c);
+            }
+        }
+        self.ui.dirty = true;
+        self.again();
+    }
+    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, e: WindowEvent) {
+        match e {
+            WindowEvent::RedrawRequested => {
+                self.draw();
+                if self.moving || self.slides {
+                    self.next()
+                }
+            }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.again(),
+            WindowEvent::CloseRequested => say(json!({ "nest-close": true })),
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                if let Some(g) = &self.gl {
+                    g.window.set_cursor_visible(false)
+                }
+                let k = match &event.logical_key {
+                    Key::Named(NamedKey::Space) => "Enter".into(),
+                    Key::Named(NamedKey::Backspace | NamedKey::BrowserBack | NamedKey::GoBack) => "Escape".into(),
+                    Key::Named(n) => format!("{n:?}"),
+                    Key::Character(c) => c.to_string(),
+                    _ => return,
+                };
+                // Held: arrows go on, the rest is one press.
+                if !event.repeat || k.starts_with("Arrow") {
+                    self.key(&k)
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                if (position.x - self.pointer.x).abs() + (position.y - self.pointer.y).abs() > 2.0 {
+                    self.pointer = position;
+                    if let Some(g) = &self.gl {
+                        g.window.set_cursor_visible(true)
+                    }
+                    if self.ui.point(position.x as f32, position.y as f32) {
+                        self.again()
+                    }
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let y = match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => y as f64,
+                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y / 40.0,
+                };
+                if y.abs() >= 0.5 {
+                    self.key(if y > 0.0 { "ArrowUp" } else { "ArrowDown" })
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                if self.ui.shown && self.ui.point(self.pointer.x as f32, self.pointer.y as f32) {
+                    self.ui.press();
+                    self.again()
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Right | MouseButton::Back, .. } => self.key("Escape"),
+            _ => {}
+        }
+    }
+    fn new_events(&mut self, _: &ActiveEventLoop, c: StartCause) {
+        if matches!(c, StartCause::ResumeTimeReached { .. }) && self.gl.is_some() {
+            let clock = self.clock();
+            if self.hide.is_some_and(|t| t <= clock) {
+                self.hide = None;
+                self.front(false);
+            }
+            if self.above.is_some_and(|t| t <= clock) {
+                self.above = None;
+                if let Some(g) = &self.gl {
+                    g.window.set_window_level(WindowLevel::Normal);
+                }
+            }
+            self.ui.late(clock);
+            if self.ui.shown {
+                self.tick(false);
+                if self.ui.dirty {
+                    self.again()
+                }
+            }
+        }
+    }
+    fn about_to_wait(&mut self, ev: &ActiveEventLoop) {
+        let clock = self.clock();
+        let soon = self.ui.late(clock).into_iter().chain(self.hide).chain(self.above).fold(if self.ui.shown { clock + 1000.0 } else { clock + 60000.0 }, f64::min);
+        if self.ui.dirty && self.ui.shown {
+            self.again()
+        }
+        ev.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_secs_f64(((soon - clock) / 1000.0).max(0.001))));
+    }
+}

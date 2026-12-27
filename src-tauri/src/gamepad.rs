@@ -88,7 +88,9 @@ impl Ctx {
     fn key(&mut self, m: Mode, name: &'static str) {
         match m {
             Mode::Launcher => {
-                let _ = self.app.emit("gamepad-key", name);
+                if !crate::nest::key(&self.app, name) {
+                    let _ = self.app.emit("gamepad-key", name);
+                }
             }
             Mode::Embedded { .. } => {
                 if name == "Enter" {

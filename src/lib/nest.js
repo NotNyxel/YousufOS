@@ -1,16 +1,46 @@
-// "Kotlin only" (Settings -> Experimental): the pages that are written in Kotlin
-// already (nest/Host.kt) lie over this web version, which has the rest. This says
-// when they may be in front, and does what they ask for.
+// "Kotlin only" on the TV, "Rust only" on a computer (Settings -> Experimental):
+// the pages that are written in those already (nest/Host.kt, desktop/) lie over
+// this web version, which has the rest. This says when they may be in front, and
+// does what they ask for.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { android, isAndroid, listen } from "./platform";
+import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
 const PAGES = ["home", "prayer", "apps", "news"];
-export const canNest = () => isAndroid() && typeof android().nestShow === "function";
-export const nestOn = (settings) => canNest() && settings.experimental?.nest === true && android().nestOk();
+const send = (line) => invoke("nest_send", { line }).catch(() => {});
+const PC = {
+  nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
+  nestSettings: (json) => send({ settings: JSON.parse(json) }), nestPhoto: (json) => send({ photo: JSON.parse(json) }),
+};
+const api = () => (isAndroid() ? android() : PC);
+/** It comes with this YousufOS; it hasn't stopped twice. (A computer has to be asked, once.) */
+const pc = { there: false, ok: false };
+if (isTauri() && !isAndroid()) Promise.all([invoke("nest_there"), invoke("nest_ok")]).then(([there, ok]) => {
+  Object.assign(pc, { there, ok });
+  window.dispatchEvent(new Event("yos-nest"));
+}, () => {});
+export const canNest = () => (isAndroid() ? typeof android().nestShow === "function" : pc.there);
+export const nestOk = () => (isAndroid() ? android().nestOk() : pc.ok);
+export const nestOn = (settings) => canNest() && settings.experimental?.nest === true && nestOk();
+/** Switched on again: as if nothing had happened. */
+export function nestAgain() {
+  if (isAndroid()) return android().nestAgain();
+  pc.ok = pc.there;
+  invoke("nest_again").catch(() => {});
+}
+/** Draws again once the computer has answered. */
+export function useNestThere() {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const f = () => set((n) => n + 1);
+    window.addEventListener("yos-nest", f);
+    return () => window.removeEventListener("yos-nest", f);
+  }, []);
+  return canNest();
+}
 
 /** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice. True while it's in front. */
 export function useNest({ loaded, on, page, covered, settings, photo, quick, onAsk, onPage }) {
-  const can = canNest();
+  const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
   useEffect(() => {
@@ -36,15 +66,20 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
         told.current = p;
         calls.current.onPage(p);
       }),
+      // (A computer: it stopped by itself. This version goes on.)
+      listen("nest-gone", () => {
+        pc.ok = false;
+        window.dispatchEvent(new Event("yos-nest"));
+      }),
     ];
     return () => offs.forEach((o) => o.then((f) => f()));
   }, [can]);
 
   useEffect(() => {
-    if (can && on) android().nestSettings(JSON.stringify(settings));
+    if (can && on) api().nestSettings(JSON.stringify(settings));
   }, [can, on, settings, up]);
   useEffect(() => {
-    if (can && on && up) android().nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
+    if (can && on && up) api().nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
   }, [can, on, up, photo]);
   const was = useRef(false);
   useEffect(() => {
@@ -52,16 +87,16 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
     document.documentElement.classList.toggle("nest", up);
     if (up) {
       // It moved there by itself: nothing to tell.
-      if (!was.current || told.current !== page) android().nestShow(page, !!document.activeElement?.closest?.("nav[data-sidebar]"));
-      android().nestReady();
-    } else android().nestHide(quick ? 60 : 260);
+      if (!was.current || told.current !== page) api().nestShow(page, !!document.activeElement?.closest?.("nav[data-sidebar]"));
+      api().nestReady();
+    } else api().nestHide(quick ? 60 : 260);
     told.current = "";
     was.current = up;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [can, loaded, up, page]);
   // The start: it asked for something before anyone could answer.
   useEffect(() => {
-    if (can && on) android().nestReady();
+    if (can && on) api().nestReady();
   }, [can, on]);
   return up;
 }
