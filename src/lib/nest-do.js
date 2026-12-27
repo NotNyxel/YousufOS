@@ -2,16 +2,33 @@
 import { invoke, setAutostart, system } from "./platform";
 import { deviceVoices, speakDua } from "./dua-voice";
 import { backupName, makeBackup, readBackup } from "./backup";
+import { allChannels, matchChannels, quickChannels } from "./channels";
 import { nestAgain } from "./nest";
 import { notifyPhones } from "./notify";
 
 /** Text that comes back is shown along the bottom. */
-export async function nestDo(what, args, { actions, settings, replace, t }) {
+export async function nestDo(what, args, { actions, settings, replace, t, ask }) {
   const [kind, name] = what.split(":");
   switch (kind) {
     case "action": return actions[name]?.(args ?? undefined);
     case "event": return void window.dispatchEvent(new CustomEvent(name, { detail: args }));
     case "dua": return void speakDua(args, settings.adhan.volume);
+    case "ask": return ask[name](args);
+    case "search": {
+      if (name === "quick") return matchChannels(quickChannels(settings), args, 12);
+      if (name === "channels") return matchChannels(await allChannels(settings).catch(() => quickChannels(settings)), args, 24);
+      const { createClient, episodeCode, normalizeServer } = await import("../jellyfin/api");
+      const server = normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096");
+      const auth = settings.jellyfin?.auth;
+      if (auth?.server !== server || settings.jellyfin?.native === false) return [];
+      const j = createClient(server, auth);
+      const r = await j.items({ searchTerm: args, recursive: true, includeItemTypes: "Movie,Series,Episode,MusicAlbum", limit: 16 }).catch(() => null);
+      return (r?.Items || []).map((it) => ({
+        id: it.Id, item: it, src: j.image(it, "Primary", { height: 330 }) || j.image(it, "Primary", { height: 330, fromSeries: true }) || "",
+        title: it.Type === "Episode" ? it.SeriesName : it.Name,
+        sub: it.Type === "Episode" ? `${episodeCode(it)} · ${it.Name}` : String(it.ProductionYear || t(it.Type === "Series" ? "Shows" : it.Type === "MusicAlbum" ? "Music" : "Films")),
+      }));
+    }
     case "panel": return invoke("admin_info").catch(() => null);
     case "voices": return deviceVoices();
     case "ntfy": return void (await notifyPhones(settings.notify, "YousufOS", args, "white_check_mark"));

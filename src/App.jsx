@@ -1480,6 +1480,13 @@ export default function App() {
       setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
     },
   };
+  // (A channel it started: over when the player closes.)
+  useEffect(() => {
+    if (!nestOn(settings)) return;
+    const off = listen("player-closed", () => setTvPlaying(false));
+    return () => off.then((f) => f());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.experimental]);
   const [updatePhase, updateLatest] = [useUpdatePart("phase"), useUpdatePart("latest")];
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
@@ -1498,10 +1505,17 @@ export default function App() {
     },
     onSection: setSection,
     onSet: update,
-    onDo: (what, args) => nestDo(what, args, { actions, settings, replace, t }),
+    onDo: (what, args) => nestDo(what, args, { actions, settings, replace, t, ask: askTv }),
     onAsk: (w) => {
       const app = w.app && [...apps, ...moreApps].find((a) => a.id === w.app);
-      if (app) onLaunch(app);
+      if (app) onLaunch(w.search ? { ...app, url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(w.search)}` } : app);
+      else if (w.watch) {
+        const l = w.list || [w.watch];
+        playExternal(l, Math.max(0, l.findIndex((c) => c.url === w.watch.url))).then(() => setTvPlaying(true), () => go("livetv"));
+      } else if (w.film) {
+        setJfStart({ item: w.film, play: false });
+        setJellyfin(normalizeServer(settings.appUrls?.jellyfin || "http://localhost:8096"));
+      }
       else if (w.read) onLaunch({ id: "news", name: t("News"), url: w.read, bg: "#0b0d12" });
       else if (w.page) go(w.page, w.section);
     },

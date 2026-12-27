@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news", "settings"];
+export const NESTED = ["home", "prayer", "apps", "news", "settings", "search"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const api = {
   nestShow: (page, menu, section) => send({ show: { page, menu, section } }), nestHide: (ms, left) => send({ hide: ms, left }), nestReady: () => send({ ready: true }),
@@ -55,7 +55,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
   const calls = useRef({});
   const [sets, setSets] = useState(0); // how many of its changes are in the settings here
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage, onSection, onSet, onDo, section };
+    calls.current = { onAsk, onPage, onSection, onSet, onDo, section, up };
   });
   const told = useRef(""); // the page it said it's on
   const part = useRef(""); // the part of the settings it said it shows
@@ -71,6 +71,8 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
         part.current = s;
         calls.current.onSection(s);
       }),
+      // (Typed on a phone.)
+      listen("remote-text", (type) => calls.current.up && send({ type })),
       listen("nest-active", () => window.dispatchEvent(new Event("yos-active"))),
       listen("nest-set", ({ path, value, n }) => {
         calls.current.onSet(path, value);

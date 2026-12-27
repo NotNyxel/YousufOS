@@ -9,6 +9,7 @@ mod nest;
 mod news;
 mod pics;
 mod rows;
+mod search;
 mod settings;
 mod shell;
 mod store;
@@ -28,7 +29,7 @@ use shell::App;
 use std::{collections::HashMap, io::Write, path::PathBuf};
 
 /// The pages that are here.
-const PAGES: [&str; 5] = ["home", "prayer", "apps", "news", "settings"];
+const PAGES: [&str; 6] = ["home", "prayer", "apps", "news", "settings", "search"];
 
 /// Everything on the screen, and what the keys do to it.
 pub struct Ui {
@@ -76,7 +77,7 @@ impl Ui {
         let app = App {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
             photo: Default::default(), one: 0, line: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
-            section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}),
+            section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}), seek: Default::default(),
         };
         Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN }
     }
@@ -229,6 +230,9 @@ impl Ui {
         if self.app.page != p {
             self.close_all();
             self.app.unlocked &= p == "settings";
+            if self.app.page == "search" {
+                self.app.seek = Default::default();
+            }
             self.app.page = p.into();
             self.nest.top();
             self.told = Some(self.clock + 700.0);
@@ -286,7 +290,7 @@ impl Ui {
             Act::Read(url) => say(json!({ "nest-go": { "read": url } })),
             Act::Watch(i) => {
                 if let Some(c) = self.app.channels().get(i) {
-                    say(json!({ "nest-go": { "watch": c } }))
+                    say(json!({ "nest-go": { "watch": c, "list": self.app.channels() } }))
                 }
             }
         }
@@ -403,6 +407,7 @@ impl Ui {
             }
         }
         rows::late(self);
+        search::late(self);
         if self.look_at.is_some_and(|t| t <= clock) {
             self.look_at = None;
             (self.app.about, self.dirty) = (self.nest.at.clone(), true);
@@ -418,7 +423,7 @@ impl Ui {
             self.told = None;
             say(json!({ "nest-page": self.app.page }));
         }
-        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
+        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, self.app.seek.due[0], self.app.seek.due[1], rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
     }
     /// True while something moves.
     pub fn draw(&mut self, c: &skia_safe::Canvas, clock: f64) -> bool {

@@ -1251,7 +1251,7 @@ fn updates(r: &mut Rows) {
         if p.len() == 2 { p.join("/") } else { String::new() }
     }));
     let k = o.str("updates.token");
-    let hint = if k.is_empty() { "Not needed for a public repository. For a private one: a fine-grained token with read access to its contents".into() } else { r.with("Saved ({tail})", &[("tail", &format!("…{}", &k[k.len().saturating_sub(4)..]))]) };
+    let hint = if k.is_empty() { "Not needed for a public repository. For a private one: a fine-grained token with read access to its contents".into() } else { r.with("Saved ({tail})", &[("tail", &format!("…{}", k.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<String>()))]) };
     r.action("GitHub token", &hint, "i:key-round", |u| {
         let s = typing(&u.app, u.app.t("GitHub token"), u.app.t("Typing is easier from the phone remote (Admin panel → Remote → Keyboard)."), "", |u, v| u.put("updates.token", json!(v.replace(|c: char| c.is_whitespace() || "\"'`".contains(c), ""))));
         u.open(s.private())

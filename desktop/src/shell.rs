@@ -3,6 +3,7 @@ use crate::{
     el::{Act, Back, Tree},
     homes,
     rows::Over,
+    search::{self, Seek},
     settings,
     look::{css, fade, gradient, Grad, Look, Shape},
     news,
@@ -52,6 +53,7 @@ pub struct App {
     pub toast: Option<(String, f64)>,
     /// What the other version knows: the phone panel's address, voices, the version …
     pub info: Value,
+    pub seek: Seek,
 }
 
 pub fn act(page: &str) -> Act {
@@ -141,6 +143,7 @@ pub fn build(a: &App, l: &Look) -> Tree {
             "prayer" => prayer(e, a),
             "apps" => apps(e, a, l),
             "news" => news(e, a),
+            "search" => search::build(e, a, l),
             "settings" if a.locked() => settings::locked(e, a),
             "settings" => settings::build(e, a, l),
             _ => match layout.as_str() {
@@ -254,7 +257,7 @@ pub fn face(e: &mut Tree, a: &App, p: &Value) {
     }
 }
 /// An app, its name under it while it has the highlight.
-fn tile(e: &mut Tree, a: &App, l: &Look, p: &Value, names: &str, start: bool) {
+pub fn tile(e: &mut Tree, a: &App, l: &Look, p: &Value, names: &str, start: bool) {
     let id = text(p, "id");
     let key = format!("app:{id}");
     e.boxed(names, |e| {

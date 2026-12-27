@@ -398,6 +398,16 @@ pub fn typed(u: &mut Ui, k: &str) -> bool {
             }
             _ => false,
         },
+        // The search page has its own line to type in.
+        None if u.app.page == "search" && !u.app.menu => match k {
+            "Backspace" => crate::search::erase(u),
+            " " if u.app.seek.text.is_empty() => false,
+            k if k.chars().count() == 1 => {
+                crate::search::put(u, k);
+                true
+            }
+            _ => false,
+        },
         _ => false,
     }
 }

@@ -146,6 +146,12 @@ impl Host {
         } else {
             g.window.set_decorations(false);
             g.window.set_fullscreen(Some(Fullscreen::Borderless(None)));
+            // (Where nothing manages windows it has to be that large by itself.)
+            #[cfg(target_os = "linux")]
+            if let Some(m) = g.window.current_monitor() {
+                let _ = g.window.request_inner_size(m.size());
+                g.window.set_outer_position(m.position());
+            }
         }
     }
     /// In front, or out of the way.
@@ -219,6 +225,11 @@ impl Host {
                     self.ui.dirty = true;
                 }
                 "toast" => self.ui.toast(v.as_str().unwrap_or("").into()),
+                "type" => {
+                    for c in v.as_str().unwrap_or("").chars() {
+                        crate::rows::typed(&mut self.ui, &c.to_string());
+                    }
+                }
                 "answer" => self.ui.answer(v),
                 "window" => {
                     self.window = v == true;

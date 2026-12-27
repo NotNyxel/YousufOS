@@ -58,6 +58,8 @@ pub struct El {
     /// A shadow under the words.
     pub glow: bool,
     pub ltr: bool,
+    /// Its words say which way they run.
+    pub auto: bool,
     /// Fading: where to (keys that start with "fade:").
     pub gone: f32,
     pub wish: i32,
@@ -146,7 +148,7 @@ impl Tree {
     fn add(&mut self, kind: Kind, names: &str, s: &str) -> &mut El {
         let id = self.n.len();
         self.n.push(El {
-            kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, bar: false, back: None, share: -1.0, glow: false, ltr: false,
+            kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, bar: false, back: None, share: -1.0, glow: false, ltr: false, auto: false,
             gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
             least: f32::NAN, for_: (f32::NAN, f32::NAN), set: false, size: 0.0, weight: 400, lead: 1.5, lead_px: 0.0, track: 0.0, align: 0, upper: false, tab: false, quran: false, rtl: false,
         });
@@ -278,6 +280,14 @@ impl Tree {
         }
         if e.ltr {
             e.rtl = false
+        }
+        if e.auto {
+            // (The first letter that has a direction.)
+            e.rtl = e.s.chars().find_map(|c| match c {
+                '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}' => Some(true),
+                c if c.is_alphabetic() => Some(false),
+                _ => None,
+            }).unwrap_or(false);
         }
         e.st = st;
         for k in 0..self.n[id].kids.len() {
