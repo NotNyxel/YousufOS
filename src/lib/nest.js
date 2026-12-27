@@ -10,6 +10,7 @@ const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
   nestSettings: (json) => send({ settings: JSON.parse(json) }), nestPhoto: (json) => send({ photo: JSON.parse(json) }),
+  nestFamily: (json) => send({ family: JSON.parse(json) }),
 };
 const api = () => (isAndroid() ? android() : PC);
 /** It comes with this YousufOS; it hasn't stopped twice. (A computer has to be asked, once.) */
@@ -40,8 +41,8 @@ export function useNestThere() {
   return canNest();
 }
 
-/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, quick, onAsk, onPage }) {
+/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
+export function useNest({ loaded, on, page, covered, settings, photo, family, quick, onAsk, onPage, onSet }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -57,13 +58,15 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
 
   const calls = useRef({});
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage };
+    calls.current = { onAsk, onPage, onSet };
   });
   const told = useRef(""); // the page it said it's on
   useEffect(() => {
     if (!can) return;
     const offs = [
       listen("nest-go", (what) => calls.current.onAsk(what)),
+      // Something was changed there: {path, value}.
+      listen("nest-set", (x) => calls.current.onSet(x.path, x.value)),
       listen("nest-page", (p) => {
         told.current = p;
         calls.current.onPage(p);
@@ -83,6 +86,10 @@ export function useNest({ loaded, on, page, covered, settings, photo, quick, onA
   useEffect(() => {
     if (can && on && up) api().nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
   }, [can, on, up, photo]);
+  const board = JSON.stringify(family.map(({ id, kind, title, sub }) => ({ id, kind, title, sub })));
+  useEffect(() => {
+    if (can && on && up) api().nestFamily?.(board);
+  }, [can, on, up, board]);
   const was = useRef(false);
   useEffect(() => {
     if (!can || !loaded) return;

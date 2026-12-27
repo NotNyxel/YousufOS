@@ -25,6 +25,8 @@ class Nest(ctx: Context) : View(ctx) {
   /** Asked before the highlight goes: (from, way) -> true: dealt with. Told where it went. */
   var leaving: (El, Int) -> Boolean = { _, _ -> false }
   var moved: (El) -> Unit = {}
+  /** Told what was scrolled. */
+  var scrolled: (String) -> Unit = {}
   var still = false // tests: everything where it's going to be, at once
   private class Live { var grow = 1f; var from = 1f; var to = 1f; var t = 0L; var sx = 0f; var sy = 0f; var fx = 0f; var fy = 0f; var tx = 0f; var ty = 0f; var st = 0L; var a = Float.NaN; var af = 0f; var at = 0f; var ast = 0L }
   private val live = HashMap<String, Live>()
@@ -57,6 +59,10 @@ class Nest(ctx: Context) : View(ctx) {
   private var count = 0
   private fun name(e: El) { if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
   private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
+  /** How far something is scrolled (or will be). */
+  fun slid(key: String) = live[key]?.ty ?: 0f
+  /** It's on the page, but not on its first button. */
+  fun away(): Boolean { ready(); val s = start() ?: return false; return !s.bar && s.key != at }
   /** To the page's own first button. */
   fun start0(): Boolean { ready(); val e = start()?.takeIf { !it.bar } ?: return false; at = null; focus(e.key, tell = false, glide = false); return true }
   fun get(key: String?): El? = if (key == null) null else buttons.firstOrNull { it.key == key }
@@ -171,6 +177,7 @@ class Nest(ctx: Context) : View(ctx) {
     val tx = if (p.rtl) x.coerceIn(-mx, 0f) else x.coerceIn(0f, mx); val ty = y.coerceIn(0f, my)
     if (tx == l.tx && ty == l.ty) return
     l.tx = tx; l.ty = ty
+    scrolled(p.key)
     if (glide && !still) { l.fx = l.sx; l.fy = l.sy; l.st = SystemClock.uptimeMillis() } else { l.sx = tx; l.sy = ty; l.st = 0 }
     invalidate()
   }
@@ -214,7 +221,7 @@ class Nest(ctx: Context) : View(ctx) {
       val l = live(e.key)
       if (l.to != s.scale) { l.from = l.grow; l.to = s.scale; l.t = clock }
       l.grow = step(l.from, l.to, l.t, 170f)
-      if (l.grow != 1f) c.scale(l.grow, l.grow, e.w / 2, e.h / 2)
+      if (l.grow != 1f) c.scale(l.grow, l.grow, e.w * e.pivot, e.h / 2)
     } else if (s.scale != 1f) c.scale(s.scale, s.scale, e.w / 2, e.h / 2)
     if (s.turn != 0f) c.rotate(s.turn, e.w / 2, e.h / 2)
     if (alpha < 0.996f) { val o = 60 * Look.px; c.saveLayerAlpha(-o, -o, e.w + o, e.h + o, (alpha * 255).toInt()) }

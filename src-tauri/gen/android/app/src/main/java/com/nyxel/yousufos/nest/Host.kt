@@ -44,26 +44,42 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.go = ::go; app.launch = ::launch; app.play = ::play
     app.open = { url -> if (url.isNotEmpty()) ask(JSONObject().put("read", url)) }
     nest.leaving = ::leaving
-    nest.moved = { e -> if (e.bar) preview(e.key.removePrefix("menu:")) }
+    nest.moved = { e -> app.menuAt = if (e.bar) e.key.removePrefix("menu:") else ""; if (e.bar) preview(app.menuAt) else if (o.str("layout") == "discover") look(e.key) }
+    nest.scrolled = { if (it == "cinema") { val far = nest.slid(it) > 60 * Look.px; if (far != deep) { deep = far; nest.again() } } }
+    app.slid = { nest.slid(it) }
   }
+
+  /** Which menu this layout has: "side", "top" or "none". */
+  private val bar get() = Layouts.bar(o)
+  private var deep = false
+  /** Discover: the top tells about what the highlight rests on, a moment after it stops there. */
+  private var lookAt = ""
+  private val about = Runnable { if (app.about != lookAt) { app.about = lookAt; nest.again() } }
+  private fun look(key: String) { lookAt = key; ui.removeCallbacks(about); ui.postDelayed(about, 110) }
+  /** Cinema: the next slide. */
+  private val slide = object : Runnable { override fun run() {
+    val left = app.slideAt + 14000 - System.currentTimeMillis()
+    if (left <= 0) { app.slideAt = System.currentTimeMillis(); if (app.page == "home" && o.str("layout") == "cinema") { app.slide++; nest.again() } }
+    ui.postDelayed(this, if (left <= 0) 14000L else left)
+  } }
 
   fun show(page: String, menu: Boolean) {
     val same = shown && app.page == page && app.menu == menu
     if (!shown) {
       shown = true; visibility = VISIBLE
       ui.removeCallbacks(away)
-      load(); ui.removeCallbacks(minute); minute.run(); ui.removeCallbacks(headline); ui.postDelayed(headline, 5000)
+      load(); ui.removeCallbacks(minute); minute.run(); ui.removeCallbacks(headline); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.removeCallbacks(slide); ui.postDelayed(slide, 14000)
     }
     wait.hide()
     if (same) return
-    app.menu = menu; page(page); wall.show(o, app.times.night, page); nest.ready()
-    if (menu) nest.focus("menu:$page", tell = false, glide = false) else inside()
+    app.menu = menu && bar != "none"; app.menuAt = if (app.menu) page else ""; page(page); wall.show(o, app.times.night, page); nest.ready()
+    if (app.menu) nest.focus("menu:$page", tell = false, glide = false) else inside()
   }
   /** The web version goes on. It stays in sight until that has drawn its page. */
   fun hide(at: Long) {
     if (!shown) return
     shown = false
-    ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(peek); ui.removeCallbacks(report)
+    ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); ui.removeCallbacks(peek); ui.removeCallbacks(report)
     ui.removeCallbacks(away); ui.postDelayed(away, at)
   }
   /** The web version's page is drawn now. */
@@ -71,6 +87,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private val away = Runnable { visibility = GONE; wait.hide(); wall.stop() }
   fun settings(json: String) { o.put(JSONObject(json)); if (shown) { wall.show(o, app.times.night, app.page); mine(); nest.again() } }
   fun photo(json: String) = wall.photo(json)
+  /** What the family board says now. */
+  fun family(json: String) { app.family = JSONArray(json).objects().map { Family(it.optString("id"), it.optString("kind"), it.optString("title"), it.optString("sub")) }; nest.again() }
   fun ready() { web = true; later?.let { later = null; ask(it) } }
   fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown() }
 
@@ -87,7 +105,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** The next one along the bottom of the home screen. */
   private val headline = object : Runnable { override fun run() {
     val all = app.headlines(); app.line++
-    if (all.isNotEmpty() && app.page == "home" && o.str("layout") != "guide") nest.again()
+    if (all.isNotEmpty() && app.page == "home" && o.str("layout").let { it.isEmpty() || it == "classic" }) nest.again()
     ui.postDelayed(this, if (all.isEmpty()) 5000L else minOf(14000L, 5000L + all[app.line % all.size].second.length * 70))
   } }
 
@@ -104,7 +122,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** The channels for the home screen: watched last, then favourites, then a few to start with. */
   private fun mine() {
     val by = dish.associateBy { it.url }; val seen = HashSet<String>(); val out = ArrayList<Channel>()
-    fun add(c: JSONObject) { val u = c.optString("url"); if (c.optBoolean("web") || !seen.add(u)) return; val d = by[u]; if (d == null && u.startsWith("tv:")) return; out.add(if (d != null) of(d) else Channel(u, c.optString("name"), "", c.optString("logo").let { if (it.startsWith("http") || it.startsWith("pics/")) it else "" }, 0, raw = c)) }
+    fun add(c: JSONObject) { val u = c.optString("url"); if (c.optBoolean("web") || !seen.add(u)) return; val d = by[u]; if (d == null && u.startsWith("tv:")) return; out.add(if (d != null) of(d) else Channel(u, c.optString("name"), "", c.optString("logo").let { if (it.startsWith("http") || it.startsWith("pics/")) it else "" }, 0, raw = c, light = c.optBoolean("light"))) }
     (o.arr("iptv.recent").objects().take(5) + o.arr("iptv.favorites").objects()).forEach { add(it) }
     if (out.size < 6) if (dish.isNotEmpty()) dish.filter { !it.radio }.take(10).forEach { if (seen.add(it.url)) out.add(of(it)) } else o.list("official").objects().forEach { add(it) }
     app.channels = out.take(14)
@@ -125,11 +143,11 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private fun go(page: String, section: String) {
     ui.removeCallbacks(peek)
     if (page !in PAGES) return ask(JSONObject().put("page", page).put("section", section))
-    app.menu = false; page(page); nest.ready(); inside()
+    app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
   private fun page(p: String) { if (app.page != p) { app.page = p; nest.top("scroll0"); wall.page(p); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
-  private fun inside() { if (nest.width > 0 && !nest.start0()) menu() }
+  private fun inside() { if (nest.width > 0 && !nest.start0() && bar != "none") menu() }
   private var next = ""
   private val peek = Runnable { if (next in PAGES && next != app.page) page(next) }
   /** The web version is told which page this is on: a phone asks it, and Home on the remote goes through it. */
@@ -137,12 +155,12 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** Resting on an entry of the side menu shows its page. */
   private fun preview(id: String) { next = id; ui.removeCallbacks(peek); ui.postDelayed(peek, 120) }
   private fun leaving(e: El, way: Int): Boolean {
-    if (!e.bar || way != (if (o.words.rtl) 0 else 2)) return false
+    if (!e.bar || way != (if (bar == "top") 3 else if (o.words.rtl) 0 else 2)) return false
     val id = e.key.removePrefix("menu:")
-    if (id in PAGES) go(id, "") else if (id != "sleep") ask(JSONObject().put("page", id)) else { app.menu = false; nest.again(); nest.ready(); inside() }
+    if (id in PAGES) go(id, "") else if (id != "sleep") ask(JSONObject().put("page", id)) else { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() }
     return true
   }
-  private fun menu() { app.menu = true; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
+  private fun menu() { app.menu = true; app.menuAt = app.page; nest.again(); nest.ready(); nest.focus("menu:${app.page}", tell = false) }
   /** Something the web version does (a page that isn't here yet, an app, an internet channel). */
   private fun ask(what: JSONObject) { wait.show(); if (web) Bridge.emit("nest-go", what.toString()) else later = what }
 
@@ -151,25 +169,29 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (!shown) return false
     val k = e.keyCode; val press = e.action == KeyEvent.ACTION_DOWN
     val way = when (k) { KeyEvent.KEYCODE_DPAD_LEFT -> 0; KeyEvent.KEYCODE_DPAD_UP -> 1; KeyEvent.KEYCODE_DPAD_RIGHT -> 2; KeyEvent.KEYCODE_DPAD_DOWN -> 3; else -> -1 }
-    if (way >= 0) { if (press && !nest.go(way) && way == (if (o.words.rtl) 2 else 0) && !app.menu) menu(); return true }
+    if (way >= 0) { if (press && !nest.go(way) && bar != "none" && way == (if (bar == "top") 1 else if (o.words.rtl) 2 else 0) && !app.menu) menu(); return true }
     if (Keys.isOk(k) || k == KeyEvent.KEYCODE_ENTER) {
       if (press) { if (e.repeatCount == 0) { down = true; long = false } else if (down && !long && e.eventTime - e.downTime >= 550) { long = true; nest.held() } }
       else { if (down && !long) nest.ok(); down = false }
       return true
     }
     if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_BUTTON_B) {
-      if (press && e.repeatCount == 0) if (app.menu) { if (app.page == "home") { app.menu = false; nest.again(); nest.ready(); inside() } else go("home", "") } else menu()
+      if (press && e.repeatCount == 0) back()
       return true
     }
-    if (k == KeyEvent.KEYCODE_MENU) { if (press && e.repeatCount == 0 && !app.menu) menu(); return true }
+    if (k == KeyEvent.KEYCODE_MENU) { if (press && e.repeatCount == 0 && !app.menu && bar != "none") menu(); return true }
     return false
+  }
+  /** From a page to its entry in the menu (on the home screen first to its own first button), from there home. */
+  private fun back() {
+    if (app.menu) { if (app.page == "home") { app.menu = false; app.menuAt = ""; nest.again(); nest.ready(); inside() } else go("home", "") }
+    else if (app.page == "home" && nest.away()) inside()
+    else if (bar != "none") menu() else if (app.page != "home") go("home", "")
   }
 
   companion object {
     /** The pages that are here. */
     val PAGES = setOf("home", "prayer", "apps", "news")
-    /** The layouts whose home screen is here. */
-    private val HOMES = setOf("classic", "guide")
     @Volatile var view: Host? = null
     private fun notes(c: Context) = c.getSharedPreferences("nest", 0)
     /** It stopped the app twice in a row while it was in front: it rests until it's switched on again. */
@@ -182,9 +204,9 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       if (!wanted || tired(act)) return
       fun off(k: String) = q.optJSONObject(k)?.optBoolean("active") != true
       // (Continue watching from Jellyfin, a pet or the drawn sky on the home screen: still the web version's.)
-      val jf = q.optJSONObject("jellyfin"); val film = jf?.optJSONObject("auth") != null && jf.optBoolean("homeRow", true) && jf.optBoolean("native", true) && q.optString("layout", "classic") == "classic"
+      val jf = q.optJSONObject("jellyfin"); val film = jf?.optJSONObject("auth") != null && jf.optBoolean("homeRow", true) && jf.optBoolean("native", true) && q.optString("layout", "classic") in setOf("classic", "cinema", "discover")
       val fun_ = q.optJSONObject("fun"); val more = fun_?.optBoolean("sky") == true || fun_?.optString("pet", "off").let { it != null && it != "off" && it.isNotEmpty() }
-      if (off("kids") && off("simple") && q.optJSONObject("setup")?.opt("done") != false && q.optString("layout", "classic") in HOMES && !film && !more) make(act)?.show("home", false)
+      if (off("kids") && off("simple") && q.optJSONObject("setup")?.opt("done") != false && !film && !more) make(act)?.show("home", false)
     }
     fun make(act: MainActivity): Host? {
       view?.let { if (it.act === act) return it }

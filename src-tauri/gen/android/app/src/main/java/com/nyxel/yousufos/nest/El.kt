@@ -19,6 +19,12 @@ class El(val kind: Int, val names: String) {
   var back: Any? = null; var share = -1f; var glow: Shade? = null; var ltr = false; var gone = 1f; var wish = 0
   /** Only there while this button has the highlight. */
   var showsFor = ""
+  /** Looks as if it were in this button ("group-focus:"). */
+  var litBy = ""
+  /** Where it grows from: 0 its left side, 0.5 the middle. */
+  var pivot = 0.5f
+  /** Its place in a grid: first row, first column, and those after its last ones. */
+  var area: IntArray? = null
   /** These letters in the accent colour. */
   var mark: IntRange? = null; var bold = false
   var over: El? = null
@@ -27,18 +33,19 @@ class El(val kind: Int, val names: String) {
   var x = 0f; var y = 0f; var w = 0f; var h = 0f
   var lines: List<Line>? = null; var full = Float.NaN; var least = Float.NaN
   var forW = Float.NaN; var forH = Float.NaN; var set = false
-  var inW = 0f; var inH = 0f; var fixX = 0f; var fixY = 0f
+  var inW = 0f; var inH = 0f; var fixX = 0f; var fixY = 0f; var across = 1; var down = 1
   val nav get() = act != null
   // Words take their looks from what they're in.
   var size = 0f; var weight = 400; var lead = 1.5f; var leadPx = 0f; var track = 0f; var align = 0; var upper = false; var tab = false; var face = "ui"; var rtl = false
 
-  companion object { const val BOX = 0; const val WORDS = 1; const val ICON = 2; const val PICTURE = 3 }
+  companion object { /** The room a menu at the side needs, where there is none (Layouts). */ var bar = "side"; fun fit(names: String) = if (bar == "side") names else Layouts.fit(names, bar)
+    const val BOX = 0; const val WORDS = 1; const val ICON = 2; const val PICTURE = 3 }
 
-  inline fun box(names: String = "", f: El.() -> Unit = {}): El = add(El(BOX, names)).also(f)
+  inline fun box(names: String = "", f: El.() -> Unit = {}): El = add(El(BOX, fit(names))).also(f)
   fun text(words: String, names: String = "", auto: Boolean = false): El = add(El(WORDS, names)).also { it.words = words; it.auto = auto }
   fun icon(name: String, names: String = "") = add(El(ICON, names)).also { it.src = name }
   fun picture(src: String, names: String = "") = add(El(PICTURE, names)).also { it.src = src }
-  inline fun button(key: String, names: String, noinline act: () -> Unit, f: El.() -> Unit): El = add(El(BOX, names)).also { it.key = key; it.act = act; it.f() }
+  inline fun button(key: String, names: String, noinline act: () -> Unit, f: El.() -> Unit): El = add(El(BOX, fit(names))).also { it.key = key; it.act = act; it.f() }
   fun add(e: El): El { kids.add(e); e.over = this; return e }
 
   class Line(val s: String, val w: Float, val from: Int = 0)
@@ -46,7 +53,7 @@ class El(val kind: Int, val names: String) {
   /** Reads its names, and hands down what words inherit. */
   fun dress(on: String?, near: Boolean) {
     val lit = nav && key == on
-    st = Style.of(names, lit, near)
+    st = Style.of(names, lit, near || (litBy.isNotEmpty() && litBy == on))
     val o = over
     if (o != null) { size = o.size; weight = o.weight; lead = o.lead; leadPx = o.leadPx; track = o.track; align = o.align; upper = o.upper; tab = o.tab; face = o.face; rtl = o.rtl }
     else { size = Look.rem; rtl = Look.rtl }
@@ -376,23 +383,26 @@ object Flow {
     // Where each goes: the next free place.
     val taken = HashSet<Int>(); val atX = IntArray(k.size); val atY = IntArray(k.size); var cell = 0; var rows = 0
     for ((i, c) in k.withIndex()) {
-      while (true) { val x = cell % n; val y = cell / n; if (x + c.st.spanX <= n && (0 until c.st.spanY).all { b -> (0 until c.st.spanX).all { a -> (y + b) * n + x + a !in taken } }) break; cell++ }
+      c.area?.let { (r0, c0, r1, c1) -> atX[i] = c0 - 1; atY[i] = r0 - 1; c.across = c1 - c0; c.down = r1 - r0; rows = max(rows, r1 - 1) }
+      if (c.area != null) continue
+      c.across = c.st.spanX; c.down = c.st.spanY
+      while (true) { val x = cell % n; val y = cell / n; if (x + c.across <= n && (0 until c.down).all { b -> (0 until c.across).all { a -> (y + b) * n + x + a !in taken } }) break; cell++ }
       atX[i] = cell % n; atY[i] = cell / n
-      for (b in 0 until c.st.spanY) for (a in 0 until c.st.spanX) taken.add((atY[i] + b) * n + atX[i] + a)
-      rows = max(rows, atY[i] + c.st.spanY)
+      for (b in 0 until c.down) for (a in 0 until c.across) taken.add((atY[i] + b) * n + atX[i] + a)
+      rows = max(rows, atY[i] + c.down)
     }
-    val wide = FloatArray(n) { x -> val t = cols[x]; if (t.auto) k.indices.filter { atX[it] == x && k[it].st.spanX == 1 }.maxOfOrNull { wide(k[it]) } ?: 0f else if (t.fr) 0f else t.v }
+    val wide = FloatArray(n) { x -> val t = cols[x]; if (t.auto) k.indices.filter { atX[it] == x && k[it].across == 1 }.maxOfOrNull { wide(k[it]) } ?: 0f else if (t.fr) 0f else t.v }
     val frs = cols.filter { it.fr }.sumOf { it.v.toDouble() }.toFloat()
     val left = iw - wide.sum() - s.gapX * (n - 1)
     for (x in 0 until n) if (cols[x].fr) wide[x] = max(0f, left) * cols[x].v / frs
     val x0 = FloatArray(n + 1); for (x in 0 until n) x0[x + 1] = x0[x] + wide[x] + s.gapX
-    fun span(i: Int) = x0[atX[i] + k[i].st.spanX] - s.gapX - x0[atX[i]]
+    fun span(i: Int) = x0[atX[i] + k[i].across] - s.gapX - x0[atX[i]]
     val given = s.rows
     val high = FloatArray(rows)
     val full = given != null && !ih.isNaN() && given.all { it.fr }
     if (full) { val per = (ih - s.gapY * (given!!.size - 1)) / given.sumOf { it.v.toDouble() }.toFloat(); for (y in 0 until rows) high[y] = per * (given.getOrNull(y)?.v ?: 0f) }
     else {
-      for ((i, c) in k.withIndex()) { put(c, itemW(c, span(i), s), heightOf(c, itemW(c, span(i), s), Float.NaN)); if (c.st.spanY == 1) high[atY[i]] = max(high[atY[i]], c.h + my(c.st)) }
+      for ((i, c) in k.withIndex()) { put(c, itemW(c, span(i), s), heightOf(c, itemW(c, span(i), s), Float.NaN)); if (c.down == 1) high[atY[i]] = max(high[atY[i]], c.h + my(c.st)) }
       if (s.autoRowsFr || given?.all { it.fr } == true) high.fill(high.maxOrNull() ?: 0f)
       val rest = if (ih.isNaN()) 0f else ih - high.sum() - s.gapY * (rows - 1)
       if (rest > 0) for (y in 0 until rows) high[y] += rest / rows
@@ -406,7 +416,7 @@ object Flow {
     val y0 = FloatArray(rows + 1); for (y in 0 until rows) y0[y + 1] = y0[y] + high[y] + s.gapY
     for ((i, c) in k.withIndex()) {
       val q = c.st; val a = if (q.self >= 0) q.self else s.items
-      val w = itemW(c, span(i), s); val hh = y0[atY[i] + q.spanY] - s.gapY - y0[atY[i]]
+      val w = itemW(c, span(i), s); val hh = y0[atY[i] + c.down] - s.gapY - y0[atY[i]]
       val own = heightOf(c, w, hh)
       put(c, w, if (!own.isNaN()) own else if (a == 0) limH(c, hh - my(q), hh) else Float.NaN)
       c.x = x0[atX[i]] + q.m[0]; c.y = y0[atY[i]] + when (a) { 2 -> (hh - c.h) / 2; 3 -> hh - c.h; else -> q.m[1] }

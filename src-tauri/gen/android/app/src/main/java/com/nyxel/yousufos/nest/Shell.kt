@@ -24,6 +24,15 @@ class App(val o: Store) {
   var photo: Pair<String, String>? = null
   /** Which app the large card shows, and which headline the strip. */
   var one = 0; var line = 0
+  /** Cinema: the slide at the top, how many there are and when it came; Discover: what the highlight rests on. */
+  var slide = 0; var slides = 1; var slideAt = 0L; var about = ""
+  /** How far a page is scrolled. */
+  var slid: (String) -> Float = { 0f }
+  /** Where the highlight is in the menu ("": it's on the page). */
+  var menuAt = ""
+  /** What the family board says now, the feast it is, and Ramadan. */
+  var family: List<Family> = emptyList(); var eid = ""; var ramadan: Ramadan? = null
+  fun stories(): List<Pair<String, NewsPage.Item>> = (0 until 6).flatMap { i -> news.entries.mapNotNull { (k, l) -> l.getOrNull(i)?.let { k to it } } }
   /** The newest of each source in turn: (source, headline). */
   fun headlines(): List<Pair<String, String>> = (0 until 6).flatMap { i -> news.entries.mapNotNull { (k, l) -> l.getOrNull(i)?.let { k to it.title } } }
   var channels: List<Channel> = emptyList(); var dish = 0
@@ -31,11 +40,13 @@ class App(val o: Store) {
   var clock = System.currentTimeMillis()
   var times = Times.now(o)
   var sleep = ""
-  fun tick(at: Long = System.currentTimeMillis()) { clock = at; times = Times.now(o, at) }
+  fun tick(at: Long = System.currentTimeMillis()) { clock = at; times = Times.now(o, at); eid = Ramadan.eid(this); ramadan = Ramadan.now(this) }
   fun time(at: Long) = t.time(Date(at), o.on("clock24"))
   val cal: Calendar get() = Calendar.getInstance().apply { timeInMillis = clock }
 }
-class Channel(val url: String, val name: String, val number: String, val logo: String, val tuner: Int, val radio: Boolean = false, val raw: org.json.JSONObject? = null)
+class Channel(val url: String, val name: String, val number: String, val logo: String, val tuner: Int, val radio: Boolean = false, val raw: org.json.JSONObject? = null, val light: Boolean = false)
+/** A line of the family board: a match, a birthday, a note, the shopping. */
+class Family(val id: String, val kind: String, val title: String, val sub: String)
 class Program(val now: String, val start: Long, val end: Long, val next: String, val nextAt: Long) { val share: Float get() = if (end > start) ((System.currentTimeMillis() - start).toFloat() / (end - start)).coerceIn(0.03f, 1f) else 0f }
 class AppInfo(val id: String, val name: String, val pkg: String, val bg: String, val logo: String, val wide: Boolean, val pinned: Boolean, val hidden: Boolean, val cat: String = "", val desc: String = "", val store: String = "", val url: String = "")
 
@@ -43,12 +54,14 @@ object Shell {
   private val MAIN = listOf("search" to ("Ask & search" to "i:search"), "home" to ("Home" to "i:house"), "livetv" to ("Live TV" to "i:tv"), "apps" to ("Apps" to "i:layout-grid"), "games" to ("Games" to "i:gamepad-2"), "prayer" to ("Prayer" to "i:mosque"), "quran" to ("Qur'an" to "i:book-open-text"), "cameras" to ("Cameras" to "i:cctv"), "news" to ("News" to "i:newspaper"))
 
   fun build(a: App): El = El(El.BOX, "relative h-full w-full overflow-hidden text-ink").apply {
+    val bar = Layouts.bar(a.o); El.bar = bar
     if (a.page != "home") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
-    box("absolute inset-0") {
+    box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); else -> if (a.o.str("layout") == "guide") GuideHome.build(this, a) else ClassicHome.build(this, a) }
-    }
-    side(a)
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+    } }
+    El.bar = "side"
+    if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
   }
 
   private fun El.side(a: App) = box("fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col px-[1.05rem] py-[2.2rem]") {
@@ -97,12 +110,16 @@ object ClassicHome {
       box("relative flex min-h-0 flex-1 flex-col") {
         if (Look.light) wash()
         box("flex items-start justify-between ps-[9rem] pe-[3.5rem] pt-[2.6rem]") {
-          box("pt-[0.6rem]") { a.photo?.let { w -> box {
+          box("pt-[0.6rem]") {
+            if (a.eid.isNotEmpty()) box("mb-[1rem] flex w-fit items-center gap-[0.8rem] rounded-full bg-accent px-[1.3rem] py-[0.5rem] text-on-accent shadow-xl") { text("عيد مبارك", "arabic text-[1.3rem] font-bold"); text(t("${a.eid} Mubarak"), "text-[1rem] font-semibold") }
+            a.photo?.let { w -> box {
             text(t("Now showing"), "text-[0.85rem] font-semibold uppercase tracking-[0.22em] text-ink-faint")
             text(w.first, "mt-[0.2rem] max-w-[34rem] truncate text-[1.15rem] font-medium text-ink-dim")
             if (w.second.isNotEmpty()) text(t("Photo: {credit}", "credit" to w.second), "mt-[0.15rem] max-w-[34rem] truncate text-[0.8rem] text-ink-faint")
-          } } }
-          box("relative") { next(a, "w-[23rem]") }
+            } }
+            with(Bits) { family(a, "mt-[1.4rem]", "w-[24rem]") }
+          }
+          box("relative") { next(a, "w-[23rem]"); if (a.ramadan != null) box("absolute end-0 top-full z-10") { with(Bits) { ramadan(a, "mt-[1rem] w-[23rem]") } } }
         }
         box("flex min-h-0 flex-1 flex-col items-center justify-center ps-[6.5rem] gap-[0.9rem] pb-[2rem]") {
           clock(a)
@@ -245,6 +262,7 @@ object GuideHome {
       }
       box("flex w-[25rem] shrink-0 flex-col gap-[1.6rem]") {
         box("text-end") {
+          with(Bits) { mubarak(a, "mb-[0.6rem] px-[1.1rem] py-[0.35rem]") }
           val g = Shade(0f, 0.15f * Look.rem, 1.2f * Look.rem, 0f, Look.heroShade)
           text(a.time(a.clock), "tabular text-[5.6rem] leading-none tracking-[-0.03em]").also { it.glow = g; val w = o.int("clockWeight", 200); weightOf(it, w) }
           text(t.date(Date(a.clock), "EEEEMMMMd"), "mt-[0.8rem] text-[1.3rem] font-semibold").glow = g
@@ -252,9 +270,10 @@ object GuideHome {
           if (o.on("showWeather", true)) a.weather?.let { w -> box("flex justify-end") { weather(a, w) } }
         }
         next(a, "w-full")
+        with(Bits) { ramadan(a, "w-full"); family(a, "", "w-full", if (a.ramadan != null) 1 else 2) }
         box("mt-auto grid grid-cols-2 gap-[1.1rem]") {
           val use = a.apps.filter { !it.hidden }
-          for (p in (use.filter { it.pinned } + use.filter { !it.pinned }).take(6)) button("app:${p.id}", "ring-out relative flex aspect-video items-center justify-center overflow-hidden rounded-[1rem] focus:z-10 focus:scale-[1.05]", { a.launch(p) }) { back = paintOf(p.bg); face(p) }
+          for (p in (use.filter { it.pinned } + use.filter { !it.pinned }).take((if (a.ramadan != null) 4 else 6) - if (a.family.isNotEmpty()) 2 else 0)) button("app:${p.id}", "ring-out relative flex aspect-video items-center justify-center overflow-hidden rounded-[1rem] focus:z-10 focus:scale-[1.05]", { a.launch(p) }) { back = paintOf(p.bg); face(p) }
         }
       }
     }

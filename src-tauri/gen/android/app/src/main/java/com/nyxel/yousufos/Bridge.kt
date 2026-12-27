@@ -619,6 +619,7 @@ class JsApi(private val act: MainActivity) {
   @JavascriptInterface fun nestHide(after: Int) = ui { com.nyxel.yousufos.nest.Host.view?.hide(after.toLong()) }
   /** The settings, whenever they change. */
   @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
+  @JavascriptInterface fun nestFamily(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.family(json) }
   @JavascriptInterface fun nestPhoto(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.photo(json) }
   @JavascriptInterface fun nestReady() = ui { com.nyxel.yousufos.nest.Host.view?.ready() }
   /** False: it stopped YousufOS twice, so it isn't used until it's switched on again. */

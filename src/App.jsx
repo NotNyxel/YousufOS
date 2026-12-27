@@ -1488,11 +1488,12 @@ export default function App() {
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
     covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
-      || kidsOn || simpleOn || layout.nav !== "side" || !!settings.fun?.sky || recitation.active || wallSource === "custom"
-      || (!!ramadan && (shownPage === "home" || shownPage === "prayer"))
-      || (shownPage === "home" && (!["classic", "guide"].includes(layout.id) || !!eid || family.items.length > 0 || petOn
-        || (layout.id === "classic" && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" ? null : wallpaper,
+      || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
+      || (!!ramadan && shownPage === "prayer")
+      || (shownPage === "home" && (petOn
+        || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
+    photo: wallSource === "builtin" ? null : wallpaper, family: family.items,
+    onSet: update,
     quick: falconAll(settings),
     onPage: (p) => {
       pendingFocus.current = null;
@@ -1504,6 +1505,7 @@ export default function App() {
       else if (w.read) onLaunch({ id: "news", name: t("News"), url: w.read, bg: "#0b0d12" });
       else if (w.watch) watchKept(w.watch);
       else if (w.page === "sleep") setSleepMenu(true);
+      else if (w.page === "board") window.dispatchEvent(new Event("yos-board"));
       else if (w.page) go(w.page, w.section);
     },
   });
