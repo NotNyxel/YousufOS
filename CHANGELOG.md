@@ -6,6 +6,26 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.6.0 · 27 December 2026
+
+**Falcon Mode on the TV is quicker** (Settings → Experimental)
+- **The menu shows each page at once.** Every entry you pass has its page right there, with no waiting, and the gold mark no longer trails behind.
+- **No more flashes.** A page used to vanish before the next one faded in. Now one simply takes the other's place.
+- **Fewer stutters.** Pages are prepared while nothing is happening and drawn once, not again for every logo that arrives. The clock, weather and wallpaper wait until you've stopped moving.
+- After an update the TV prepares YousufOS overnight, so it doesn't start slow again.
+
+**Recording on the TV** (Falcon Mode, internet channels)
+- In Live TV, press yellow on a channel, then *Record*: from half an hour to six hours. While watching one, the blue button records it for two hours.
+- They're in Live TV under *Recordings*, and on your phone (Files), where you can also set one for later.
+- It goes on while you use another app, and stops before the TV's storage is full. Settings → Live TV has the quality.
+- Channels from the dish can't be recorded.
+
+**Games**
+- Phones and iPads get in more reliably: the TV used to hang up on anyone who took more than 20 seconds to type their name.
+- The TV says when a phone has reached it, and what to check when none does. If it has two addresses, it shows both.
+
+- Apps with only a square icon show all of it.
+
 ## 4.5.0 · 27 December 2026
 
 **Falcon Mode on the TV is complete: no web engine at all** (Settings → Experimental)
