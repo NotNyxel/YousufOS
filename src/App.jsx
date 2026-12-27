@@ -35,8 +35,8 @@ import MatchSoon from "./components/MatchSoon";
 import { createAsk } from "./lib/ask-run";
 import { birthdays } from "./lib/board";
 import { useCounting, zapped } from "./fun/stats";
-import { useFamily } from "./lib/family";
-import { dueMatches, matchName } from "./lib/matches";
+import { useFamily, whenWords } from "./lib/family";
+import { dueMatches, matchName, usualChannel } from "./lib/matches";
 import ReportBug from "./components/ReportBug";
 import { findAnswer, freezeClip, step, useClips, lastHang } from "./lib/help";
 import { inFront, panelActions, watchChannel } from "./lib/panel-actions";
@@ -777,6 +777,7 @@ export default function App() {
     playerCommand("quit").catch(() => {});
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
+    nestHush();
   }, [lockReason]);
   // ---- "Report a bug", and the optional lock on the settings ---------------------
   const [answer, setAnswer] = useState(null);
@@ -986,6 +987,7 @@ export default function App() {
     playerCommand("quit").catch(() => {});
     invoke("pip_stop").catch(() => {});
     pauseRecitation();
+    nestHush();
     setJellyfin(null);
     go("home");
   }, [go]);
@@ -1499,13 +1501,21 @@ export default function App() {
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!((toast && !isAndroid()) || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
+    covered: !!((!isAndroid() && (toast || launching || volume || sleep)) || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
       || ((kidsOn || simpleOn) && !isAndroid()) || !!settings.fun?.sky || recitation.active || wallSource === "custom"
       || (!!ramadan && shownPage === "prayer" && !isAndroid())
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast,
-    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch, report }),
+    photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast, loud: volume,
+    state: {
+      sleep: sleep ? (sleep.end ? t("At the end") : formatCountdown(Math.max(60000, sleepLeft), t)) : "", sleepEnd: !!sleep?.end, sleepUntil: sleep?.until || 0, canEnd: mediaPlaying,
+      matches: kidsOn ? [] : family.matches.slice(0, 5).map((m) => {
+        const own = settings.matches?.channels?.[m.league];
+        const usual = usualChannel(m.league);
+        return { id: m.id, title: matchName(m, i18n.lang), sub: [t(m.league), own ? own.name : usual && t("Usually on {name}", { name: usual })].filter(Boolean).join(" · "), when: m.at <= minute * 60000 ? t("Playing now") : whenWords(m.at, new Date(minute * 60000), t, i18n.locale, settings.clock24, m.noTime), own };
+      }),
+    },
+    onSet: update, onDo: (ask) => nestDo(ask, { actions, settings, replace, t, lang: i18n.lang, ask: askTv, apps, onLaunch, report, setSleepTimer }),
     quick: falconAll(settings),
     onPage: (p) => {
       pendingFocus.current = null;
@@ -1654,8 +1664,8 @@ export default function App() {
         </Suspense>
       )}
       {morning && <MorningScreen now={now} settings={settings} schedule={schedule} onClose={() => setMorning(false)} />}
-      {launching && <LaunchSplash app={launching} />}
-      {volume && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}
+      {launching && !(nested && isAndroid()) && <LaunchSplash app={launching} />}
+      {volume && !(nested && isAndroid()) && <VolumeHud key={volume.at} level={volume.level} onDone={() => setVolume(null)} />}
       {screensaver && !lockReason && <Screensaver mode={screensaver} fallback={builtIn} settings={settings} schedule={schedule} wallpapers={wallpapers} />}
       {isAndroid() && <UpdateHelp onToast={setToast} />}
       {reminder && !adhan && <ReminderBanner reminder={reminder} volume={settings.adhan.volume} onDone={() => setReminder(null)} />}
@@ -1674,7 +1684,7 @@ export default function App() {
           }}
         />
       )}
-      {sleep?.until && sleepLeft <= 60000 && !sleepMenu && (
+      {sleep?.until && sleepLeft <= 60000 && !sleepMenu && !(nested && isAndroid()) && (
         <SleepWarning
           seconds={Math.max(0, Math.round(sleepLeft / 1000))}
           onMore={() => setSleep({ until: Date.now() + 15 * 60000, minutes: 15 })}

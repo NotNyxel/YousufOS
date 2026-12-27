@@ -47,7 +47,7 @@ export function useNestThere() {
 }
 
 /** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, toast, quick, onAsk, onPage, onSet, onDo }) {
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, state, loud, quick, onAsk, onPage, onSet, onDo }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -110,6 +110,14 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
     said.current = toast;
     api().nestSay?.(toast);
   }, [can, on, up, toast]);
+  // The sleep timer and the family's matches; how loud it is.
+  const now = JSON.stringify(state);
+  useEffect(() => {
+    if (can && on) api().nestState?.(now);
+  }, [can, on, now, up]);
+  useEffect(() => {
+    if (can && on && up && loud) api().nestLoud?.(loud.level);
+  }, [can, on, up, loud]);
   const board = JSON.stringify(family.map(({ id, kind, title, sub }) => ({ id, kind, title, sub })));
   useEffect(() => {
     if (can && on && up) api().nestFamily?.(board);

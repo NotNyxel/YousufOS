@@ -58,6 +58,8 @@ class App(val o: Store) {
   var hits: (String, Int, (List<org.json.JSONObject>) -> Unit) -> Unit = { _, _, _ -> }; var watch: (List<org.json.JSONObject>, org.json.JSONObject) -> Unit = { _, _ -> }; var film: (org.json.JSONObject) -> Unit = {}
   /** Opens one of Simple mode's buttons (told what's wrong); a channel by its number. */
   var category: (String, (String) -> Unit) -> Unit = { _, _ -> }; var number: (String) -> Boolean = { false }
+  /** What the web version knows: the sleep timer, the family's matches. */
+  var state = org.json.JSONObject(); var splash: AppInfo? = null; var loud = -1; var channel: (org.json.JSONObject) -> Unit = {}
   lateinit var recite: Recite; lateinit var kept: Kept
   /** Does something that takes a while elsewhere, then what that gives back here. */
   var work: (() -> (() -> Unit)) -> Unit = {}
@@ -108,6 +110,7 @@ object Shell {
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
     if (a.page != "quran") QuranPage.chip(this, a)
     for (s in a.sheets) s.build(this, a)
+    Over.build(this, a)
     if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, if (SimpleHome.on(a.o)) "rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-[1.8rem] font-semibold text-white" else "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 

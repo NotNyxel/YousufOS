@@ -642,6 +642,8 @@ class JsApi(private val act: MainActivity) {
   @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
   @JavascriptInterface fun nestAnswer(id: Int, json: String) = ui { com.nyxel.yousufos.nest.Host.view?.answer(id, json) }
   @JavascriptInterface fun nestRead(index: Int, listen: Boolean) = ui { com.nyxel.yousufos.nest.Host.view?.read(index, listen) }
+  @JavascriptInterface fun nestState(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.state(json) }
+  @JavascriptInterface fun nestLoud(level: Int) = ui { com.nyxel.yousufos.nest.Host.view?.loud(level) }
   @JavascriptInterface fun nestHush() = ui { com.nyxel.yousufos.nest.Host.view?.hush() }
   @JavascriptInterface fun nestSay(words: String) = ui { com.nyxel.yousufos.nest.Host.view?.say(words) }
   @JavascriptInterface fun nestFamily(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.family(json) }

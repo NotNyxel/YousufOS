@@ -8,9 +8,10 @@ import { checkChannels } from "./tuner-events";
 import { showUpdateHelp } from "./updates";
 
 let voice = null;
-export async function nestDo({ what, args }, { actions, settings, replace, t, lang, ask, apps, onLaunch, report }) {
+export async function nestDo({ what, args }, { actions, settings, replace, t, lang, ask, apps, onLaunch, report, setSleepTimer }) {
   const [kind, name] = what.split(/:(.*)/);
   if (kind === "action") return actions[name](args);
+  if (kind === "sleep") return void setSleepTimer(args);
   if (kind === "report") return void report();
   if (kind === "simple") {
     try {

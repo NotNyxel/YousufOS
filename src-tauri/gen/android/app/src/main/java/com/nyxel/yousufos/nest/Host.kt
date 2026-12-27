@@ -51,6 +51,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again(); val on = app.recite.active; if (on != reciting) { reciting = on; if (web) Bridge.emit("nest-recite", "$on") } }
     app.hits = live::hits; app.watch = { l, c -> hush(); val d = dish.firstOrNull { it.url == c.optString("url") }; Preview.then { if (d != null) Tv.play(act, o, l.mapNotNull { x -> dish.firstOrNull { it.url == x.optString("url") } }, d, live.allJson(), live.groupsJson(), o.words("Search")) else live.stream(l, c) } }
     app.category = { cat, then -> hush(); playing = cat; live.category(cat, { app.web("simple:$cat", null) { then(if (it is String) it else "") } }, then) }; app.number = { n -> hush(); playing = ""; live.number(n) }
+    app.channel = { c -> app.watch(listOf(c), c) }
     app.film = { x -> ask(JSONObject().put("film", x)) }; app.canSpeak = try { app.tv.canSpeak() } catch (_: Exception) { false }
     app.ask = ::sheet; app.close = ::shut; app.say = ::say
     live.changed = { if (Kids.on(o)) { mine(); nest.again() }; if (app.page == "search") app.seek.more(); if (app.page == "livetv" && !live.up) stand() }
@@ -81,6 +82,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   } }
 
   fun show(page: String, menu: Boolean) {
+    // (Another page was asked for: what lay over this one goes; the reader stays with its own.)
+    if (app.page != page) app.sheets.retainAll { it is Reader && page == "quran" }
     val same = shown && app.page == page && app.menu == menu
     if (!shown) {
       shown = true; visibility = VISIBLE
@@ -182,12 +185,14 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Something the players, the tuner or the TV told. True: dealt with here. */
   fun heard(name: String, json: String): Boolean {
+    if ((name == "go-home" || name == "remote-action" && json.trim('"') == "home") && shown && app.sheets.isNotEmpty()) { app.sheets.clear(); nest.again(); nest.ready(); if (app.page == "home") inside() }
     if (name == "tv-permission") { load(); return false }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }
     if (name == "remote-text" && shown && app.page == "search") { app.seek.type(JSONArray("[$json]").optString(0)); return true }
     if (name == "spoken" && shown && app.page == "search") { JSONObject(json).optString("text").let { if (it.isNotEmpty()) app.seek.set(it) }; return true }
     app.hears[name]?.let { it(JSONObject(json)); return true }
     if (name == "tuner-channel" && SimpleHome.on(o)) { val id = JSONObject(json).opt("id"); if (playing.isNotEmpty() && id != null) o.set("simple.last", JSONObject(o.obj("simple.last").toString()).put(playing, "tv:$id")); return true }
+    if (name == "app-shown" || name == "app-closed") { if (app.splash != null) unsplash.run(); return false }
     return live.heard(name, json)
   }
 
@@ -246,12 +251,25 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Which of Simple mode's buttons is playing: the last channel is remembered for each. */
   private var playing = ""
-  private fun launch(p: AppInfo) { hush(); ask(JSONObject().put("app", p.id)) }
+  private fun launch(p: AppInfo) {
+    hush(); app.splash = p; nest.again(); ui.removeCallbacks(unsplash); ui.postDelayed(unsplash, 4000)
+    val q = JSONObject().put("app", p.id); if (web) Bridge.emit("nest-go", q.toString()) else later = q
+  }
+  private val unsplash = Runnable { app.splash = null; nest.again() }
+  /** The sleep timer, the matches, how loud it is: what the web version tells. */
+  fun state(json: String) {
+    val q = JSONObject(json); app.state = q; app.sleep = q.optString("sleep"); val until = q.optLong("sleepUntil")
+    ui.removeCallbacks(soonest); app.sheets.removeAll { it is SleepSoon && it.until != until }; if (until > 0) ui.postDelayed(soonest, maxOf(0L, until - 60000 - System.currentTimeMillis())); nest.again()
+  }
+  private val soonest = Runnable { val u = app.state.optLong("sleepUntil"); if (u > System.currentTimeMillis() && shown && app.sheets.none { it is SleepSoon || it is SleepMenu }) sheet(SleepSoon(u)) }
+  fun loud(n: Int) { app.loud = n; nest.again(); ui.removeCallbacks(quieter); ui.postDelayed(quieter, 1600) }
+  private val quieter = Runnable { app.loud = -1; nest.again() }
 
   // --------------------------------------------------------------- moving about
   private fun go(page: String, section: String) {
     ui.removeCallbacks(peek); wait.hide()
     if (page == "exitkids") return Kids.leave(app)
+    if (page == "sleep") return sheet(SleepMenu()); if (page == "board") return sheet(Board())
     if (Kids.pages(o)?.contains(page) == false && page != "sleep") return
     if (page !in PAGES) return ask(JSONObject().put("page", page).put("section", section))
     if (page == "livetv") { page(page); return enter() }
@@ -280,6 +298,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   private var down = false; private var long = false
   fun key(e: KeyEvent): Boolean {
     if (!shown) return false
+    if (app.splash != null) { if (e.action == KeyEvent.ACTION_DOWN && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_ESCAPE)) unsplash.run(); return true }
     app.sheets.lastOrNull()?.let { s ->
       (s as? Reader)?.touched()
       // A real keyboard types.
