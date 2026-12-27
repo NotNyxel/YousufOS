@@ -21,3 +21,6 @@ src-tauri/gen/schemas
 # Signing keys never go in the repository
 *.jks
 _keys/
+
+# Copied by scripts/native-data.mjs
+native/pics

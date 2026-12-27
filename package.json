@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/native-data.mjs && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "tv": "tauri dev",

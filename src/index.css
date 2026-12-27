@@ -342,7 +342,7 @@ nav[data-sidebar]:focus-within .side-label {
 
 /* Falcon Mode (lib/falcon.js): the TV draws everything, this is only what it's told from.
    Nothing moves here (it would be measured half way), and nothing is painted. */
-.falcon #root { opacity: 0; }
+.falcon #root, .nest #root { opacity: 0; }
 .falcon *, .falcon *::before, .falcon *::after { transition: none !important; }
 .falcon .falcon-open .side-label { opacity: 1 !important; transform: none !important; }
 .falcon .falcon-open [data-page] { width: 100% !important; }

@@ -37,6 +37,7 @@ class MainActivity : TauriActivity() {
     fullScreen()
     // The TV woke from standby: "When the TV turns on" (Settings) needs to know for how long it was off.
     registerReceiver(power, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
+    com.nyxel.yousufos.nest.Host.start(this)
     handleIntent(intent, starting = true)
   }
 
@@ -127,6 +128,7 @@ class MainActivity : TauriActivity() {
       unregisterReceiver(power)
     } catch (_: Exception) {
     }
+    com.nyxel.yousufos.nest.Host.drop(this)
     if (Bridge.main === this) Bridge.main = null
     if (Falcon.view?.context === this) Falcon.view = null
     super.onDestroy()
@@ -231,6 +233,7 @@ class MainActivity : TauriActivity() {
       if (first) Bridge.emit("remote-action", org.json.JSONObject.quote(action))
       return true
     }
+    if (com.nyxel.yousufos.nest.Host.view?.key(event) == true) return true
     if (Falcon.view?.key(event) == true) return true
     if (Keys.isOk(event.keyCode)) {
       when (event.action) {

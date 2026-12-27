@@ -1,0 +1,74 @@
+// What the Kotlin and Rust versions share with the web one: themes, words, apps, icons, first settings.
+// node scripts/native-data.mjs  ->  native/  (pics/ isn't kept in git)
+import { createServer } from "vite";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import * as lucide from "lucide-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const OUT = "native";
+rmSync(`${OUT}/pics`, { recursive: true, force: true });
+mkdirSync(`${OUT}/pics`, { recursive: true });
+mkdirSync(`${OUT}/words`, { recursive: true });
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error" });
+const load = (p) => vite.ssrLoadModule(`/src/${p}`);
+const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }] = await Promise.all(
+  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js"].map(load));
+
+// Icons: only those the native code asks for by name (icon("play", …)).
+const code = [];
+const walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(`${d}/${f.name}`) : /\.(kt|rs)$/.test(f.name) && code.push(readFileSync(`${d}/${f.name}`, "utf8")); };
+walk("src-tauri/gen/android/app/src/main/java/com/nyxel/yousufos/nest");
+try { walk("desktop/src"); } catch { /* not there yet */ }
+const names = new Set(code.join("\n").match(/"i:[a-z0-9-]+"/g)?.map((x) => x.slice(3, -1)));
+const own = { mosque: icons.MosqueIcon, logo: icons.LogoMark };
+// "a2 2 0 0022 17": the two flags of an arc stand apart, for readers that don't know they needn't.
+const apart = (d) => d.replace(/([aA])([^a-zA-Z]*)/g, (_, c, rest) => {
+  const n = [];
+  const re = /\s*,?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/y;
+  let i = 0;
+  while (i < rest.length) {
+    if (n.length % 7 === 3 || n.length % 7 === 4) { const m = /\s*,?\s*([01])/y; m.lastIndex = i; const f = m.exec(rest); if (!f) break; n.push(f[1]); i = m.lastIndex; continue; }
+    re.lastIndex = i; const f = re.exec(rest); if (!f) break; n.push(f[1]); i = re.lastIndex;
+  }
+  return `${c}${n.join(" ")} `;
+});
+const shapes = {};
+for (const n of names) {
+  const C = own[n] || lucide[n.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("")];
+  if (!C) throw new Error(`no icon ${n}`);
+  const svg = renderToStaticMarkup(createElement(C, {}));
+  const at = (t, k) => +(new RegExp(`\\s${k}="([^"]*)"`).exec(t)?.[1] ?? 0);
+  const parts = [];
+  for (const [t, kind] of [...svg.matchAll(/<(path|circle|ellipse|line|rect|polyline|polygon)\b[^>]*>/g)].map((m) => [m[0], m[1]])) {
+    let d = /\sd="([^"]*)"/.exec(t)?.[1];
+    if (kind === "circle" || kind === "ellipse") { const [x, y, a, b] = [at(t, "cx"), at(t, "cy"), at(t, "rx") || at(t, "r"), at(t, "ry") || at(t, "r")]; d = `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`; }
+    if (kind === "line") d = `M${at(t, "x1")} ${at(t, "y1")}L${at(t, "x2")} ${at(t, "y2")}`;
+    if (kind === "rect") { const [x, y, w, h, r] = [at(t, "x"), at(t, "y"), at(t, "width"), at(t, "height"), at(t, "rx")]; d = r ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z` : `M${x} ${y}h${w}v${h}h${-w}z`; }
+    if (kind.startsWith("poly")) d = `M${/points="([^"]*)"/.exec(t)[1].trim().split(/[\s,]+/).join(" ")}${kind === "polygon" ? "z" : ""}`;
+    parts.push({ d: apart(d), ...(/fill="(?!none)/.test(t) ? { f: 1 } : {}), ...(/stroke="none"/.test(t) ? { s: 0 } : {}) });
+  }
+  const [, , w, h] = /viewBox="([^"]*)"/.exec(svg)[1].split(" ").map(Number);
+  shapes[n] = { w, h, sw: at(svg, "stroke-width"), line: !/^<svg[^>]*stroke="none"/.test(svg) && /stroke=/.test(svg), solid: /^<svg[^>]*fill="(?!none)/.test(svg) ? 1 : 0, parts };
+}
+
+// The Umm al-Qura calendar: how long each month is (0: 29 days, 1: 30), 1440 to 1500.
+const umm = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+const hij = (d) => Object.fromEntries(umm.formatToParts(new Date(d * 864e5 + 432e5)).map((p) => [p.type, parseInt(p.value, 10)]));
+let day = Math.floor(Date.UTC(2018, 8, 1) / 864e5);
+while (!(hij(day).year === 1440 && hij(day).month === 1 && hij(day).day === 1)) day++;
+const hijri = { from: 1440, day, months: "" };
+for (let d = day; hijri.months.length < 61 * 12; ) { const n = hij(d + 29).day === 1 ? 29 : 30; hijri.months += n - 29; d += n; }
+
+const wall = WALLPAPERS.map((w) => ({ src: `pics/${w.url.split("/").pop()}`, category: w.category, title: w.title, night: w.night }));
+const { effects, ...defaults } = DEFAULTS;
+writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, themes: THEMES, accents: ACCENTS, defaults, apps: DEFAULT_APPS, categories: CATEGORIES, languages: LANGUAGES, ayat: AYAT.map((a) => ({ ...a, ar: onTheWord(a.ar) })), hadith: HADITH, walls: wall, official: OFFICIAL.map((c) => ({ ...c, logo: c.logo ? `pics/ch-${c.logo.split("/").pop()}` : undefined })), satCategories: sat.SAT_CATEGORIES, countries: loc.COUNTRIES }));
+writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));
+for (const f of readdirSync("src/i18n/locales")) writeFileSync(`${OUT}/words/${f}`, JSON.stringify(JSON.parse(readFileSync(`src/i18n/locales/${f}`, "utf8"))));
+cpSync("src/data/satellite.json", `${OUT}/satellite.json`);
+cpSync("src/assets/wallpapers-tv", `${OUT}/pics`, { recursive: true });
+for (const f of readdirSync("src/assets/apps")) cpSync(`src/assets/apps/${f}`, `${OUT}/pics/app-${f}`);
+for (const f of readdirSync("src/assets/channels")) cpSync(`src/assets/channels/${f}`, `${OUT}/pics/ch-${f}`);
+await vite.close();
+console.log(`native/: ${Object.keys(shapes).length} icons, ${wall.length} wallpapers`);
+process.exit(0);

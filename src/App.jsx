@@ -63,6 +63,7 @@ import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
 import { falconAll, falconOn, useFalcon } from "./lib/falcon";
+import { nestOn, useNest } from "./lib/nest";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
@@ -1481,7 +1482,30 @@ export default function App() {
     },
   };
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
-  useFalcon({ on: loaded && falconAll(settings), name: jellyfin ? "jellyfin" : simpleOn ? "simple" : shownPage });
+  // Kotlin only: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
+  const nested = useNest({
+    loaded, on: loaded && nestOn(settings), page: shownPage, settings,
+    covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin)
+      || kidsOn || simpleOn || layout.nav !== "side" || !!settings.fun?.sky || recitation.active || locked || wallSource === "custom"
+      || (!!ramadan && (shownPage === "home" || shownPage === "prayer"))
+      || (shownPage === "home" && (!["classic", "guide"].includes(layout.id) || !!eid || family.items.length > 0 || petOn
+        || (layout.id === "classic" && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
+    photo: wallSource === "builtin" ? null : wallpaper,
+    quick: falconAll(settings),
+    onPage: (p) => {
+      pendingFocus.current = null;
+      setPage(p);
+    },
+    onAsk: (w) => {
+      const app = w.app && [...apps, ...moreApps].find((a) => a.id === w.app);
+      if (app) onLaunch(app);
+      else if (w.read) onLaunch({ id: "news", name: t("News"), url: w.read, bg: "#0b0d12" });
+      else if (w.watch) watchKept(w.watch);
+      else if (w.page === "sleep") setSleepMenu(true);
+      else if (w.page) go(w.page, w.section);
+    },
+  });
+  useFalcon({ on: loaded && falconAll(settings) && !nested, name: jellyfin ? "jellyfin" : simpleOn ? "simple" : shownPage });
   const pages = {
     home: simpleOn ? (
       <SimpleHome {...common} update={update} apps={apps} onLaunch={onLaunch} onPlayingChange={setTvPlaying} onExit={() => (locked && lock.simple ? setLeavePin(true) : setSimple(false))} onReport={report} />

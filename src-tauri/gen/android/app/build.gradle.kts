@@ -16,6 +16,8 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // What the Kotlin pages share with the others: themes, words, icons, wallpapers (scripts/native-data.mjs).
+    sourceSets["main"].assets.srcDir("../../../../native")
     namespace = "com.nyxel.yousufos"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"

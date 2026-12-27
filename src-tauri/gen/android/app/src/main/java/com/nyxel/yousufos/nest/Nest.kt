@@ -1,0 +1,377 @@
+package com.nyxel.yousufos.nest
+
+import android.content.Context
+import android.graphics.*
+import android.os.Build
+import android.os.SystemClock
+import android.view.View
+import android.view.animation.PathInterpolator
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * A page, drawn by the TV itself: [page] says what's on it, this puts it in its
+ * place, paints it, moves the highlight and scrolls. When something changes
+ * ([again]) the page is said anew and the highlight finds its button by name.
+ */
+class Nest(ctx: Context) : View(ctx) {
+  var page: () -> El = { El(El.BOX, "") }
+  var root: El? = null; private set
+  /** The button with the highlight. */
+  var at: String? = null; private set
+  /** Asked before the highlight goes: (from, way) -> true: dealt with. Told where it went. */
+  var leaving: (El, Int) -> Boolean = { _, _ -> false }
+  var moved: (El) -> Unit = {}
+  var still = false // tests: everything where it's going to be, at once
+  private class Live { var grow = 1f; var from = 1f; var to = 1f; var t = 0L; var sx = 0f; var sy = 0f; var fx = 0f; var fy = 0f; var tx = 0f; var ty = 0f; var st = 0L; var a = Float.NaN; var af = 0f; var at = 0f; var ast = 0L }
+  private val live = HashMap<String, Live>()
+  private fun live(k: String) = live.getOrPut(k) { Live() }
+  private val ease = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
+  private var dirty = true; private var moving = false
+  private val buttons = ArrayList<El>()
+
+  init { Pens.ctx = ctx.applicationContext; Pics.ctx = ctx.applicationContext; Pics.came = { postInvalidateOnAnimation(); post { again() } } }
+
+  /** Something on it changed. */
+  fun again() { dirty = true; invalidate() }
+
+  private fun make() {
+    dirty = false
+    if (width == 0) return
+    val r = page()
+    Look.wide = width.toFloat(); Look.high = height.toFloat()
+    r.dress(null, false)
+    root = r
+    list(r)
+    if (buttons.none { it.key == at }) at = start()?.key
+    if (at != null) r.dress(at, false)
+    Flow.page(r, width.toFloat(), height.toFloat())
+    count = 0; name(r)
+    // Put back, or brought into view, where the list got shorter.
+    (get(at))?.let { reveal(it, false) }
+  }
+  private fun list(r: El) { buttons.clear(); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(r) }
+  private var count = 0
+  private fun name(e: El) { if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
+  private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
+  /** To the page's own first button. */
+  fun start0(): Boolean { ready(); val e = start()?.takeIf { !it.bar } ?: return false; at = null; focus(e.key, tell = false, glide = false); return true }
+  fun get(key: String?): El? = if (key == null) null else buttons.firstOrNull { it.key == key }
+
+  override fun onSizeChanged(w: Int, h: Int, a: Int, b: Int) = again()
+  fun ready() { if (dirty) make() }
+
+  // ------------------------------------------------------------ the highlight
+  /** Where something is on the screen, as it will be when nothing moves any more. */
+  fun seen(e: El): RectF {
+    var x = 0f; var y = 0f; var o: El? = e
+    while (o != null) { x += o.x; y += o.y; val p = o.over; if (p != null && (p.st.sx || p.st.sy) && o.st.pos != 3) { val l = live(p.key); x -= l.tx; y -= l.ty }; o = p }
+    return RectF(x, y, x + e.w, y + e.h)
+  }
+  fun focus(key: String?, tell: Boolean = true, glide: Boolean = true) {
+    ready()
+    val e = get(key) ?: return
+    if (key != at) { at = key; root?.dress(at, false); shapes(); reveal(e, glide); e.onFocus?.invoke(); if (tell) moved(e) } else reveal(e, glide)
+    invalidate()
+  }
+  private fun shapes() { root?.let { fun go(e: El) { e.lines?.let { _ -> }; e.kids.forEach { go(it) } }; go(it) } }
+
+  /** An arrow: 0 left, 1 up, 2 right, 3 down. */
+  fun go(way: Int): Boolean {
+    ready()
+    val cur = get(at) ?: return start()?.let { focus(it.key); true } ?: false
+    if (cur.onKey?.invoke(way) == true || leaving(cur, way)) return true
+    if (way % 2 == 1 && within(cur, way)) return true
+    val to = lead(cur, way) ?: return false
+    focus(to.key)
+    return true
+  }
+  private fun lead(cur: El, way: Int): El? {
+    val r = seen(cur); val px = Look.px
+    fun gap(a0: Float, a1: Float, b0: Float, b1: Float) = max(0f, max(b0 - a1, a0 - b1))
+    fun score(o: RectF): Float {
+      if (o.width() <= 0 && o.height() <= 0) return -1f
+      val cx = r.centerX(); val cy = r.centerY(); val ox = o.centerX(); val oy = o.centerY()
+      val first: Float; val side: Float; val mid: Float
+      when (way) {
+        2 -> { if (ox <= cx + px || o.left < r.left + 2 * px) return -1f; first = max(0f, o.left - r.right); side = gap(r.top, r.bottom, o.top, o.bottom); mid = abs(oy - cy) }
+        0 -> { if (ox >= cx - px || o.right > r.right - 2 * px) return -1f; first = max(0f, r.left - o.right); side = gap(r.top, r.bottom, o.top, o.bottom); mid = abs(oy - cy) }
+        3 -> { if (oy <= cy + px || o.top < r.top + 2 * px) return -1f; first = max(0f, o.top - r.bottom); side = gap(r.left, r.right, o.left, o.right); mid = abs(ox - cx) }
+        else -> { if (oy >= cy - px || o.bottom > r.bottom - 2 * px) return -1f; first = max(0f, r.top - o.bottom); side = gap(r.left, r.right, o.left, o.right); mid = abs(ox - cx) }
+      }
+      return first + side * 4 + mid * 0.15f
+    }
+    val trap = up(cur) { it.trap.isNotEmpty() }; val line = up(cur) { it.line.isNotEmpty() }; val enter = up(cur) { it.enter.isNotEmpty() }
+    var best: El? = null; var low = Float.MAX_VALUE
+    for (n in buttons) {
+      if (n === cur || n.key == at || n.bar != cur.bar) continue
+      if (way % 2 == 1 && trap != null && up(n) { it.trap.isNotEmpty() } !== trap) continue
+      if (way % 2 == 0 && line != null && up(n) { it.line.isNotEmpty() } !== line) continue
+      val s = score(seen(n))
+      if (s >= 0 && s < low) { low = s; best = n }
+    }
+    // Into a part that has a first button of its own: there.
+    val e = best?.let { b -> up(b) { it.enter.isNotEmpty() } }
+    if (e != null && e !== enter) buttons.firstOrNull { it.first && up(it) { q -> q.enter.isNotEmpty() } === e }?.let { return it }
+    return best
+  }
+  private inline fun up(e: El, f: (El) -> Boolean): El? { var o: El? = e; while (o != null) { if (f(o)) return o; o = o.over }; return null }
+
+  private fun box(p: El): RectF = seen(p)
+  private fun room(p: El) = max(0f, p.inW - p.w) to max(0f, p.inH - p.h)
+  /** Taller than what it scrolls in: first through the rest of it, then on to the next. */
+  private fun within(cur: El, way: Int): Boolean {
+    val p = up(cur.over ?: return false) { it.st.sy && room(it).second > 1 } ?: return false
+    val r = seen(cur); val pr = box(p)
+    if (r.height() <= pr.height() * 0.8f) return false
+    val pad = min(pr.height() * 0.12f, 120 * Look.px)
+    val l = live(p.key)
+    val left = if (way == 3) min(r.bottom - pr.bottom + pad, room(p).second - l.ty) else min(pr.top + pad - r.top, l.ty)
+    if (left < 8 * Look.px) return false
+    scroll(p, l.tx, l.ty + min(left, pr.height() * 0.6f) * (if (way == 3) 1 else -1), true)
+    return true
+  }
+  /** Scrolls whatever it's in until it shows with some room around it. */
+  fun reveal(e: El, glide: Boolean) {
+    var p = e.over
+    while (p != null) {
+      if (p.st.sx || p.st.sy) {
+        wideAs(p)
+        val (mx, my) = room(p)
+        val r = seen(e); val line = up(e) { it.row }?.takeIf { q -> up(q) { it === p } != null }?.let { seen(it) } ?: r; val pr = box(p)
+        var dx = 0f; var dy = 0f
+        val l = live(p.key)
+        if (p.st.sy && my > 1) {
+          val pad = min(pr.height() * 0.12f, 120 * Look.px)
+          dy = when {
+            p.snap -> line.top - pr.top
+            up(e) { it.top } != null -> -l.ty
+            line.top < pr.top + pad -> line.top - pr.top - pad
+            line.bottom > pr.bottom - pad -> min(line.bottom - pr.bottom + pad, line.top - pr.top - pad)
+            else -> 0f
+          }
+        }
+        if (p.st.sx && mx > 1) {
+          val pad = min(pr.width() * 0.06f, 120 * Look.px)
+          dx = if (r.left < pr.left + pad) r.left - pr.left - pad else if (r.right > pr.right - pad) r.right - pr.right + pad else 0f
+        }
+        if (dx != 0f || dy != 0f || l.tx > mx || l.ty > my || l.tx < -mx) scroll(p, l.tx + dx, l.ty + dy, glide)
+      }
+      p = p.over
+    }
+  }
+  /** How far what's in it reaches. */
+  private fun wideAs(p: El) { if (p.st.sx) p.inW = max(p.w, if (p.rtl) p.w - (p.kids.minOfOrNull { it.x } ?: 0f) + p.st.p[0] else (p.kids.maxOfOrNull { it.x + it.w } ?: 0f) + p.st.p[2]) }
+  private fun scroll(p: El, x: Float, y: Float, glide: Boolean) {
+    val (mx, my) = room(p)
+    val l = live(p.key)
+    val tx = if (p.rtl) x.coerceIn(-mx, 0f) else x.coerceIn(0f, mx); val ty = y.coerceIn(0f, my)
+    if (tx == l.tx && ty == l.ty) return
+    l.tx = tx; l.ty = ty
+    if (glide && !still) { l.fx = l.sx; l.fy = l.sy; l.st = SystemClock.uptimeMillis() } else { l.sx = tx; l.sy = ty; l.st = 0 }
+    invalidate()
+  }
+  fun top(key: String) { live[key]?.let { it.tx = 0f; it.ty = 0f; it.sx = 0f; it.sy = 0f; it.st = 0 } }
+
+  fun ok() { ready(); get(at)?.act?.invoke() }
+  fun held(): Boolean = get(at)?.hold?.let { it(); true } ?: false
+
+  // ------------------------------------------------------------------ paint
+  private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val r1 = RectF(); private val r2 = RectF()
+  private val shape = Path()
+  private var clock = 0L
+
+  override fun onDraw(c: Canvas) {
+    if (dirty) make()
+    val r = root ?: return
+    clock = SystemClock.uptimeMillis(); moving = false
+    draw(c, r, Look.ink)
+    if (moving) postInvalidateOnAnimation()
+  }
+  private fun step(from: Float, to: Float, t0: Long, ms: Float): Float { if (still || t0 == 0L) return to; val k = (clock - t0) / ms; if (k >= 1) return to; moving = true; return from + (to - from) * ease.getInterpolation(k) }
+
+  private fun draw(c: Canvas, e: El, words: Int) {
+    val s = e.st
+    if (s.disp == Style.GONE) return
+    val tint = s.color?.on(words) ?: words
+    var alpha = s.opacity
+    if (e.share == -1f && e.gone != 1f || live[e.key]?.a?.isNaN() == false && e.key.startsWith("fade:")) {
+      val l = live(e.key)
+      if (l.a.isNaN()) { l.a = if (still) e.gone else 1f - e.gone; l.af = l.a; l.at = e.gone; l.ast = if (still) 0 else clock }
+      if (l.at != e.gone) { l.af = l.a; l.at = e.gone; l.ast = clock }
+      l.a = step(l.af, l.at, l.ast, 200f)
+      alpha *= l.a
+    }
+    if (e.showsFor.isNotEmpty()) { val l = live("for:${e.showsFor}"); val on = if (e.showsFor == at) 1f else 0f; if (l.a.isNaN()) { l.a = on; l.at = on }; if (l.at != on) { l.af = l.a; l.at = on; l.ast = clock }; l.a = step(l.af, l.at, l.ast, 200f); alpha *= l.a }
+    if (alpha <= 0.004f) return
+    val save = c.save()
+    c.translate(e.x + (s.tx?.of(e.w) ?: 0f), e.y + (s.ty?.of(e.h) ?: 0f))
+    if (e.nav) {
+      val l = live(e.key)
+      if (l.to != s.scale) { l.from = l.grow; l.to = s.scale; l.t = clock }
+      l.grow = step(l.from, l.to, l.t, 170f)
+      if (l.grow != 1f) c.scale(l.grow, l.grow, e.w / 2, e.h / 2)
+    } else if (s.scale != 1f) c.scale(s.scale, s.scale, e.w / 2, e.h / 2)
+    if (s.turn != 0f) c.rotate(s.turn, e.w / 2, e.h / 2)
+    if (alpha < 0.996f) { val o = 60 * Look.px; c.saveLayerAlpha(-o, -o, e.w + o, e.h + o, (alpha * 255).toInt()) }
+    body(c, e, s, tint)
+    c.restoreToCount(save)
+  }
+
+  private fun rounds(e: El, s: Style): Float = if (s.pill) min(e.w, e.h) / 2 else min(s.round.max(), min(e.w, e.h) / 2)
+  private fun trace(e: El, s: Style, rect: RectF, more: Float = 0f): Path {
+    shape.rewind()
+    val even = s.pill || (s.round[0] == s.round[1] && s.round[1] == s.round[2] && s.round[2] == s.round[3])
+    if (even) { val q = rounds(e, s).let { if (it > 0) max(0f, it + more) else 0f }; shape.addRoundRect(rect, q, q, Path.Direction.CW) }
+    else shape.addRoundRect(rect, FloatArray(8) { s.round[intArrayOf(0, 1, 3, 2)[it / 2].let { i -> if (i == 3) 3 else i }] }, Path.Direction.CW)
+    return shape
+  }
+
+  private fun body(c: Canvas, e: El, s: Style, tint: Int) {
+    val q = rounds(e, s)
+    r1.set(0f, 0f, e.w, e.h)
+    for (h in s.shades) if (!(Look.calm && e.nav && h.blur > 0)) shade(c, e, s, h, q)
+    if (s.ring > 0) edge(c, q, s.ring, s.ringC?.on(tint) ?: tint, !s.ringIn)
+    val back = s.bg?.on(tint) ?: 0
+    p.reset(); p.isAntiAlias = true
+    if (back ushr 24 != 0) { p.color = back; fill(c, e, s, q) }
+    val g = s.grad ?: (e.back as? Grad)
+    if (g != null) { p.color = Color.BLACK; p.shader = shader(g, e.w, e.h); fill(c, e, s, q); p.shader = null }
+    if (s.toward > 0) {
+      val a = s.stops[0]?.on(tint) ?: 0; val m = s.stops[1]?.on(tint); val b = s.stops[2]?.on(tint) ?: 0
+      // (To nothing: the same colour thinning out, not through grey.)
+      val a1 = if (a == 0) (m ?: b) and 0xffffff else a; val b1 = if (b == 0) (m ?: a) and 0xffffff else b
+      val (x0, y0, x1, y1) = when (s.toward) { 1 -> arrayOf(0f, e.h, 0f, 0f); 2 -> arrayOf(0f, 0f, e.w, 0f); 3 -> arrayOf(0f, 0f, 0f, e.h); else -> arrayOf(e.w, 0f, 0f, 0f) }
+      p.color = Color.BLACK; p.shader = LinearGradient(x0, y0, x1, y1, if (m != null) intArrayOf(a1, m, b1) else intArrayOf(a1, b1), null, Shader.TileMode.CLAMP); fill(c, e, s, q); p.shader = null
+    }
+    (e.back as? Int)?.let { p.color = it; fill(c, e, s, q) }
+    if (s.bc != null && s.bw.any { it > 0 }) {
+      val col = s.bc!!.on(tint)
+      if (s.bw[0] == s.bw[1] && s.bw[1] == s.bw[2] && s.bw[2] == s.bw[3]) { p.color = col; p.style = Paint.Style.STROKE; p.strokeWidth = s.bw[0]; r2.set(r1); r2.inset(s.bw[0] / 2, s.bw[0] / 2); if (s.pill || s.round.all { it == s.round[0] }) { val k = max(0f, q - s.bw[0] / 2); c.drawRoundRect(r2, k, k, p) } else c.drawPath(trace(e, s, r2, -s.bw[0] / 2), p); p.style = Paint.Style.FILL }
+      else { p.color = col; if (s.bw[1] > 0) c.drawRect(0f, 0f, e.w, s.bw[1], p); if (s.bw[3] > 0) c.drawRect(0f, e.h - s.bw[3], e.w, e.h, p); if (s.bw[0] > 0) c.drawRect(0f, 0f, s.bw[0], e.h, p); if (s.bw[2] > 0) c.drawRect(e.w - s.bw[2], 0f, e.w, e.h, p) }
+    }
+    e.paint?.invoke(c, e.w, e.h)
+    when (e.kind) {
+      El.WORDS -> letters(c, e, s, tint)
+      El.ICON -> icon(c, e, tint, s.fill?.on(tint))
+      El.PICTURE -> picture(c, e, s, q)
+    }
+    if (e.kids.isEmpty()) return
+    val cut = s.clip
+    if (cut) { c.save(); r2.set(s.bw[0], s.bw[1], e.w - s.bw[2], e.h - s.bw[3]); if (s.trunc) r2.inset(0f, -e.h) ; if (q > 0.5f) c.clipPath(trace(e, s, r2, -s.bw[0])) else c.clipRect(r2) }
+    if (s.sx || s.sy) {
+      val l = live(e.key)
+      wideAs(e)
+      val (mx, my) = room(e)
+      if (l.ty > my) { l.ty = my; l.sy = my }
+      if (l.st != 0L) { l.sx = step(l.fx, l.tx, l.st, 260f); l.sy = step(l.fy, l.ty, l.st, 260f) } else { l.sx = l.tx; l.sy = l.ty }
+      if (abs(l.tx) > mx) { l.tx = if (l.tx < 0) -mx else mx; l.sx = l.tx }
+      c.translate(-l.sx, -l.sy)
+    }
+    // What's meant to lie under or over the rest: in that order.
+    var order: List<El> = e.kids
+    if (e.kids.any { it.st.z != 0 || it.key == at && it.nav || it.st.pos > 0 }) order = e.kids.sortedBy { k -> if (k.st.z != 0) k.st.z * 4 else if (k.nav && k.key == at) 3 else if (k.st.pos > 0) 1 else 0 }
+    val sy = if (s.sy) live(e.key).sy else 0f
+    for (k in order) {
+      // Far outside of what shows: nothing to draw.
+      if (s.sy && k.st.pos != 3 && (k.y + k.h < sy - 80 * Look.px || k.y > sy + e.h + 80 * Look.px)) continue
+      draw(c, k, tint)
+    }
+    if (cut) c.restore()
+  }
+  private fun fill(c: Canvas, e: El, s: Style, q: Float) { if (q <= 0.5f) c.drawRect(0f, 0f, e.w, e.h, p) else if (s.pill || s.round.all { it == s.round[0] }) { r1.set(0f, 0f, e.w, e.h); c.drawRoundRect(r1, q, q, p) } else { r1.set(0f, 0f, e.w, e.h); c.drawPath(trace(e, s, r1), p) } }
+  /** A line around it: outside, or just within. */
+  private fun edge(c: Canvas, q: Float, w: Float, col: Int, out: Boolean) {
+    p.reset(); p.isAntiAlias = true; p.color = col
+    val a = RectF(r1); val b = RectF(r1)
+    if (out) a.inset(-w, -w) else b.inset(w, w)
+    val qa = if (q > 0) (if (out) q + w else q) else 0f; val qb = if (q > 0) (if (out) q else max(0f, q - w)) else 0f
+    c.drawDoubleRoundRect2(a, qa, b, qb, p)
+  }
+  private fun Canvas.drawDoubleRoundRect2(a: RectF, qa: Float, b: RectF, qb: Float, p: Paint) {
+    if (Build.VERSION.SDK_INT >= 29) drawDoubleRoundRect(a, qa, qa, b, qb, qb, p) else drawPath(Path().apply { fillType = Path.FillType.EVEN_ODD; addRoundRect(a, qa, qa, Path.Direction.CW); addRoundRect(b, qb, qb, Path.Direction.CW) }, p)
+  }
+  private fun shade(c: Canvas, e: El, s: Style, h: Shade, q: Float) {
+    if (h.blur <= 0f && h.x == 0f && h.y == 0f) { edge(c, q, h.spread, h.c, true); return }
+    p.reset(); p.isAntiAlias = true; p.color = h.c
+    if (h.blur > 0) p.maskFilter = blur(h.blur)
+    c.save()
+    // (Not under the box itself: it can be glass.)
+    if (Build.VERSION.SDK_INT >= 26) c.clipOutPath(trace(e, s, r1)) else @Suppress("DEPRECATION") c.clipPath(trace(e, s, r1), Region.Op.DIFFERENCE)
+    r2.set(r1); r2.inset(-h.spread, -h.spread); r2.offset(h.x, h.y)
+    val k = if (q > 0) max(0f, q + h.spread) else 0f
+    c.drawRoundRect(r2, k, k, p)
+    c.restore()
+    p.maskFilter = null
+  }
+  private val blurs = HashMap<Float, BlurMaskFilter>()
+  private fun blur(b: Float) = blurs.getOrPut(b) { BlurMaskFilter(max(0.5f, (b / 2 - 0.5f) / 0.57735f), BlurMaskFilter.Blur.NORMAL) }
+
+  private val small = android.text.TextPaint()
+  private fun letters(c: Canvas, e: El, s: Style, tint: Int) {
+    val pen = e.pen
+    pen.color = tint
+    pen.isUnderlineText = s.under
+    val h = e.glow
+    if (h != null) pen.setShadowLayer(max(0.5f, (h.blur / 2 - 0.5f) / 0.57735f), h.x, h.y, h.c) else pen.clearShadowLayer()
+    val left = s.p[0] + s.bw[0]; val room = e.w - left - s.p[2] - s.bw[2]
+    var y = s.p[1] + s.bw[1] + Flow.stand(e)
+    for (l in e.lines ?: return) {
+      val x = left + when (e.align) { 1 -> (room - l.w) / 2; 2 -> if (e.rtl) 0f else room - l.w; 3 -> 0f; 4 -> room - l.w; else -> if (e.rtl) room - l.w else 0f }
+      val m = e.mark
+      if (m == null || m.last < l.from || m.first >= l.from + l.s.length) c.drawText(l.s, x, y, pen)
+      else {
+        // Some of its words in the accent colour: piece by piece, from the side they start on.
+        val a = (m.first - l.from).coerceIn(0, l.s.length); val b = (m.last + 1 - l.from).coerceIn(a, l.s.length)
+        var at = if (e.rtl) x + l.w else x
+        for ((i, q) in listOf(l.s.substring(0, a), l.s.substring(a, b), l.s.substring(b)).withIndex()) { if (q.isEmpty()) continue
+          val u = if (i == 1 && e.bold) Pens.get(e.face, 600, e.size, e.track, e.tab) else pen
+          val w = Pens.wide(u, q); u.color = if (i == 1) Look.accent else tint
+          if (e.rtl) at -= w
+          val n = Pens.VERSE.find(q)
+          if (n == null) c.drawText(q, at, y, u) else {
+            val ring = "\u06dd"; val num = n.value.drop(1); val box = Rect().also { u.getTextBounds(ring, 0, 1, it) }
+            small.set(u); small.textSize = u.textSize * if (num.length > 2) 0.42f else 0.52f; small.textAlign = Paint.Align.CENTER
+            val own = Rect().also { small.getTextBounds(num, 0, num.length, it) }
+            c.drawText(ring, at, y, u); c.drawText(num, at + box.exactCenterX(), y + box.exactCenterY() - own.exactCenterY(), small)
+          }
+          if (!e.rtl) at += w }
+      }
+      y += e.lineH
+    }
+  }
+  private fun icon(c: Canvas, e: El, tint: Int, fill: Int?) {
+    val i = Icons.get(context, e.src) ?: return
+    val k = min(e.w / i.w, e.h / i.h)
+    c.save(); c.translate((e.w - i.w * k) / 2, (e.h - i.h * k) / 2); c.scale(k, k)
+    p.reset(); p.isAntiAlias = true; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND; p.strokeWidth = if (e.share > 0) e.share else i.sw
+    for (q in i.parts) {
+      if (q.fill || fill != null) { p.style = Paint.Style.FILL; p.color = fill ?: tint; c.drawPath(q.path, p) }
+      if (q.line) { p.style = Paint.Style.STROKE; p.color = tint; c.drawPath(q.path, p) }
+    }
+    c.restore()
+  }
+  private fun picture(c: Canvas, e: El, s: Style, q: Float) {
+    val b = Pics.get(e.src, e.w.toInt(), e.h.toInt()) ?: return
+    val m = Matrix()
+    val k = if (s.cover) max(e.w / b.width, e.h / b.height) else min(e.w / b.width, e.h / b.height)
+    m.setScale(k, k); m.postTranslate((e.w - b.width * k) / 2, (e.h - b.height * k) / 2)
+    p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+    if (q > 0.5f || s.cover) { p.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }; r1.set(0f, 0f, e.w, e.h); if (!s.cover) r1.set((e.w - b.width * k) / 2, (e.h - b.height * k) / 2, (e.w + b.width * k) / 2, (e.h + b.height * k) / 2); c.drawRoundRect(r1, q, q, p); p.shader = null }
+    else c.drawBitmap(b, m, p)
+  }
+
+  companion object {
+    fun shader(g: Grad, w: Float, h: Float): Shader {
+      if (g.oval) return RadialGradient(0f, 0f, 1f, g.colors, g.at, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(max(1f, w / 2), max(1f, h / 2)); postTranslate(w / 2, h / 2) }) }
+      if (g.radial) return RadialGradient(w / 2, h / 2, max(1f, kotlin.math.hypot(w, h) / 2), g.colors, g.at, Shader.TileMode.CLAMP)
+      val a = Math.toRadians(g.angle.toDouble()); val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+      val l = (abs(w * dx) + abs(h * dy)) / 2
+      return LinearGradient(w / 2 - dx * l, h / 2 - dy * l, w / 2 + dx * l, h / 2 + dy * l, g.colors, g.at, Shader.TileMode.CLAMP)
+    }
+  }
+}

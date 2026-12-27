@@ -614,6 +614,17 @@ class JsApi(private val act: MainActivity) {
     ui { Bridge.tuner?.browseSources(o.optJSONArray("sources") ?: JSONArray(), all) }
   }
 
+  // ---- Kotlin only (nest/Host.kt, lib/nest.js)
+  @JavascriptInterface fun nestShow(page: String, menu: Boolean) = ui { com.nyxel.yousufos.nest.Host.make(act)?.show(page, menu) }
+  @JavascriptInterface fun nestHide(after: Int) = ui { com.nyxel.yousufos.nest.Host.view?.hide(after.toLong()) }
+  /** The settings, whenever they change. */
+  @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
+  @JavascriptInterface fun nestPhoto(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.photo(json) }
+  @JavascriptInterface fun nestReady() = ui { com.nyxel.yousufos.nest.Host.view?.ready() }
+  /** False: it stopped YousufOS twice, so it isn't used until it's switched on again. */
+  @JavascriptInterface fun nestOk(): Boolean = !com.nyxel.yousufos.nest.Host.tired(act)
+  @JavascriptInterface fun nestAgain() = com.nyxel.yousufos.nest.Host.rested(act)
+
   /** The interface went to another page. */
   @JavascriptInterface
   fun tvBrowseClose() = ui { Bridge.tuner?.browseClose() }
