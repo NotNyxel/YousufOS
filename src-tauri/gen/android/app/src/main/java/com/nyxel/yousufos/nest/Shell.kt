@@ -172,7 +172,7 @@ object Shell {
   fun El.bar(p: Program?, names: String = "") { val k = p?.share ?: return; if (k > 0) box("h-[0.25rem] overflow-hidden rounded-full bg-current/20 $names") { box("h-full w-[${k * 100}%] bg-accent") } }
   fun El.face(p: AppInfo) {
     if (p.logo.isEmpty() && p.pkg.isEmpty()) text(p.name, "px-[0.8rem] text-center text-[1.4rem] font-extrabold tracking-tight text-white")
-    else picture(p.logo.ifEmpty { "app:${p.pkg}" }, if (p.logo.isEmpty()) "h-full w-full object-cover" else if (p.id == "shahid") "h-[38%]" else if (p.wide) "max-h-[42%] max-w-[66%]" else "h-[56%]")
+    else picture(p.logo.ifEmpty { "app:${p.pkg}" }, if (p.logo.isEmpty()) (if (Pics.size("app:${p.pkg}")?.let { it.first < it.second * 1.4f } == true) "h-[62%] rounded-[0.8rem]" /* only a square icon, no banner */ else "h-full w-full object-cover") else if (p.id == "shahid") "h-[38%]" else if (p.wide) "max-h-[42%] max-w-[66%]" else "h-[56%]")
   }
 }
 
