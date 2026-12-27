@@ -123,6 +123,7 @@ class Style : Cloneable {
         "aspect-video" -> { s.aspect = 16f / 9; return }; "aspect-square" -> { s.aspect = 1f; return }
         "object-cover" -> { s.cover = true; return }; "object-contain" -> { s.cover = false; return }
         "border" -> { s.bw.fill(Look.px); return }; "border-b" -> { s.bw[3] = Look.px; return }; "border-t" -> { s.bw[1] = Look.px; return }
+        "border-x-0" -> { s.bw[0] = 0f; s.bw[2] = 0f; return }; "border-b-0" -> { s.bw[3] = 0f; return }
         "rounded-full" -> { s.pill = true; return }
         "grid-flow-col" -> { s.colFlow = true; return }; "auto-rows-fr" -> { s.autoRowsFr = true; return }
         "shadow-2xl" -> { s.shades = listOf(Shade(0f, 25 * Look.px, 50 * Look.px, -12 * Look.px, 0x40000000)); return }

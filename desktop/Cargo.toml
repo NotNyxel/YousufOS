@@ -15,7 +15,7 @@ raw-window-handle = "0.6"
 gl = "0.14"
 serde_json = { version = "1", features = ["preserve_order"] }
 chrono = "0.4"
-ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "gzip", "proxy-from-env"] }
 roxmltree = "0.20"
 
 [profile.dev]
