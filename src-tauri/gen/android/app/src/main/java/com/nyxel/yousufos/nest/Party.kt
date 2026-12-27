@@ -92,7 +92,7 @@ class Party(val a: App) {
   // ------------------------------------------------------------ open and closed
   fun open() { close(); stage = Lobby(this); step = "lobby"; last = SystemClock.uptimeMillis()
     // Not while the menu only passes by.
-    a.later("games", 500) { val d = Door(Pens.ctx, ::heard); door = d; ready = null; ui.postDelayed(tick, 100); Thread { val ok = d.open(); val at = if (ok) Serve.address() else null; ui.post { if (door === d) { ready = ok && at != null; address = at; soon() } } }.start() } }
+    a.later("games", 500) { val d = Door(Pens.ctx, ::heard); door = d; ready = null; ui.postDelayed(tick, 100); Thread { val ok = d.open(); val at = if (ok) Serve.address() else null; ui.post { if (door === d) { ready = ok && at != null; address = at; if (Pens.ctx.applicationInfo.flags and 2 != 0) android.util.Log.i("YousufOS", "games ${d.code}"); soon() } } }.start() } }
   fun close() { a.later("games", 0) {}; ui.removeCallbacksAndMessages(null); Choreographer.getInstance().removeFrameCallback(frames); rolling = false; stage.end(); door?.close(); door = null; ready = null; everyone = emptyList(); hands.clear(); flying.clear(); chosen = ""; held = false; step = "lobby"; game = null; a.busy = false; pushed = ""; told.clear(); posted = false; if (screen in a.sheets) a.shut(screen) }
   private fun players(l: List<Who>?) { if (l != null && l != everyone) { everyone = l; soon() } }
   private fun look() = players(door?.players())
