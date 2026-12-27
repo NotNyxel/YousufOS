@@ -87,6 +87,8 @@ class App(val o: Store) {
   val parts = HashMap<String, Part>(); var fresh_: () -> Int = { 0 }
   /** The menu goes over the pages and hasn't stopped on this one: as it was the last time will do for now. */
   var passing = false
+  /** How much more can be recorded; whether the TV's own tuner could record the dish. */
+  var recRoom: () -> String = { "" }; var dishRecords: () -> Boolean = { false }
   /** Something changed by itself. */
   var soon: () -> Unit = {}
   /** Does something that takes a while elsewhere, then what that gives back here. */

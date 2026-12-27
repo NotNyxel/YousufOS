@@ -101,6 +101,8 @@ class Live(private val act: MainActivity, private val o: Store) {
     val f = o.arr("iptv.favorites").objects(); val r = o.arr("iptv.recent").objects()
     add("fav", t("Favourites"), "fav", f.size, t("No favourites yet. {key} on a channel adds it (or choose “Add to favourites” while watching).", "key" to hold)) { f.mapNotNull { kept(it) } }
     add("recent", t("Recent"), "recent", r.size, t("The channels you watch show up here.")) { r.mapNotNull { kept(it) } }
+    val recs = if (recsGo) Recs.list(act) else emptyList()
+    if (recs.isNotEmpty()) add("rec", t("Recordings"), "recent", recs.sumOf { it.id.hashCode() + (if (Recs.running(it.id)) 7 else 0) }, none) { recs.map { rec(it) } }
     mine = o.arr("iptv.custom").objects().map { c -> c to Later { own(c) } }
     for ((c, l) in mine) add("my:${c.optString("id")}", c.optString("name"), "mine", c.toString().hashCode() + (net.third?.size ?: 0), none) { l }
     if (show != "sat") add("official", t("Official channels"), "official", 0, none) { tidy(official) }
@@ -154,9 +156,10 @@ class Live(private val act: MainActivity, private val o: Store) {
       .put("colors", JSONObject().put("canvas", hex(Look.canvas)).put("ink", hex(Look.ink)).put("accent", hex(Look.accent))).put("ourFont", Look.ui == "ui").put("clock24", o.on("clock24")).put("preview", o.str("iptv.preview").ifEmpty { "picture" }).put("hold", if (menu) "menu" else "fav").put("proxy", proxy)
       .put("sources", sources()).put("source", at).put("favs", JSONArray(o.arr("iptv.favorites").objects().map { it.optString("url") }))
       .put("cats", JSONArray(mine.map { (c, l) -> JSONObject().put("id", c.optString("id")).put("name", c.optString("name")).put("urls", JSONArray(l.map { it.optString("url") })) }))
-      .put("labels", Tv.words(t).put("skip", o.on("iptv.skipDead", true)))
-      .put("words", JSONObject().put("title", t("Live TV")).put("search", t("Search")).put("loading", t("Loading channels…")).put("radio", t("Radio")).put("internet", t("Internet")).put("onNow", t("On now")).put("next", t("Next")).put("ok", "OK: ${t("Watch")}").put("holdOk", "${t("Hold OK")}: ${t(if (menu) "Options" else "Favourite")}")
-        .put("watch", t("Watch")).put("addfav", t("Add to favourites")).put("unfav", t("Remove from favourites")).put("hide", t("Hide this channel")).put("hideAgain", t("Press again to hide {name}")).put("hidden", t("“{name}” is hidden. Bring it back in Settings → Live TV.")))
+      .apply { if (recsGo) put("records", JSONArray(TIMES.map { (m, l) -> JSONArray(listOf(m, t(l))) })) }
+      .put("labels", Tv.words(t).put("record", if (recsGo) t("Record") else "").put("skip", o.on("iptv.skipDead", true)))
+      .put("words", JSONObject().put("title", t("Live TV")).put("search", t("Search")).put("loading", t("Loading channels…")).put("radio", t("Radio")).put("internet", t("Internet")).put("onNow", t("On now")).put("next", t("Next")).put("ok", "OK: ${t("Watch")}").put("holdOk", "${t("Hold OK")}: ${t(if (menu) "Options" else "Favourite")}${if (menu || !recsGo) "" else " · ${t("Yellow")}: ${t("Options")}"}")
+        .put("watch", t("Watch")).put("addfav", t("Add to favourites")).put("unfav", t("Remove from favourites")).put("hide", t("Hide this channel")).put("record", t("Record")).put("recStop", t("Stop recording")).put("delete", t("Delete")).put("cancel", t("Cancel")).put("sure", t("Delete “{name}”?")).put("recRoom", room()).put("hideAgain", t("Press again to hide {name}")).put("hidden", t("“{name}” is hidden. Bring it back in Settings → Live TV.")))
   }
   /** The categories of the menu over a channel. */
   fun groupsJson(): String {
@@ -264,6 +267,22 @@ class Live(private val act: MainActivity, private val o: Store) {
   }
 
   // ------------------------------------------------------------- what's done to a channel
+  /** Recording needs somewhere to keep it; children don't fill the TV. */
+  private val recsGo get() = !Kids.on(o)
+  private val high get() = o.str("iptv.recordQuality").toIntOrNull() ?: 720
+  fun room(): String { val h = Recs.hours(act, high); return if (h < 1) t("There's only room for about {n} minutes.", "n" to (h * 60).toInt()) else t("There's room for about {n} hours.", "n" to h.toInt()) }
+  fun size(b: Long) = if (b >= 1e9) "%.1f GB".format(java.util.Locale.US, b / 1e9) else "${b / 1000000} MB"
+  /** "Sun 14:30 · 62 min · 1.4 GB" */
+  fun about(r: Recs.Rec): String { val d = java.util.Date(r.started); val day = java.text.SimpleDateFormat("EEE d MMM", t.locale).format(d); return "${if (Recs.running(r.id)) t("Recording now") else "$day ${t.time(d, o.on("clock24"))}"} · ${t("{n} min", "n" to maxOf(1, r.seconds / 60))} · ${size(r.bytes)}" + if (r.problem.isEmpty()) "" else "\n${t(r.problem)}" }
+  private fun rec(r: Recs.Rec) = JSONObject().put("name", (if (Recs.running(r.id)) "● " else "") + r.name).put("url", "rec:${r.id}").put("logo", r.logo).put("light", r.light).put("group", about(r)).put("rec", r.id).put("on", Recs.running(r.id))
+  /** Records an internet channel, now or at a time. What's in the way, or "". */
+  fun record(u: String, minutes: Int, at: Long = 0): String { val c = of(u) ?: return "Channel not found"; if (c.has("input") || u.startsWith("tv:")) return "Only internet channels can be recorded."
+    if (at > 0) { Recs.later(act.applicationContext, keep(c), at, minutes, high, proxy); return "" }; return Recs.start(act.applicationContext, c, minutes, high, proxy) }
+  private fun begun(u: String, minutes: Int) { val n = of(u)?.optString("name") ?: ""; val bad = record(u, minutes); tellAll(if (bad.isEmpty()) t("Recording {name}. You'll find it in Live TV, under Recordings.", "name" to n) else t(bad)) }
+  private fun tellAll(m: String) { Bridge.tuner?.message(m) ?: Bridge.player?.say(m) ?: say(m) }
+  fun play(id: String): Boolean { val r = Recs.list(act).firstOrNull { it.id == id } ?: return false; JsPlay(r); return true }
+  /** Shows a recording on the whole screen. */
+  var JsPlay: (Recs.Rec) -> Unit = {}
   private var works = 0L // when a channel last played
   private fun keep(r: JSONObject): JSONObject {
     val c = byRow[r.optString("url")] ?: scanned.firstOrNull { it.url == r.optString("url") }
@@ -300,6 +319,12 @@ class Live(private val act: MainActivity, private val o: Store) {
         o.set("iptv.custom", JSONArray(o.arr("iptv.custom").objects().map { c -> if (c.optString("id") != q.optString("cat")) c else { cat = c.optString("name"); JSONObject(c.toString()).put("channels", JSONArray((c.optJSONArray("channels")?.objects() ?: emptyList()).filter { it.optString("key") != k } + if (on) listOf(JSONObject().put("key", k).put("ch", keep(r))) else emptyList())) } }))
         Bridge.tuner?.message(t(if (on) "{name} is in “{cat}” now" else "{name} was taken out of “{cat}”", "name" to r.optString("name"), "cat" to cat))
       }
+      "browse-record" -> { val q = JSONObject(json); begun(q.optString("url"), q.optInt("minutes", 120)) }
+      // The record button: two hours, or an end to it.
+      "record-key" -> { val u = JSONObject(json).optString("url"); val r = Recs.now().firstOrNull { it.info.optString("url") == u }; if (!recsGo) return true; if (r != null) { Recs.stop(r.id); tellAll(t("Stopped recording {name}", "name" to r.name)) } else begun(u, 120) }
+      "browse-rec" -> play(JSONObject(json).optString("id"))
+      "browse-rec-stop" -> Recs.stop(JSONObject(json).optString("id"))
+      "browse-rec-delete" -> Recs.delete(act, JSONObject(json).optString("id"))
       "browse-closed" -> { if (!up) return false; up = false; closed(JSONObject(json).optString("to")) }
       "tuner-fav" -> of("tv:${JSONObject(json).optLong("id")}")?.let { fav(it) }
       "player-fav" -> (of(JSONObject(json).optString("url")) ?: return false).let { fav(it) }
@@ -316,5 +341,5 @@ class Live(private val act: MainActivity, private val o: Store) {
     }
     return true
   }
-  companion object { private val KINDS = setOf("sat", "type", "country", "language") }
+  companion object { private val TIMES = listOf(30 to "30 minutes", 60 to "1 hour", 120 to "2 hours", 180 to "3 hours", 360 to "Until I stop it (6 hours at most)"); private val KINDS = setOf("sat", "type", "country", "language") }
 }

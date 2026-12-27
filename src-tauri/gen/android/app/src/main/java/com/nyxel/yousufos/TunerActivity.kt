@@ -954,7 +954,7 @@ class TunerActivity : ComponentActivity() {
       KeyEvent.KEYCODE_PROG_GREEN -> nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE)
       KeyEvent.KEYCODE_PROG_YELLOW -> nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO)
       // Not in Simple mode: a channel gone by accident is hard to explain.
-      KeyEvent.KEYCODE_PROG_BLUE -> if (!labels.optBoolean("big") || labels.optBoolean("full")) hideChannel(c)
+      KeyEvent.KEYCODE_PROG_BLUE -> if (c.id <= 0 && !labels.optBoolean("big") && labels.optString("record").isNotEmpty()) Bridge.emit("record-key", JSONObject().put("url", c.key).toString()) else if (!labels.optBoolean("big") || labels.optBoolean("full")) hideChannel(c)
     }
   }
 
@@ -1011,7 +1011,8 @@ class TunerActivity : ComponentActivity() {
       KeyEvent.KEYCODE_CAPTIONS -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_SUBTITLE); return true }
       KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_LANGUAGE_SWITCH -> { nextTrack(android.media.tv.TvTrackInfo.TYPE_AUDIO); return true }
       KeyEvent.KEYCODE_MEDIA_RECORD -> {
-        colour(KeyEvent.KEYCODE_PROG_RED)
+        val c = current()
+        if (c != null && !c.has("input") && labels.optString("record").isNotEmpty()) { if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) Bridge.emit("record-key", JSONObject().put("url", Browse.key(c)).toString()) } else colour(KeyEvent.KEYCODE_PROG_RED)
         return true
       }
       KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { step(1); return true }

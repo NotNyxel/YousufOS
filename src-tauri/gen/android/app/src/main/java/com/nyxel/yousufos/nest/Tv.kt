@@ -121,7 +121,7 @@ object Tv {
   /** An internet channel in the player. */
   fun stream(act: Activity, o: Store, list: List<JSONObject>, at: Int, proxy: String) {
     val t = o.words
-    val words = fit(t, JSONObject().put("list", t("My channels")).put("fav", t("Favourite")).put("subs", t("Subtitles")).put("sound", t("Sound")).put("search", t("Search")).put("none", t("No channels found.")).put("lang", t.lang))
+    val words = fit(t, JSONObject().put("list", t("My channels")).put("fav", t("Favourite")).put("subs", t("Subtitles")).put("sound", t("Sound")).put("search", t("Search")).put("none", t("No channels found.")).put("lang", t.lang).put("record", if (Kids.on(o)) "" else t("Record")))
     val req = JSONObject().put("kind", "live").put("entries", JSONArray(list)).put("index", at).put("proxy", proxy).put("pid", (System.currentTimeMillis() % 1_000_000_000).toInt()).put("favs", JSONArray(o.arr("iptv.favorites").objects().map { it.optString("url") })).put("words", words)
     act.startActivity(Intent(act, PlayerActivity::class.java).putExtra("req", req.toString()))
   }

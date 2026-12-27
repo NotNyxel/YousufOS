@@ -195,6 +195,9 @@ object SettingsPage {
     }
     pick("Live preview in Live TV", "A small live picture of the highlighted channel, next to the list", "iptv.preview", listOf("picture" to "Picture only", "sound" to "With sound", "off" to "Off"), "picture")
     pick("Sort the channel lists by", when (by) { "country" -> "Country"; "language" -> "Language"; else -> "Kind of channel: News, Religious, Kids, Movies, Music…" }, "iptv.groupBy", listOf("type" to "Type", "country" to "Country", "language" to "Language"), "type")
+    // Recording.
+    title("Recordings"); pick("Quality of recordings", t("Higher takes more of the TV's storage.") + " " + a.recRoom(), "iptv.recordQuality", listOf("480" to "Small", "720" to "Normal", "1080" to "Best"), "720")
+    note(t("Live TV: yellow on an internet channel, then Record. While watching one, the blue button records it for two hours.") + (if (tuner) " " + t(if (a.dishRecords()) "This TV's own tuner says it can record the dish, too: YousufOS can't use that yet." else "This TV doesn't let apps record channels from the dish.") else ""))
     // Tidying up.
     title("Tidy up the channels"); flip("Remove test channels", "Anything called TEST, Test 1, تجريبي and the like", "iptv.noTest")
     if (tuner) {

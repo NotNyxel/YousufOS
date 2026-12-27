@@ -52,7 +52,11 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.ask = ::over; app.close = { app.sheets.lastOrNull()?.let { shut(it) } }; app.say = ::say
     live.changed = { if (Kids.on(o)) { mine(); nest.again() }; if (app.page == "search") app.seek.more(); stale = true; if (app.page == "livetv" && !live.up && !app.passing) stand(true) }
     live.closed = ::back
+    app.recRoom = { live.room() }; app.dishRecords = { try { android.os.Build.VERSION.SDK_INT >= 24 && (act.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager).tvInputList.any { it.canRecord() } } catch (_: Exception) { false } }
     live.say = ::say
+    live.JsPlay = { r -> hush(); film0 = true; Preview.then { app.tv.play(JSONObject().put("kind", "video").put("entries", JSONArray().put(JSONObject().put("url", android.net.Uri.fromFile(r.file).toString()).put("title", r.name).put("start", 0))).toString()) } }
+    Recs.changed = { live.make() }
+    Recs.ended = { r -> val bad = r.problem; if (r.bytes > 0 || bad.isNotEmpty()) { val w = if (bad.isEmpty()) o.words("Recorded: {name}", "name" to r.name) else "${r.name}: ${o.words(bad)}"; say(w); if (o.on("notify.enabled") && o.on("notify.recordings", true) && !slow.isShutdown) slow.execute { Ntfy.post(o, "YousufOS", w) } } }
     o.changed = ::changed
     wall.now = { app.photo = it; nest.soon() }
     app.go = ::go; app.launch = { p -> hush(); brain.launch(p) }; app.play = ::play
@@ -85,7 +89,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** The start: what's kept is drawn at once, the rest comes. */
   fun begin() {
     shown = true; walls(); load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
-    app.page = ""; page("home"); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000); ui.postDelayed(ahead, 4500)
+    app.page = ""; page("home"); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000); ui.postDelayed(ahead, 4500); work.execute { Recs.due(act.applicationContext) }
   }
   fun close() { shown = false; if (app.page == "games") app.party.close(); brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
   /** YousufOS is in front again, or no longer. */
@@ -121,7 +125,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (now != order && !work.isShutdown) { order = now; val l = scanned; work.execute { val s = Tv.order(act, l, o); val r = live.rows(s); ui.post { dish = s; app.dish = s.count { !it.radio }; live.dish(l, s, r); mine(); nest.again() } } } else live.make()
     if (app.page == "livetv") live.fetch()
   }
-  private var scanned: List<Tv.Ch> = emptyList()
+  private var scanned: List<Tv.Ch> = emptyList(); private var film0 = false
   /** The list under the menu, as it is now. */
   private fun stand(anew: Boolean = false) {
     val here = app.page == "livetv"
@@ -160,6 +164,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   }
   /** Something the players, the tuner or the TV told. True: dealt with here. */
   fun heard(name: String, json: String): Boolean {
+    // A recording is over: back to where it was chosen.
+    if ((name == "media-closed" || name == "player-closed") && film0) { film0 = false; if (app.page == "livetv" && app.sheets.isEmpty()) ui.postDelayed({ if (shown && app.page == "livetv" && !live.up) { stand(true); enter() } }, 300) }
     if (name == "android-resume") awake(true); if (name == "android-pause") awake(false); app.panel_.heard(name, json)
     if (name == "tv-permission") { load(); return true }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }

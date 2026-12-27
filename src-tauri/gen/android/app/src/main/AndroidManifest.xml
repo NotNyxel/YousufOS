@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Recording a channel goes on while another app is open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- The TV's own tuner (satellite dish): read the channels it scanned and play them. -->
@@ -91,6 +94,8 @@
         </service>
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".nest.RecAlarm" android:exported="false" />
+        <service android:name=".nest.RecService" android:foregroundServiceType="dataSync" android:exported="false" />
         <receiver android:name=".InstallReceiver" android:exported="false" />
         <!-- Back to YousufOS after it updated itself. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">

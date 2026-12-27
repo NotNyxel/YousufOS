@@ -293,7 +293,7 @@ class PlayerActivity : ComponentActivity() {
     p.arabic = req.optJSONObject("words")?.optString("lang") == "ar"
     p.build(listOf(all), if (simple) 1.5f else 1f, listOf(
       0xFFE05252.toInt() to word("fav", "Favourite"), 0xFF4CB86A.toInt() to word("search", "Search"), 0xFFE8C23A.toInt() to word("sound", "Sound"),
-    ))
+    ) + if (word("record", "").isEmpty()) emptyList() else listOf(0xFF4C8AE8.toInt() to word("record", "Record")))
     p.searchIn(all, word("search", "Search"), word("none", "No channels found."))
     p.show("", channels.optJSONObject(channel)?.optString("url") ?: "")
   }
@@ -364,6 +364,8 @@ class PlayerActivity : ComponentActivity() {
     label.animate().alpha(0f).setStartDelay(3500).setDuration(600).start()
   }
 
+  /** A few words over the picture. */
+  fun say(s: String) = showToast(s, 4000)
   private fun showToast(s: String, ms: Long) {
     toast.text = s
     toast.animate().cancel()
@@ -423,6 +425,10 @@ class PlayerActivity : ComponentActivity() {
         close()
         Bridge.emit("remote-action", JSONObject.quote(action))
       }
+      return true
+    }
+    if (live && word("record", "").isNotEmpty() && (code == KeyEvent.KEYCODE_PROG_BLUE || code == KeyEvent.KEYCODE_MEDIA_RECORD)) {
+      if (down && event.repeatCount == 0) channels.optJSONObject(channel)?.let { Bridge.emit("record-key", JSONObject().put("url", it.optString("url")).toString()) }
       return true
     }
     if (code == KeyEvent.KEYCODE_PROG_RED || code == KeyEvent.KEYCODE_PROG_GREEN || code == KeyEvent.KEYCODE_PROG_YELLOW) {

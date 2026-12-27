@@ -37,7 +37,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           npm ci
-          mkdir -p ~/.android && [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname "CN=Android Debug"
+          # Signed with a key made for this run only; the real one stays with the releases.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/try.jks" -storepass tryonly -keypass tryonly -alias yousufos -keyalg RSA -validity 99 -dname "CN=Try"
+          export YOUSUFOS_KEYSTORE="$RUNNER_TEMP/try.jks" YOUSUFOS_KEYSTORE_PASSWORD=tryonly
           npx tauri android build --apk --target i686
           mkdir -p out && find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp {} out/app.apk \; && ls -la out
       - name: The emulator may use the processor's own way

@@ -33,6 +33,13 @@ if [ -n "$CODE" ]; then
   adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames|percentile" | head -8; mem playing; alive playing 1
 fi
 adb logcat -d -s YousufOS | grep "from before"; key BACK BACK; sleep 1; key BACK BACK; sleep 1; key HOME; adb shell am start -n $P/.MainActivity > /dev/null; sleep 2; shot falcon-back
+echo "--- recording"
+conf '{"language":"en","layout":"classic","setup":{"done":true},"updates":{"auto":false},"screensaver":{"timeout":0},"experimental":{"falcon":true}}'
+start; alive recording 14; R=/sdcard/Android/data/$P/files/Recordings
+key DPAD_LEFT DPAD_DOWN DPAD_RIGHT; sleep 6; shot live-list; key 185; sleep 1; shot live-menu; key DPAD_DOWN DPAD_CENTER; sleep 1; shot live-times; key DPAD_CENTER; sleep 3; shot live-said; sleep 45
+adb shell "ls -la $R/*; cat $R/*/rec.json"; adb shell dumpsys activity services $P | grep -E "RecService|isForeground" | head -4
+key DPAD_LEFT; key DPAD_UP; sleep 2; shot live-recordings; key DPAD_RIGHT 185; sleep 1; shot live-recmenu; key DPAD_DOWN DPAD_CENTER; sleep 6; adb shell "cat $R/*/rec.json"; key DPAD_CENTER; sleep 7; shot live-playing; key BACK; sleep 4; shot live-after
+adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20; adb shell am force-stop $P
 echo "--- switched off again, by its own switch"
 conf '{"language":"en","layout":"classic","setup":{"done":true},"updates":{"auto":false},"screensaver":{"timeout":0},"experimental":{"falcon":true}}'
 start; alive falcon 10; shot falcon-classic; A=$(adb shell pidof $P)

@@ -53,7 +53,7 @@ object Fonts {
  *     source, favs: [url], preview, hold: fav|menu, clock24, ourFont, cats: [{id, name}]}
  */
 @SuppressLint("ViewConstructor")
-class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray) : FrameLayout(ctx) {
+class Browse(ctx: Context, private val host: Host, private val o: JSONObject, all: JSONArray) : FrameLayout(ctx) {
   interface Host {
     /** The highlight has rested on this channel: its picture, please. */
     fun preview(list: List<JSONObject>, label: String, index: Int)
@@ -366,7 +366,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
   private val guide = Runnable { loadAround() }
   private val rest = Runnable {
     val c = current
-    if (previews && c != null && !c.optBoolean("radio") && menu == null) host.preview(items, source?.label ?: "", list.cursor)
+    if (previews && c != null && !c.optBoolean("radio") && !c.has("rec") && menu == null) host.preview(items, source?.label ?: "", list.cursor)
   }
 
   /** Moving costs a repaint of the list and nothing else; the rest waits for a pause. */
@@ -434,6 +434,13 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     val c = current ?: return
     val k = key(c)
     val acts = ArrayList<Act>()
+    if (c.has("rec")) {
+      // A recording: seen, stopped, deleted.
+      acts.add(Act(w("watch")) { closeMenu(); ok() })
+      if (c.optBoolean("on")) acts.add(Act(w("recStop")) { closeMenu(); Bridge.emit("browse-rec-stop", JSONObject().put("id", c.optString("rec")).toString()) })
+      acts.add(Act(w("delete")) { show(w("sure").replace("{name}", c.optString("name")), listOf(Act(w("cancel")) { closeMenu() }, Act(w("delete")) { closeMenu(); Bridge.emit("browse-rec-delete", JSONObject().put("id", c.optString("rec")).toString()); remove(k) })) })
+      return show(c.optString("name"), acts)
+    }
     acts.add(Act(w("watch")) { closeMenu(); host.watch(items, source?.label ?: "", list.cursor) })
     acts.add(Act(if (k in favs) w("unfav") else w("addfav")) { closeMenu(); fav() })
     for (i in 0 until inCats.length()) {
@@ -449,7 +456,15 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
         Bridge.emit("browse-category", JSONObject().put("url", k).put("cat", cat.optString("id")).put("on", !had).toString())
       })
     }
+    val times = o.optJSONArray("records")
+    if (times != null && !c.has("input") && !c.optBoolean("radio")) acts.add(1, Act("●  " + w("record")) {
+      show(w("record") + ": " + c.optString("name"), (0 until times.length()).map { i -> val x = times.getJSONArray(i); Act(x.getString(1)) { closeMenu(); Bridge.emit("browse-record", JSONObject().put("url", k).put("minutes", x.getInt(0)).toString()) } }, w("recRoom"))
+    })
     acts.add(Act(w("hide")) { closeMenu(); hide(c) })
+    show(c.optString("name"), acts)
+  }
+  private fun show(title: String, acts: List<Act>, small: String = "") {
+    menuBox?.let { removeView(it) }
     val high = catRow * minOf(acts.size, 9)
     val m = FastList(context, catRow, r(0.9f))
     m.litPaint.color = ink
@@ -463,7 +478,8 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
       orientation = LinearLayout.VERTICAL
       background = GradientDrawable().apply { cornerRadius = r(1.4f); setColor(mix(ink, canvasColor, 0.1f)); setStroke(maxOf(1, ri(0.08f)), fade(ink, 0.14f)) }
       setPadding(ri(1.2f), ri(1.5f), ri(1.2f), ri(1.2f))
-      addView(text(1.55f, 2, ink).apply { text = c.optString("name") }, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ri(1.2f), 0, ri(1.2f), ri(1.2f)) })
+      addView(text(1.55f, 2, ink).apply { text = title }, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ri(1.2f), 0, ri(1.2f), ri(if (small.isEmpty()) 1.2f else 0.4f)) })
+      if (small.isNotEmpty()) addView(text(1.1f, 0, fade(ink, 0.7f), 2).apply { text = small }, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ri(1.2f), 0, ri(1.2f), ri(1.2f)) })
       addView(m, LinearLayout.LayoutParams(MATCH, high.toInt()))
     }
     menuActs = acts
@@ -484,6 +500,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
 
   private fun fav() {
     val c = current ?: return
+    if (c.has("rec")) return openMenu()
     val k = key(c)
     if (!favs.remove(k)) favs.add(k)
     list.invalidate()
@@ -556,7 +573,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     when (code) {
       KeyEvent.KEYCODE_PROG_RED -> fav()
       KeyEvent.KEYCODE_PROG_YELLOW -> openMenu()
-      KeyEvent.KEYCODE_PROG_BLUE -> current?.let { hide(it, sure = false) }
+      KeyEvent.KEYCODE_PROG_BLUE -> current?.let { if (it.has("rec")) openMenu() else hide(it, sure = false) }
     }
   }
 
@@ -599,7 +616,8 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
         if (towards) { if (cats.active) enterNow() } else if (list.active) onCats() else host.close("menu")
       }
       KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_BUTTON_START -> if (first && menu == null && list.active) openMenu()
-      KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_MEDIA_RECORD -> if (first && menu == null && list.active) if (holdMenu) openMenu() else fav()
+      KeyEvent.KEYCODE_MEDIA_RECORD -> if (first && menu == null && list.active) current?.let { if (it.has("input") || it.has("rec")) openMenu() else Bridge.emit("record-key", JSONObject().put("url", key(it)).toString()) }
+      KeyEvent.KEYCODE_BUTTON_Y -> if (first && menu == null && list.active) if (holdMenu) openMenu() else fav()
       in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (first && menu == null) {
         typed = (typed + (code - KeyEvent.KEYCODE_0)).takeLast(4)
         digits.text = typed
@@ -643,6 +661,8 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
       source?.action?.takeIf { it.isNotEmpty() }?.let { host.close(it) }
       return
     }
+    val c = current
+    if (c?.has("rec") == true) { Bridge.emit("browse-rec", JSONObject().put("id", c.optString("rec")).toString()); return }
     host.watch(items, source?.label ?: "", list.cursor)
   }
 

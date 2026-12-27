@@ -474,7 +474,7 @@
               star,
               home?.basic ? null : h("button", { class: "btn small", onclick: safe(async (e) => { await call("panel.tvFav", { id: c.id }); c.tvFav = !c.tvFav; e.target.textContent = T(c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"); }) }, c.tvFav ? "Remove from the TV's favourites" : "Add to the TV's favourites"),
               c.dish ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("pip", { id: c.id }); toast("Small window on the TV"); soon(); }) }, "Small window"),
-              c.dish || home?.android || home?.basic ? null : h("button", { class: "btn small", onclick: () => recordDialog(c, el.nextElementSibling) }, "Record"),
+              c.dish || (home?.android && !home?.records) || home?.basic ? null : h("button", { class: "btn small", onclick: () => recordDialog(c, el.nextElementSibling) }, "Record"),
               home?.basic ? null : h("button", { class: "btn small", onclick: safe(async () => { await call("panel.hide", { id: c.id }); toast(T`${c.name} is hidden. Bring it back in Settings.`); load(); }) }, "Hide this channel"),
             ),
           ));
