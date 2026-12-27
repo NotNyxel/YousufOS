@@ -84,8 +84,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   /** The start: what's kept is drawn at once, the rest comes. */
   fun begin() {
-    shown = true; load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
-    app.page = ""; page("home"); walls(); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000)
+    shown = true; walls(); load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
+    app.page = ""; page("home"); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000)
   }
   fun close() { shown = false; if (app.page == "games") app.party.close(); brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
   /** YousufOS is in front again, or no longer. */
