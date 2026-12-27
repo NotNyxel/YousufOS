@@ -36,11 +36,11 @@ object Tv {
     return try {
       val tuners = (ctx.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager).tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }.map { it.id }.toSet()
       val out = ArrayList<Ch>()
-      ctx.contentResolver.query(C.CONTENT_URI, arrayOf(C._ID, C.COLUMN_INPUT_ID, C.COLUMN_DISPLAY_NUMBER, C.COLUMN_DISPLAY_NAME, C.COLUMN_SERVICE_TYPE, C.COLUMN_SERVICE_ID, C.COLUMN_TRANSPORT_STREAM_ID, C.COLUMN_ORIGINAL_NETWORK_ID), null, null, null)?.use { c ->
+      ctx.contentResolver.query(C.CONTENT_URI, arrayOf(C._ID, C.COLUMN_INPUT_ID, C.COLUMN_DISPLAY_NUMBER, C.COLUMN_DISPLAY_NAME, C.COLUMN_SERVICE_TYPE, C.COLUMN_SERVICE_ID, C.COLUMN_TRANSPORT_STREAM_ID, C.COLUMN_ORIGINAL_NETWORK_ID, C.COLUMN_TYPE), null, null, null)?.use { c ->
         while (c.moveToNext()) {
           val input = c.getString(1) ?: continue; val name = (c.getString(3) ?: "").trim()
           if (tuners.isNotEmpty() && input !in tuners && !input.startsWith("com.mediatek.tvinput/.tuner")) continue
-          if (name.isEmpty() || c.getString(4) == C.SERVICE_TYPE_OTHER) continue
+          if (name.isEmpty() || c.getString(4) == C.SERVICE_TYPE_OTHER || c.getString(8) == "TYPE_PREVIEW") continue
           out.add(Ch(c.getLong(0), input, c.getString(2) ?: "", name, c.getString(4) == C.SERVICE_TYPE_AUDIO, c.getInt(5), c.getInt(6), c.getInt(7)))
         }
       }

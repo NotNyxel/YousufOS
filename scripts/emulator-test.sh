@@ -18,7 +18,7 @@ start; alive web 100; shot web-home; mem web; adb logcat -d | grep -E "FATAL|And
 echo "--- Falcon Mode"
 conf '{"language":"en","layout":"cinema","setup":{"done":true},"updates":{"auto":false},"screensaver":{"timeout":0},"experimental":{"falcon":true}}'
 start; alive falcon 12; shot falcon-home; adb shell run-as $P ls falcon.on; mem falcon
-key DPAD_UP DPAD_RIGHT; sleep 2; shot falcon-livetv
+key DPAD_UP DPAD_UP; sleep 0.5; key DPAD_RIGHT; sleep 2; shot falcon-livetv
 key DPAD_RIGHT; sleep 1; shot falcon-apps; key DPAD_RIGHT DPAD_DOWN; sleep 4; shot falcon-games
 adb forward tcp:8687 tcp:8687 > /dev/null
 CODE=$(adb logcat -d -s YousufOS | grep -oE "games [0-9]{4}" | tail -1 | cut -d' ' -f2); echo "code ${CODE:-none}"
@@ -31,7 +31,7 @@ adb logcat -d -s YousufOS | grep "from before"; key BACK BACK; sleep 1; key BACK
 echo "--- switched off again, by its own switch"
 conf '{"language":"en","layout":"classic","setup":{"done":true},"updates":{"auto":false},"screensaver":{"timeout":0},"experimental":{"falcon":true}}'
 start; alive falcon 10; shot falcon-classic; A=$(adb shell pidof $P)
-key DPAD_LEFT; sleep 1; for i in 1 2 3 4 5 6; do key DPAD_DOWN; sleep 0.5; done; sleep 2; shot falcon-quran; key DPAD_CENTER; sleep 2; key DPAD_CENTER; sleep 4; shot falcon-reader; key BACK; sleep 1; key BACK; sleep 1; for i in 1 2 3 4 5 6; do key DPAD_DOWN; done; sleep 1; key DPAD_CENTER; sleep 1; shot falcon-settings; for i in $(seq 1 24); do key DPAD_DOWN; done; sleep 1; key DPAD_RIGHT; shot falcon-switch; key DPAD_CENTER
+key DPAD_LEFT; sleep 1; for i in 1 2 3 4 5; do key DPAD_DOWN; sleep 0.5; done; sleep 2; shot falcon-quran; key DPAD_CENTER; sleep 2; key DPAD_CENTER; sleep 4; shot falcon-reader; key BACK; sleep 1; key BACK; sleep 1; for i in 1 2 3 4; do key DPAD_DOWN; done; sleep 1; key DPAD_CENTER; sleep 1; shot falcon-settings; for i in $(seq 1 24); do key DPAD_DOWN; done; sleep 1; key DPAD_RIGHT; shot falcon-switch; key DPAD_CENTER
 alive switched 18; B=$(adb shell pidof $P); echo "before $A after $B"; shot switched; adb shell run-as $P sh -c "'grep -o \"falcon.:[a-z]*\" config.json; ls falcon.on'" 2>&1
 adb logcat -d > "$OUT/logcat.txt"; adb logcat -d -s YousufOS | tail -30; echo "--- crashes"; grep -E "FATAL EXCEPTION|Fatal signal" -A 12 "$OUT/logcat.txt" | head -60
 grep -qE "FATAL EXCEPTION|Fatal signal" "$OUT/logcat.txt" && BAD=1

@@ -495,6 +495,7 @@ class JsApi(private val act: MainActivity) {
           // Only the tuner's channels (not channels apps like YouTube add to the TV's guide).
           if (tuners.isNotEmpty() && input !in tuners && !input.startsWith("com.mediatek.tvinput/.tuner")) continue
           val type = c.getString(5) ?: ""
+          if (type == "TYPE_PREVIEW") continue // rows of suggestions for the TV's own home screen
           val kind = when {
             input.contains("Satellite", true) || type.contains("_S") -> "satellite"
             input.contains("Cable", true) || type.contains("_C") -> "cable"
