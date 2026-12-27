@@ -36,6 +36,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app = App(o)
     nest.page = { Look.most = if (app.page != "games") 1000.0 else if (app.party.full) 100.0 else 112.0; Look.set(o, nest.width.toFloat(), nest.height.toFloat(), nest.width / 960f); Shell.build(app) }
     setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1); addView(wait, LayoutParams(-1, -1))
+    nest.kick = object : android.view.View(act) { override fun onDraw(c: Canvas) {} }.also { it.setWillNotDraw(false); it.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; addView(it, LayoutParams(1, 1)) }
     app.again = { nest.again() }; app.soon = { nest.soon() }; app.fresh_ = { nest.fresh }; nest.beside = { if (app.menu) app.parts.values.map { it.e } else emptyList() }
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
@@ -221,9 +222,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   /** The next one along the bottom of the home screen. */
   private val headline = object : Runnable { override fun run() {
-    val all = app.headlines(); app.line++
-    if (all.isNotEmpty() && app.page == "home" && o.str("layout").let { it.isEmpty() || it == "classic" }) nest.soon()
-    ui.postDelayed(this, if (all.isEmpty()) 5000L else minOf(14000L, 5000L + all[app.line % all.size].second.length * 70))
+    if (app.page == "home" && !app.menu) nest.rolled()
+    ui.postDelayed(this, app.strip?.lasts() ?: 5000L)
   } }
 
   // -------------------------------------------------------------- what's on it
@@ -476,7 +476,7 @@ class Wall(ctx: Context) : View(ctx) {
   override fun onDraw(c: Canvas) {
     val t = SystemClock.uptimeMillis()
     r.set(0f, 0f, width.toFloat(), height.toFloat())
-    c.drawColor(Look.canvas)
+    if (pic == null || since > 0 && t - since < 1200) c.drawColor(Look.canvas)
     val k = ((t - since) / 1200f).coerceIn(0f, 1f); val d = ((t - turn) / 220f).coerceIn(0f, 1f); deep = from + ((if (home) 0f else 1f) - from) * d
     if (deep < 1f) {
       if (k < 1f) old?.let { p.alpha = 255; c.drawBitmap(it, null, r, p) } else old = null

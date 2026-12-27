@@ -33,7 +33,9 @@ class El(val kind: Int, val names: String) {
   var anim: Move? = null; var slide = ""
   var over: El? = null
   /** A whole page: it stays as it was worked out (and painted) while only the menu or something over it changes. */
-  var keeps = false; var dressed = false; var node0: Any? = null; var drawnAt = 0; var scrolls0: List<El>? = null; var spots0 = FloatArray(0); var counted = false; var tint0 = 0; var plain0 = 0
+  var keeps = false; var dressed = false; var node0: Any? = null; var drawnAt = 0; var scrolls0: List<El>? = null; var spots0 = FloatArray(0); var counted = false; var tint0 = 0; var plain0 = 0; var slip0: Any? = null
+  /** Words that move along by themselves. */
+  var roll: Roll? = null
   // Worked out:
   lateinit var st: Style
   var x = 0f; var y = 0f; var w = 0f; var h = 0f

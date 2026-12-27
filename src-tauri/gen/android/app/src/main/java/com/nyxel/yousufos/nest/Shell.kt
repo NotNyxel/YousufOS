@@ -22,6 +22,8 @@ class App(val o: Store) {
   var open: (String) -> Unit = {}
   /** The wallpaper that shows: its name and who took it. */
   var photo: Pair<String, String>? = null
+  /** The news strip, which moves on without the page being made anew. */
+  var strip: Roll? = null
   /** Which app the large card shows, and which headline the strip. */
   var one = 0; var line = 0
   /** Cinema: the slide at the top, how many there are and when it came; Discover: what the highlight rests on. */
@@ -157,9 +159,11 @@ object Shell {
     if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, if (SimpleHome.on(a.o)) "rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-[1.8rem] font-semibold text-white" else "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 
+  /** The news run along the bottom. */
+  fun strip(a: App) = a.page == "home" && a.o.on("news.enabled", true) && a.o.str("layout").let { it.isEmpty() || it == "classic" }
   private fun El.side(a: App) = box("fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col px-[1.05rem] py-[2.2rem]") {
     val open = a.menu
-    if (!Look.light) box("absolute inset-y-0 start-0 -z-20 w-[9rem]") { back = Grad(if (Look.rtl) 270f else 90f, intArrayOf(0x59000000, 0), floatArrayOf(0f, 1f)) }
+    if (!Look.light) box("absolute top-0 ${if (strip(a)) "bottom-[3.6rem]" else "bottom-0"} start-0 -z-20 w-[9rem]") { back = Grad(if (Look.rtl) 270f else 90f, intArrayOf(0x59000000, 0), floatArrayOf(0f, 1f)) }
     box("fixed inset-0 -z-10 bg-black/45") { key = "fade:dim"; gone = if (open) 1f else 0.001f }
     box("absolute inset-y-[0.9rem] start-[0.9rem] end-[0.35rem] -z-10 rounded-[1.8rem] border border-line shadow-2xl") { key = "fade:panel"; gone = if (open) 1f else 0.001f; back = Look.fade(Look.canvas, 0.93f) }
     box("relative flex h-[3rem] items-center gap-[0.9rem] ps-[1.05rem] text-accent") {
@@ -297,18 +301,18 @@ object ClassicHome {
   } }
   /** The news along the bottom, one headline at a time. */
   private fun El.headline(a: App) {
-    val all = a.headlines(); val n = if (all.isEmpty()) null else all[a.line % all.size]
+    val all = a.headlines()
     box("glass-strong relative flex h-[3.6rem] items-center overflow-hidden border-x-0 border-b-0") {
       box("relative z-10 flex h-full shrink-0 items-center gap-[0.7rem] bg-accent ps-[2rem] pe-[1.4rem] text-on-accent") {
         box("h-[0.55rem] w-[0.55rem] rounded-full bg-on-accent"); text("عاجل", "arabic text-[1.15rem] font-bold"); text(a.t("News"), "text-[0.9rem] font-bold uppercase tracking-[0.18em] opacity-80")
       }
-      box("relative flex-1 overflow-hidden") {
-        box("arabic flex w-full items-center px-[1.6rem]") {
-          text(n?.first ?: "YousufOS", "shrink-0 text-[1.15rem] font-semibold text-accent"); text("|", "mx-[0.8rem] text-ink-faint")
-          text(n?.second ?: if (a.newsLoading) "جارٍ تحميل الأخبار…" else "الأخبار غير متاحة حالياً — تحقق من الاتصال بالإنترنت", "truncate text-[1.2rem] font-medium text-ink")
-        }
-        box("absolute inset-y-0 left-0 w-[4rem]") { back = Grad(90f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
-        box("absolute inset-y-0 right-0 w-[4rem]") { back = Grad(270f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
+      box("relative h-full flex-1 overflow-hidden") {
+        val r = a.strip ?: Roll().also { a.strip = it }
+        r.say(all.ifEmpty { listOf("YousufOS" to if (a.newsLoading) "جارٍ تحميل الأخبار…" else "الأخبار غير متاحة حالياً — تحقق من الاتصال بالإنترنت") }, !Look.calm)
+        box("h-full w-full") { roll = r }
+        val edge = if (Look.calm) "w-[1.4rem]" else "w-[4rem]"
+        box("absolute inset-y-0 left-0 $edge") { back = Grad(90f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
+        box("absolute inset-y-0 right-0 $edge") { back = Grad(270f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
       }
     }
   }

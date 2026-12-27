@@ -28,7 +28,7 @@ class Nest(ctx: Context) : View(ctx) {
   /** Told what was scrolled. */
   var scrolled: (String) -> Unit = {}
   var still = false // tests: everything where it's going to be, at once
-  private class Live { var grow = 1f; var from = 1f; var to = 1f; var t = 0L; var sx = 0f; var sy = 0f; var fx = 0f; var fy = 0f; var tx = 0f; var ty = 0f; var st = 0L; var a = Float.NaN; var af = 0f; var at = 0f; var ast = 0L }
+  private class Live { var grow = 1f; var from = 1f; var to = 1f; var t = 0L; var sx = 0f; var sy = 0f; var fx = 0f; var fy = 0f; var tx = 0f; var ty = 0f; var st = 0L; var a = Float.NaN; var af = 0f; var at = 0f; var ast = 0L; var go = false }
   private val live = HashMap<String, Live>()
   private fun live(k: String) = live.getOrPut(k) { Live() }
   private val ease = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
@@ -46,9 +46,9 @@ class Nest(ctx: Context) : View(ctx) {
   /** Something changed by itself (the time, a picture, the weather): not while the highlight moves, and all at once. */
   fun soon() { if (waits) return; waits = true; asked = SystemClock.uptimeMillis(); postDelayed(calm, 80) }
   private var waits = false; private var asked = 0L; private var movedAt = 0L
-  private val calm = object : Runnable { override fun run() { val t = SystemClock.uptimeMillis(); if ((t - movedAt < 450 || moving) && t - asked < 2500) { postDelayed(this, 60); return }; waits = false; again() } }
+  private val calm = object : Runnable { override fun run() { val t = SystemClock.uptimeMillis(); if ((t - movedAt < 450 || moving || movers.isNotEmpty()) && t - asked < 2500) { postDelayed(this, 60); return }; waits = false; again() } }
   /** Nothing has moved for this many ms. */
-  fun rests(ms: Long) = !moving && !dirty && SystemClock.uptimeMillis() - movedAt > ms
+  fun rests(ms: Long) = !moving && movers.isEmpty() && !dirty && SystemClock.uptimeMillis() - movedAt > ms
   fun touched() { movedAt = SystemClock.uptimeMillis() }
   /** Something on the page moves by itself: another picture of it. */
   fun spin() { spun = true; if (!painting) alive = true; postInvalidateOnAnimation() }
@@ -213,7 +213,7 @@ class Nest(ctx: Context) : View(ctx) {
     if (tx == l.tx && ty == l.ty) return
     l.tx = tx; l.ty = ty
     scrolled(p.key)
-    if (glide && !still) { l.fx = l.sx; l.fy = l.sy; l.st = SystemClock.uptimeMillis() } else { l.sx = tx; l.sy = ty; l.st = 0 }
+    if (glide && !still) { l.fx = l.sx; l.fy = l.sy; l.go = true /* from when it's painted: the first step isn't skipped if that takes a while */ } else { l.sx = tx; l.sy = ty; l.st = 0 }
     invalidate()
   }
   fun top(key: String) { live[key]?.let { it.tx = 0f; it.ty = 0f; it.sx = 0f; it.sy = 0f; it.st = 0 } }
@@ -235,11 +235,41 @@ class Nest(ctx: Context) : View(ctx) {
   override fun onDraw(c: Canvas) {
     if (dirty) make()
     val r = root ?: return
-    clock = SystemClock.uptimeMillis(); moving = false; drawn++
+    clock = if (still) SystemClock.uptimeMillis() else android.view.animation.AnimationUtils.currentAnimationTimeMillis(); moving = false; drawn++; ax = 0f; ay = 0f; range = null
     val t0 = System.nanoTime(); painting = true; try { draw(c, r, Look.ink); if (Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated) near(c, r) } finally { painting = false; alive = false }; costs[3] = (System.nanoTime() - t0) / 1e6f
     if (moving) postInvalidateOnAnimation()
   }
-  private fun step(from: Float, to: Float, t0: Long, ms: Float): Float { if (still || t0 == 0L) return to; val k = (clock - t0) / ms; if (k >= 1) return to; moving = true; return from + (to - from) * ease.getInterpolation(k) }
+  private fun step(from: Float, to: Float, t0: Long, ms: Float): Float { if (still || t0 == 0L) return to; val k = (clock - t0) / ms; if (k >= 1) return to; moving = true; return from + (to - from) * ease.getInterpolation(max(0f, k)) }
+
+  // --- What glides (the highlight growing, lists) is painted once; after that only its place or size changes, which the graphics chip
+  // does by itself, and only that part of the screen is drawn anew.
+  private class Mover(val n: Any, val l: Live, val grows: Boolean)
+  private val movers = ArrayList<Mover>(); private var beats = false
+  /** Something tiny over the page whose drawing makes the TV take up the new places. */
+  var kick: View? = null
+  private fun hard(c: Canvas) = !still && Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated && kick != null
+  private fun move(n: Any, l: Live, grows: Boolean) { if (movers.none { it.n === n && it.grows == grows }) movers.add(Mover(n, l, grows)); beat() }
+  private fun beat() { if (!beats && isAttachedToWindow) { beats = true; android.view.Choreographer.getInstance().postFrameCallback(tick) } }
+  private val tick = android.view.Choreographer.FrameCallback { now -> beats = false; if (Build.VERSION.SDK_INT >= 29) glide(now / 1000000) }
+  @androidx.annotation.RequiresApi(29) private fun glide(now: Long) {
+    clock = now; val was = moving
+    val i = movers.iterator()
+    while (i.hasNext()) { val m = i.next(); moving = false; place(m.n as RenderNode, m.l, m.grows); if (!moving) i.remove() }
+    moving = was
+    val r = roll; val rest = if (r != null && shows && Build.VERSION.SDK_INT >= 29 && (r.node as RenderNode).hasDisplayList()) r.step(now) else -1L
+    kick?.invalidate(); if (movers.isNotEmpty() || rest == 0L) beat() else if (rest > 0) { removeCallbacks(later); postDelayed(later, rest) }
+  }
+  @androidx.annotation.RequiresApi(29) private fun place(n: RenderNode, l: Live, grows: Boolean) {
+    if (grows) { l.grow = step(l.from, l.to, l.t, 170f); n.setScaleX(l.grow); n.setScaleY(l.grow) }
+    else { if (l.st != 0L) { l.sx = step(l.fx, l.tx, l.st, 260f); l.sy = step(l.fy, l.ty, l.st, 260f) } else { l.sx = l.tx; l.sy = l.ty }; n.setTranslationX(-l.sx); n.setTranslationY(-l.sy) }
+  }
+  private var roll: Roll? = null; private var shows = true
+  private val later = Runnable { beat() }
+  /** The news strip goes on to the next one. */
+  fun rolled() { val r = roll ?: return; r.next(); beat() }
+  override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); shows = v == VISIBLE; if (shows && roll != null) beat() }
+  /** Where what's being painted is in the list it's in, and which part of that list will come into sight. */
+  private var ax = 0f; private var ay = 0f; private var range: RectF? = null
 
   private fun draw(c: Canvas, e: El, words: Int) {
     val s = e.st
@@ -260,18 +290,25 @@ class Nest(ctx: Context) : View(ctx) {
       if (k < 1) { moving = true; val g = Moves.slide.getInterpolation(k) - 1; c.translate((e.x - q.fx) * g, (e.y - q.fy) * g) } }
     c.translate(e.x + (s.tx?.of(e.w) ?: 0f), e.y + (s.ty?.of(e.h) ?: 0f))
     if (e.keeps && !still && Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated && whole(c, e, s, tint)) { c.restoreToCount(save); return }
+    var rises: Live? = null
     e.anim?.let { m -> val t0 = born.getOrPut(m.id) { clock }; val t = if (still) 1e6f else (clock - t0 - m.wait).toFloat(); val a = Moves.go(m.kind, c, t, e.w, e.h); if (a < 0) moving = true; alpha *= abs(a); if (alpha <= 0.004f) { c.restoreToCount(save); return } }
     if (e.nav) {
       // Out of sight in a long list.
-      val far = 90 * Look.px; @Suppress("DEPRECATION") if (c.quickReject(-far, -far, e.w + far, e.h + far, Canvas.EdgeType.BW)) { c.restoreToCount(save); return }
+      val far = 90 * Look.px; val g = range; if (g != null) { if (ax + e.x > g.right + far || ax + e.x + e.w < g.left - far || ay + e.y > g.bottom + far || ay + e.y + e.h < g.top - far) { c.restoreToCount(save); return } } else @Suppress("DEPRECATION") if (!hard(c) && c.quickReject(-far, -far, e.w + far, e.h + far, Canvas.EdgeType.BW)) { c.restoreToCount(save); return }
       val l = live(e.key)
       if (l.to != s.scale) { l.from = l.grow; l.to = s.scale; l.t = clock }
-      l.grow = step(l.from, l.to, l.t, 170f)
-      if (l.grow != 1f) c.scale(l.grow, l.grow, e.w * e.pivot, e.h / 2)
+      if (hard(c)) { rises = l } else l.grow = step(l.from, l.to, l.t, 170f)
+      if (rises == null && l.grow != 1f) c.scale(l.grow, l.grow, e.w * e.pivot, e.h / 2)
     } else if (s.scale != 1f) c.scale(s.scale, s.scale, e.w / 2, e.h / 2)
     if (s.turn != 0f) c.rotate(s.turn, e.w / 2, e.h / 2)
     if (alpha < 0.996f) { val o = 60 * Look.px; c.saveLayerAlpha(-o, -o, e.w + o, e.h + o, (alpha * 255).toInt()) }
-    if (e.nav && !still && Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated && plain(e)) kept(c, e, s, tint) else body(c, e, s, tint)
+    val x0 = ax; val y0 = ay; ax += e.x; ay += e.y
+    val up = rises
+    if (up != null && Build.VERSION.SDK_INT >= 29) {
+      if (!plain(e)) e.drawnAt = 0
+      kept(c, e, s, tint) { n -> n.setPivotX(e.w * e.pivot); n.setPivotY(e.h / 2); val was = moving; moving = false; place(n, up, true); if (moving) move(n, up, true); moving = was }
+    } else body(c, e, s, tint)
+    ax = x0; ay = y0
     c.restoreToCount(save)
   }
 
@@ -284,7 +321,7 @@ class Nest(ctx: Context) : View(ctx) {
     kept(c, e, s, tint); return true
   }
   /** What it was painted as before, if nothing in it has changed since: then the graphics chip still knows it. */
-  @androidx.annotation.RequiresApi(29) private fun kept(c: Canvas, e: El, s: Style, tint: Int) {
+  @androidx.annotation.RequiresApi(29) private inline fun kept(c: Canvas, e: El, s: Style, tint: Int, set: (RenderNode) -> Unit = {}) {
     var n = e.node0 as? RenderNode
     if (n == null || e.drawnAt == 0 || e.tint0 != tint || !n.hasDisplayList() /* it was off the screen: then it's forgotten */) {
       if (n == null) n = RenderNode("part").apply { clipToBounds = false }
@@ -294,6 +331,7 @@ class Nest(ctx: Context) : View(ctx) {
       e.node0 = n; e.tint0 = tint; e.drawnAt = if (moving || spun || hole) 0 else 1
       moving = moving || was; spun = spun || spun0; hole = hole || hole0
     }
+    set(n)
     c.drawRenderNode(n)
   }
   /** While the menu is open: pages that were painted already stay known to the graphics chip, by being there without showing. */
@@ -349,6 +387,7 @@ class Nest(ctx: Context) : View(ctx) {
       else { p.color = col; if (s.bw[1] > 0) c.drawRect(0f, 0f, e.w, s.bw[1], p); if (s.bw[3] > 0) c.drawRect(0f, e.h - s.bw[3], e.w, e.h, p); if (s.bw[0] > 0) c.drawRect(0f, 0f, s.bw[0], e.h, p); if (s.bw[2] > 0) c.drawRect(e.w - s.bw[2], 0f, e.w, e.h, p) }
     }
     e.paint?.invoke(c, e.w, e.h)
+    e.roll?.let { r -> r.at(e.w, e.h); if (Build.VERSION.SDK_INT >= 29 && hard(c)) { roll = r; r.step(clock); c.save(); c.clipRect(0f, 0f, e.w, e.h); c.drawRenderNode(r.node as RenderNode); c.restore(); beat() } else r.still(c) }
     when (e.kind) {
       El.WORDS -> letters(c, e, s, tint)
       El.ICON -> icon(c, e, tint, s.fill?.on(tint))
@@ -362,20 +401,38 @@ class Nest(ctx: Context) : View(ctx) {
       wideAs(e)
       val (mx, my) = room(e)
       if (l.ty > my) { l.ty = my; l.sy = my }
+      if (l.go) { l.go = false; l.st = clock }
+      if (Build.VERSION.SDK_INT >= 29 && hard(c)) {
+        if (abs(l.tx) > mx) { l.tx = if (l.tx < 0) -mx else mx; l.sx = l.tx }
+        slip(c, e, s, l, tint); if (cut) c.restore(); return
+      }
       if (l.st != 0L) { l.sx = step(l.fx, l.tx, l.st, 260f); l.sy = step(l.fy, l.ty, l.st, 260f) } else { l.sx = l.tx; l.sy = l.ty }
       if (abs(l.tx) > mx) { l.tx = if (l.tx < 0) -mx else mx; l.sx = l.tx }
       c.translate(-l.sx, -l.sy)
     }
+    kids(c, e, s, tint, if (s.sy) live(e.key).sy else 0f)
+    if (cut) c.restore()
+  }
+  /** What's in a list: painted once, as far as it will come into sight, then moved. */
+  @androidx.annotation.RequiresApi(29) private fun slip(c: Canvas, e: El, s: Style, l: Live, tint: Int) {
+    val n = e.slip0 as? RenderNode ?: RenderNode("list").apply { clipToBounds = false; e.slip0 = this }
+    n.setPosition(0, 0, max(1, e.w.toInt()), max(1, e.h.toInt()))
+    val was = moving; moving = false; place(n, l, false); if (moving) move(n, l, false); moving = was
+    val x0 = ax; val y0 = ay; val g0 = range; ax = 0f; ay = 0f
+    range = RectF(min(l.sx, l.tx), min(l.sy, l.ty), max(l.sx, l.tx) + e.w, max(l.sy, l.ty) + e.h)
+    val rc = n.beginRecording(); try { kids(rc, e, s, tint, 0f) } finally { n.endRecording(); ax = x0; ay = y0; range = g0 }
+    c.drawRenderNode(n)
+  }
+  private fun kids(c: Canvas, e: El, s: Style, tint: Int, sy: Float) {
     // What's meant to lie under or over the rest: in that order.
     var order: List<El> = e.kids
     if (e.kids.any { it.st.z != 0 || it.key == at && it.nav || it.st.pos > 0 }) order = e.kids.sortedBy { k -> if (k.st.z != 0) k.st.z * 4 else if (k.nav && k.key == at) 3 else if (k.st.pos > 0) 1 else 0 }
-    val sy = if (s.sy) live(e.key).sy else 0f
+    val g = range; val top = if (s.sy && g != null) g.top else sy; val low = if (s.sy && g != null) g.bottom else sy + e.h
     for (k in order) {
       // Far outside of what shows: nothing to draw.
-      if (s.sy && k.st.pos != 3 && (k.y + k.h < sy - 80 * Look.px || k.y > sy + e.h + 80 * Look.px)) continue
+      if (s.sy && k.st.pos != 3 && (k.y + k.h < top - 80 * Look.px || k.y > low + 80 * Look.px)) continue
       draw(c, k, tint)
     }
-    if (cut) c.restore()
   }
   private fun fill(c: Canvas, e: El, s: Style, q: Float) { if (q <= 0.5f) c.drawRect(0f, 0f, e.w, e.h, p) else if (s.pill || s.round.all { it == s.round[0] }) { r1.set(0f, 0f, e.w, e.h); c.drawRoundRect(r1, q, q, p) } else { r1.set(0f, 0f, e.w, e.h); c.drawPath(trace(e, s, r1), p) } }
   /** A line around it: outside, or just within. */
