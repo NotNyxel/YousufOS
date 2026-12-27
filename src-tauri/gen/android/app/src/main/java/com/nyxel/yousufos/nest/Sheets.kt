@@ -25,7 +25,7 @@ class Typing(private val title: String, private val hint: String = "", value: St
 
   override fun build(e: El, a: App) = with(e) {
     val t = a.t
-    box("fixed inset-0 flex items-center justify-center bg-black/70") { modal = true
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/70") { modal = true
       box("glass-strong w-[64rem] rounded-[2rem] p-[2rem] shadow-2xl") { ltr = true
         text(title, "text-[1.6rem] font-bold", auto = true)
         if (hint.isNotEmpty()) text(hint, "mt-[0.3rem] text-[1.05rem] text-ink-dim", auto = true)
@@ -63,4 +63,30 @@ class Typing(private val title: String, private val hint: String = "", value: St
     val WEB = listOf("1234567890", "qwertyuiop", "asdfghjkl:", "zxcvbnm./-"); val TEXT = listOf("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-")
     val SIGNS = listOf("!@#$%^&*()", "-_+=?/\\|~`", "[]{}<>;:\"'", "€£¥¢§°•…¿¡"); val ARABIC = listOf("1234567890", "ضصثقفغعهخح", "جدشسيبلاتن", "مكطئءؤرىةو", "زظذأإآ،؟.-")
   }
+}
+
+/** A short list of things to do. */
+class Menu(private val title: String, private val width: String = "34rem", private val items: () -> List<Item>) : Sheet() {
+  class Item(val icon: String, val label: String, val act: () -> Unit)
+  override fun build(e: El, a: App) = with(e) {
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/55") { modal = true
+      box("glass-strong flex max-h-[80vh] w-[$width] flex-col rounded-[1.6rem] p-[1.6rem] shadow-2xl") {
+        if (title.isNotEmpty()) text(title, "mb-[1rem] px-[0.4rem] text-[1.3rem] font-bold")
+        box("min-h-0 flex-1 overflow-y-auto") { key = "menu"; for ((i, x) in items().withIndex()) button("item:$i", "focus-row mb-[0.4rem] flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.85rem] text-start text-[1.15rem] font-semibold", x.act) { first = i == 0; if (x.icon.isNotEmpty()) icon(x.icon, "h-[1.3rem] w-[1.3rem] shrink-0 text-accent"); text(x.label) } }
+      }
+    }
+  }.let {}
+}
+
+/** One of a list: (name, words, a line under them). */
+class Choose(private val title: String, private val items: List<Triple<String, String, String>>, private val now: String, private val pick: (String) -> Unit) : Sheet() {
+  override fun build(e: El, a: App) = with(e) {
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/55") { modal = true
+      box("glass-strong flex max-h-[80vh] w-[34rem] flex-col rounded-[1.6rem] p-[1.6rem] shadow-2xl") {
+        text(title, "mb-[1rem] px-[0.4rem] text-[1.3rem] font-bold")
+        box("min-h-0 flex-1 overflow-y-auto") { key = "choose"; for ((id, label, hint) in items) button("one:$id", "focus-row mb-[0.35rem] flex w-full items-center justify-between gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.8rem] text-start text-[1.1rem] font-semibold", { a.close(); pick(id) }) { first = id == now
+          box("min-w-0") { text(label, "truncate"); if (hint.isNotEmpty()) text(hint, "truncate text-[0.9rem] font-normal text-ink-faint") }; if (id == now) box("h-[0.7rem] w-[0.7rem] shrink-0 rounded-full bg-accent") } }
+      }
+    }
+  }.let {}
 }

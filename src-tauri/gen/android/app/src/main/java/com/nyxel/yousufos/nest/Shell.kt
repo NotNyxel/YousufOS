@@ -49,6 +49,11 @@ class App(val o: Store) {
   lateinit var tv: com.nyxel.yousufos.JsApi
   /** This TV has a tuner of its own; the way around it that Live TV takes ("": none). */
   var tuner = false; var proxy = ""
+  /** Reads the Qur'an from a verse on, aloud if wished. */
+  var read: (Int, Boolean) -> Unit = { _, _ -> }
+  lateinit var recite: Recite; lateinit var kept: Kept
+  /** Does something that takes a while elsewhere, then what that gives back here. */
+  var work: (() -> (() -> Unit)) -> Unit = {}
   /** Its version, and whether a newer one is out. */
   var version = ""; var fresh = false
   /** The address of the phone panel; the backups found; the device's Arabic voices. */
@@ -90,12 +95,13 @@ object Shell {
     if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; "quran" -> QuranPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
+    if (a.page != "quran") QuranPage.chip(this, a)
     for (s in a.sheets) s.build(this, a)
-    if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] flex justify-center") { key = "fade:toast"; text(a.toast, "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
+    if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 
   private fun El.side(a: App) = box("fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col px-[1.05rem] py-[2.2rem]") {

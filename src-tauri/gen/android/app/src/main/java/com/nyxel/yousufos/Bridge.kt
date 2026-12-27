@@ -234,6 +234,7 @@ object Bridge {
 
 /** window.YousufAndroid in the interface. Every method returns quickly; results are strings. */
 class JsApi(private val act: MainActivity) {
+  fun ctx(): Context = act
   private val pm: PackageManager get() = act.packageManager
   private val icons = HashMap<String, String>()
 
@@ -640,6 +641,8 @@ class JsApi(private val act: MainActivity) {
   /** The settings, whenever they change. */
   @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
   @JavascriptInterface fun nestAnswer(id: Int, json: String) = ui { com.nyxel.yousufos.nest.Host.view?.answer(id, json) }
+  @JavascriptInterface fun nestRead(index: Int, listen: Boolean) = ui { com.nyxel.yousufos.nest.Host.view?.read(index, listen) }
+  @JavascriptInterface fun nestHush() = ui { com.nyxel.yousufos.nest.Host.view?.hush() }
   @JavascriptInterface fun nestSay(words: String) = ui { com.nyxel.yousufos.nest.Host.view?.say(words) }
   @JavascriptInterface fun nestFamily(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.family(json) }
   @JavascriptInterface fun nestPhoto(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.photo(json) }

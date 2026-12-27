@@ -223,6 +223,8 @@ class Nest(ctx: Context) : View(ctx) {
     val save = c.save()
     c.translate(e.x + (s.tx?.of(e.w) ?: 0f), e.y + (s.ty?.of(e.h) ?: 0f))
     if (e.nav) {
+      // Out of sight in a long list.
+      val far = 90 * Look.px; @Suppress("DEPRECATION") if (c.quickReject(-far, -far, e.w + far, e.h + far, Canvas.EdgeType.BW)) { c.restoreToCount(save); return }
       val l = live(e.key)
       if (l.to != s.scale) { l.from = l.grow; l.to = s.scale; l.t = clock }
       l.grow = step(l.from, l.to, l.t, 170f)
@@ -323,7 +325,6 @@ class Nest(ctx: Context) : View(ctx) {
   private val blurs = HashMap<Float, BlurMaskFilter>()
   private fun blur(b: Float) = blurs.getOrPut(b) { BlurMaskFilter(max(0.5f, (b / 2 - 0.5f) / 0.57735f), BlurMaskFilter.Blur.NORMAL) }
 
-  private val small = android.text.TextPaint()
   private fun letters(c: Canvas, e: El, s: Style, tint: Int) {
     val pen = e.pen
     pen.color = tint
@@ -346,10 +347,7 @@ class Nest(ctx: Context) : View(ctx) {
           if (e.rtl) at -= w
           val n = Pens.VERSE.find(q)
           if (n == null) c.drawText(q, at, y, u) else {
-            val ring = "\u06dd"; val num = n.value.drop(1); val box = Rect().also { u.getTextBounds(ring, 0, 1, it) }
-            small.set(u); small.textSize = u.textSize * if (num.length > 2) 0.42f else 0.52f; small.textAlign = Paint.Align.CENTER
-            val own = Rect().also { small.getTextBounds(num, 0, num.length, it) }
-            c.drawText(ring, at, y, u); c.drawText(num, at + box.exactCenterX(), y + box.exactCenterY() - own.exactCenterY(), small)
+            Pens.sign(c, q, at, y, u)
           }
           if (!e.rtl) at += w }
       }

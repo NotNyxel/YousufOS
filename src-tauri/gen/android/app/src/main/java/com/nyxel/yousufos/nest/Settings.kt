@@ -467,7 +467,7 @@ object SettingsPage {
     private fun stop(a: App) { a.tv.testKeys(false); a.hears.remove("remote-seen") }
     override fun back(a: App): Boolean { stop(a); return false }
     override fun build(e: El, a: App) = with(e) { val t = a.t
-      box("fixed inset-0 flex items-center justify-center bg-black/65") { modal = true
+      box("fixed inset-0 z-[70] flex items-center justify-center bg-black/65") { modal = true
         box("glass-strong w-[56rem] rounded-[1.8rem] p-[1.6rem] shadow-2xl") {
           text(t("Button tester"), "px-[0.6rem] text-[1.7rem] font-bold"); text(t("Press any button on the remote: it shows here. Back closes this."), "px-[0.6rem] pt-[0.2rem] text-[1.05rem] text-ink-dim")
           box("mt-[1rem] min-h-[24rem]") {

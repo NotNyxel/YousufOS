@@ -46,6 +46,9 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
     app.web = { what, args, then -> val id = asked++; if (web) { answers[id] = then; Bridge.emit("nest-do", JSONObject().put("id", id).put("what", what).put("args", args ?: JSONObject.NULL).toString()) } }
+    Reciter.load(o); app.recite = Recite(act); app.kept = Kept(act); app.work = { f -> if (!slow.isShutdown) slow.execute { val then = try { f() } catch (_: Exception) { null }; if (then != null) ui.post { then() } } }
+    app.read = ::read; app.kept.changed = { if (app.page == "quran" || app.sheets.isNotEmpty()) nest.again() }
+    app.recite.changed = { val r = app.sheets.firstNotNullOfOrNull { it as? Reader }; if (r != null) r.follow() else nest.again(); val on = app.recite.active; if (on != reciting) { reciting = on; if (web) Bridge.emit("nest-recite", "$on") } }
     app.ask = ::sheet; app.close = ::shut; app.say = ::say
     live.changed = { if (app.page == "livetv" && !live.up) stand() }
     live.closed = ::back
@@ -107,9 +110,17 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   /** What the family board says now. */
   fun family(json: String) { app.family = JSONArray(json).objects().map { Family(it.optString("id"), it.optString("kind"), it.optString("title"), it.optString("sub")) }; nest.again() }
   fun ready() { web = true; unsent.forEach { Bridge.emit("nest-set", it) }; unsent.clear(); later?.let { later = null; ask(it) } }
-  fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close() }
+  fun close() { ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close() }
 
   // ------------------------------------------------------- settings changed here
+  private val slow = Executors.newSingleThreadExecutor(); private var reciting = false
+  /** The reader over everything, once the text is there. */
+  fun read(i: Int, listen: Boolean) {
+    if (Book.now == null) return app.work { Book.load(act); { read(i, listen) } }
+    app.menu = false; app.sheets.removeAll { it is Reader }; val r = Reader(app, i.coerceIn(0, Book.TOTAL - 1), listen); sheet(r); r.begin()
+  }
+  /** Something else makes a sound now. */
+  fun hush() = app.recite.pause()
   private val soon = HashMap<String, Runnable>(); private var asked = 0; private val answers = HashMap<Int, (Any?) -> Unit>()
   /** The other version did what it was asked. */
   fun answer(id: Int, json: String) { answers.remove(id)?.invoke(JSONArray("[$json]").opt(0).let { if (it == JSONObject.NULL) null else it }) }
@@ -152,6 +163,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     // What it stands on: this very page, without the list.
     val p = Picture(); val c = p.beginRecording(width, height); wall.picture(c); c.drawColor(Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f)); nest.picture(c); p.endRecording()
     Backdrop.set(p)
+    hush()
     if (!live.open()) menu()
   }
   private fun back(to: String) {
@@ -220,10 +232,11 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     Epg.load(act, ids) { ui.post { app.programs = ids.mapNotNull { id -> Epg.get(id)?.let { id.toInt() to Program(it.now, it.start, it.end, it.next, it.nextAt) } }.toMap(); nest.again() } }
   }
   private fun play(c: Channel) {
+    hush()
     val d = dish.firstOrNull { it.url == c.url } ?: return Preview.then { live.stream(app.channels.filter { it.tuner == 0 }.mapNotNull { it.raw }, c.raw ?: return@then) }
     Preview.then { Tv.play(act, o, app.channels.mapNotNull { x -> dish.firstOrNull { it.url == x.url } }, d, live.allJson(), live.groupsJson(), o.words("My channels")) }
   }
-  private fun launch(p: AppInfo) = ask(JSONObject().put("app", p.id))
+  private fun launch(p: AppInfo) { hush(); ask(JSONObject().put("app", p.id)) }
 
   // --------------------------------------------------------------- moving about
   private fun go(page: String, section: String) {
@@ -233,7 +246,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (page == "settings" && section.isNotEmpty()) app.section = section
     app.menu = false; app.menuAt = ""; page(page); nest.ready(); inside()
   }
-  private fun page(p: String) { if (app.page != p) { if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
+  private fun page(p: String) { if (app.page != p) { if (p == "quran") { if (Book.now == null) app.work { Book.load(act); { nest.again(); if (!app.menu && app.page == "quran" && app.sheets.isEmpty()) inside() } }; app.kept.refresh() };  if (p == "settings") { app.askPanel(); app.web("voices", null) { l -> app.voices = (l as? JSONArray)?.objects()?.map { it.optString("id") to it.optString("label") } ?: emptyList() } } else if (app.page == "settings") { app.find = ""; app.openSettings = false };  app.page = p; nest.top("scroll0"); wall.page(p); stand(); if (p == "livetv") live.fetch(); ui.removeCallbacks(report); ui.postDelayed(report, 700) }; nest.again() }
   /** The highlight onto the page; a page without buttons keeps it in the menu. */
   private fun inside() { if (app.page == "livetv") return enter(); if (nest.width > 0 && !nest.start0() && bar != "none") menu() else if (o.str("layout") == "discover") look(nest.at ?: "") }
   private var next = ""
@@ -256,6 +269,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun key(e: KeyEvent): Boolean {
     if (!shown) return false
     app.sheets.lastOrNull()?.let { s ->
+      (s as? Reader)?.touched()
       // A real keyboard types.
       if (e.keyCode == KeyEvent.KEYCODE_DEL) { if (e.action == KeyEvent.ACTION_DOWN) s.erase(app); return true }
       if (e.keyCode == KeyEvent.KEYCODE_ENTER && s.enter(app)) return true
@@ -289,7 +303,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   companion object {
     /** The pages that are here. */
-    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings")
+    val PAGES = setOf("home", "prayer", "apps", "news", "livetv", "settings", "quran")
     @Volatile var view: Host? = null
     private fun notes(c: Context) = c.getSharedPreferences("nest", 0)
     /** It stopped the app twice in a row while it was in front: it rests until it's switched on again. */

@@ -82,7 +82,7 @@ object RowLook {
 class RowSheet(private val title: String, private val hint: String = "", private val width: String = "56rem", private val done: String = "Done", private val quiet: Boolean = false, private val fill: Rows.() -> Unit) : Sheet() {
   private val id = "sheet${n++}"
   override fun build(e: El, a: App) = with(RowLook) { with(e) {
-    box("fixed inset-0 flex items-center justify-center bg-black/65") { modal = true
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/65") { modal = true
       box("glass-strong flex max-h-[88vh] w-[$width] flex-col rounded-[1.8rem] p-[1.6rem] shadow-2xl") {
         if (title.isNotEmpty()) text(title, "px-[0.6rem] text-[1.7rem] font-bold", auto = false)
         if (hint.isNotEmpty()) text(hint, "px-[0.6rem] pt-[0.2rem] text-[1.05rem] text-ink-dim")
@@ -108,7 +108,7 @@ class PinPad(private val title: String, private val hint: String = "", private v
   override fun erase(a: App): Boolean { press(a, "back"); return true }
   override fun back(a: App) = !cancel
   override fun build(e: El, a: App) = with(e) {
-    box("fixed inset-0 flex items-center justify-center bg-black/70") { modal = true
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/70") { modal = true
       box("glass-strong flex w-[30rem] flex-col items-center rounded-[2rem] p-[2.2rem] text-center shadow-2xl") {
         icon("i:lock", "h-[2.2rem] w-[2.2rem] text-accent")
         text(title, "mt-[0.8rem] text-[1.6rem] font-bold")
@@ -131,7 +131,7 @@ class Countries(private val title: String, private val only: Set<String>? = null
     val ar = a.t.lang == "ar"; val now = chosen().toSet(); val abc = java.text.Collator.getInstance(java.util.Locale(if (ar) "ar" else "en"))
     val l = list ?: a.o.list("countries").objects().filter { only == null || it.getString("code") in only }.map { it to name(it, ar) }.sortedWith { x, y -> abc.compare(x.second, y.second) }.also { list = it }
     val firsts = LinkedHashMap<String, String>(); for ((c, n) in l) firsts.getOrPut(n.take(1).uppercase()) { c.getString("code") }
-    box("fixed inset-0 flex items-center justify-center bg-black/70") { modal = true
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/70") { modal = true
       box("glass-strong flex h-[88vh] w-[84rem] flex-col rounded-[2rem] p-[1.8rem] shadow-2xl") {
         box("flex items-center justify-between") {
           text(title.ifEmpty { a.t("Choose your country") }, "text-[1.7rem] font-bold")

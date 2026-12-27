@@ -24,6 +24,7 @@ _keys/
 
 # Copied by scripts/native-data.mjs
 native/pics
+native/quran
 
 
 # The version without a web engine, for computers (scripts/desktop.mjs)

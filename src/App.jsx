@@ -63,7 +63,7 @@ import { detectLocation } from "./lib/location";
 import { onColor } from "./lib/color";
 import { nativeLive } from "./lib/tuner";
 import { falconAll, falconOn, useFalcon } from "./lib/falcon";
-import { NESTED, nestOn, useNest } from "./lib/nest";
+import { NESTED, nestHush, nestOn, nestRead, useNest } from "./lib/nest";
 import { nestDo } from "./lib/nest-do";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
@@ -185,6 +185,13 @@ export default function App() {
   // Opening the Qur'an reader from elsewhere: { index, play }.
   const [quranOpen, setQuranOpen] = useState(null);
   const recitation = useRecitation();
+  // Falcon Mode's own reader recites (its page and its controls are there).
+  const [nestRecites, setNestRecites] = useState(false);
+  useEffect(() => {
+    const off = listen("nest-recite", (on) => setNestRecites(!!on));
+    return () => off.then((f) => f());
+  }, []);
+  const reciting = recitation.active || nestRecites;
   // Something is playing (Live TV, a film, music): no screensaver or reminders.
   const tvPlaying = liveTvPlaying || jfPlaying;
   const [gamePlaying, setGamePlaying] = useState(false);
@@ -526,7 +533,7 @@ export default function App() {
     !jellyfin &&
     !adhan &&
     !tvPlaying &&
-    !recitation.active &&
+    !reciting &&
     !(reminder?.kind === "takbir" && reminder.sound) &&
     (amb.onlyHome ? page === "home" || !!screensaver : true);
   useEffect(() => {
@@ -1019,9 +1026,9 @@ export default function App() {
   }, [sleep]);
   const recWasActive = useRef(false);
   useEffect(() => {
-    if (sleep?.end && recWasActive.current && !recitation.active) goToSleepRef.current();
-    recWasActive.current = recitation.active;
-  }, [recitation.active, sleep]);
+    if (sleep?.end && recWasActive.current && !reciting) goToSleepRef.current();
+    recWasActive.current = reciting;
+  }, [reciting, sleep]);
   const setSleepTimer = useCallback(
     (choice) => {
       if (choice === "off") setSleep(null);
@@ -1033,7 +1040,7 @@ export default function App() {
     [t],
   );
   const sleepLeft = sleep?.until ? sleep.until - now : null;
-  const mediaPlaying = jfPlaying || liveTvPlaying || recitation.active;
+  const mediaPlaying = jfPlaying || liveTvPlaying || reciting;
 
   // ---- Doorbell -----------------------------------------------------------------
   const [doorbell, setDoorbell] = useState(null); // { name, seconds, at }
@@ -1077,7 +1084,10 @@ export default function App() {
 
   // The Adhan, Live TV and films pause a recitation.
   useEffect(() => {
-    if (adhan || tvPlaying || appOpen) pauseRecitation();
+    if (adhan || tvPlaying || appOpen) {
+      pauseRecitation();
+      nestHush();
+    }
   }, [adhan, tvPlaying, appOpen]);
 
   const closeAdhan = useCallback(() => {
@@ -1329,8 +1339,9 @@ export default function App() {
         const q = await loadQuran();
         if (isAndroid()) android().toFront();
         front();
-        setQuranOpen({ index: indexOf(q, surah, Math.min(ayah, q.surahs[surah - 1].count)) });
+        const index = indexOf(q, surah, Math.min(ayah, q.surahs[surah - 1].count));
         go("quran");
+        if (!nestRead(index)) setQuranOpen({ index });
       },
     });
     const acts = () => makeActs(asker.run);
@@ -1539,12 +1550,12 @@ export default function App() {
         update={update}
         onReadJuz={async (j) => {
           const q = await loadQuran();
-          setQuranOpen({ index: q.juzStart[j - 1] });
           go("quran");
+          if (!nestRead(q.juzStart[j - 1])) setQuranOpen({ index: q.juzStart[j - 1] });
         }}
       />
     ),
-    quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
+    quran: nested && isAndroid() ? null : <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
     news: <Page name="news" settings={settings} onOpen={onLaunch} />,
     cameras: <Page name="cameras" settings={settings} go={go} />,
     settings: nested && isAndroid() ? null : locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {

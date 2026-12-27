@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv", "settings"] : [])];
+export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv", "settings", "quran"] : [])];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
@@ -19,6 +19,11 @@ if (isTauri() && !isAndroid()) Promise.all([invoke("nest_there"), invoke("nest_o
   Object.assign(pc, { there, ok });
   window.dispatchEvent(new Event("yos-nest"));
 }, () => {});
+/** The Qur'an is read and recited there: opens it at a verse. False: not there. */
+export const nestRead = (i, listen = false) => isAndroid() && typeof android().nestRead === "function" && nested_ && (android().nestRead(i, listen), true);
+/** Something else makes a sound: the recitation there waits. */
+export const nestHush = () => isAndroid() && android().nestHush?.();
+let nested_ = false;
 export const canNest = () => (isAndroid() ? typeof android().nestShow === "function" : pc.there);
 export const nestOk = () => (isAndroid() ? android().nestOk() : pc.ok);
 /** Falcon Mode is switched on. (4.1.0 had a switch of its own for these.) */
@@ -56,6 +61,9 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
   }, [can, on]);
   const up = can && on && !covered && !window_ && NESTED.includes(page);
 
+  useEffect(() => {
+    nested_ = can && on;
+  }, [can, on]);
   const calls = useRef({});
   useLayoutEffect(() => {
     calls.current = { onAsk, onPage, onSet, onDo };

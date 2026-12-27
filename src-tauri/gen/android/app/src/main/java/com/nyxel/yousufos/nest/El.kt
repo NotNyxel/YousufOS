@@ -88,6 +88,17 @@ class El(val kind: Int, val names: String) {
   /** Both kinds of letters in one line: it runs the page's way, whichever comes first. */
   private fun turned(s: String, rtl: Boolean): String { var ar = false; var la = false; for (c in s) { if (c in '\u0590'..'\u08ff') ar = true else if (c.isLetter()) la = true }; return if (ar && la && first(s) != rtl) (if (rtl) "\u200f" else "\u200e") + s else s }
   private fun lay(width: Float): List<Line> {
+    if (words.length < 40) return lay0(width)
+    val k = Laid(shown(), pen, width, st.clamp, st.oneLine, st.trunc)
+    return Laid.kept[k] ?: lay0(width).also { Laid.kept.put(k, it) }
+  }
+  /** Long words in lines, as they were worked out before. */
+  data class Laid(val s: String, val pen: TextPaint, val w: Float, val clamp: Int, val one: Boolean, val cut: Boolean) {
+    override fun hashCode() = s.hashCode() * 31 + w.hashCode()
+    override fun equals(other: Any?) = other is Laid && other.s == s && other.pen === pen && other.w == w && other.clamp == clamp && other.one == one && other.cut == cut
+    companion object { val kept = android.util.LruCache<Laid, List<Line>>(2600) }
+  }
+  private fun lay0(width: Float): List<Line> {
     val p = pen
     val t = shown()
     val out = ArrayList<Line>()
@@ -101,17 +112,19 @@ class El(val kind: Int, val names: String) {
         continue
       }
       val b = Pens.breaks; b.setText(part)
-      var from = 0; var last = 0; var at = b.first()
+      var from = 0; var last = 0; var at = b.first(); var run = 0f; val gap = p.measureText(" ")
       while (true) {
         at = b.next()
         if (at == BreakIterator.DONE) break
-        if (Pens.wide(p, part.substring(from, trimmed(part, from, at))) > width + 0.5f && last > from) {
+        // One word after the other: measuring them once each is much quicker than the line again and again.
+        val e0 = trimmed(part, last, at); val word = Pens.wide(p, part.substring(last, e0))
+        if (run + word > width + 0.5f && last > from) {
           if (st.clamp > 0 && out.size == st.clamp - 1) {
             val s = short(part.substring(from), p, width); out.add(Line(s, Pens.wide(p, s), base + from)); return out
           }
-          val e = trimmed(part, from, last); out.add(Line(part.substring(from, e), Pens.wide(p, part.substring(from, e)), base + from)); from = last
+          val e = trimmed(part, from, last); out.add(Line(part.substring(from, e), Pens.wide(p, part.substring(from, e)), base + from)); from = last; run = 0f
         }
-        last = at
+        run += word + (at - e0) * gap; last = at
       }
       if (from < part.length) { val e = trimmed(part, from, part.length); out.add(Line(part.substring(from, e), Pens.wide(p, part.substring(from, e)), base + from)) }
       if (st.clamp > 0 && out.size >= st.clamp) return out.subList(0, st.clamp)
@@ -143,6 +156,14 @@ object Pens {
   fun forget() = made.clear()
   /** The end of a verse: its number stands inside the sign, which Android's own letters don't do. */
   val VERSE = Regex("\u06dd[\u0660-\u0669]+")
+  /** The sign at the end of a verse, with its number in it. */
+  fun sign(c: android.graphics.Canvas, s: String, x: Float, y: Float, u: TextPaint) {
+    val ring = "\u06dd"; val num = s.substring(1); val box = android.graphics.Rect().also { u.getTextBounds(ring, 0, 1, it) }
+    small.set(u); small.textSize = u.textSize * if (num.length > 2) 0.42f else 0.52f; small.textAlign = android.graphics.Paint.Align.CENTER
+    val own = android.graphics.Rect().also { small.getTextBounds(num, 0, num.length, it) }
+    c.drawText(ring, x, y, u); c.drawText(num, x + box.exactCenterX(), y + box.exactCenterY() - own.exactCenterY(), small)
+  }
+  private val small = TextPaint()
   fun wide(p: TextPaint, s: String): Float = if (s.indexOf('\u06dd') < 0) p.measureText(s) else p.measureText(VERSE.replace(s, "\u06dd"))
 }
 
