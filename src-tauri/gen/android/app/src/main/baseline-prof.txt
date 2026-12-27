@@ -1,0 +1,8 @@
+# Compiled ahead by the TV (overnight, after an update), so that pages don't run line by line the first times.
+HSPLcom/nyxel/yousufos/**;->**(**)**
+Lcom/nyxel/yousufos/**;
+HSPLkotlin/collections/**;->**(**)**
+HSPLkotlin/text/**;->**(**)**
+HSPLkotlin/ranges/**;->**(**)**
+Lkotlin/collections/**;
+Lkotlin/text/**;

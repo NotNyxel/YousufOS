@@ -316,7 +316,16 @@
         go.disabled = eye.disabled = true;
         go.textContent = T("Joining…");
         try {
-          await enter(num.value.trim(), name.value, pick, look);
+          // (A Wi-Fi that has just woken up loses the first try now and then.)
+          for (let k = 0; ; k++) {
+            try {
+              await enter(num.value.trim(), name.value, pick, look);
+              break;
+            } catch (x) {
+              if (x.status || k >= 2) throw x;
+              await new Promise((r) => setTimeout(r, 400 + k * 800));
+            }
+          }
         } catch (x) {
           go.disabled = eye.disabled = false;
           go.textContent = T("Join");

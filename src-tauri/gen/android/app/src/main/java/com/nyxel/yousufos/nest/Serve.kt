@@ -38,7 +38,7 @@ class Reply(val code: Int, val type: String, val bytes: ByteArray? = null, val l
 }
 
 /** A small web server for the phones at home. */
-class Serve(val port: Int, private val answer: (Ask0) -> Reply, most: Int = 160) {
+class Serve(val port: Int, most: Int = 160, private val lasting: (String) -> Boolean = { it.startsWith("/share/") || it.startsWith("/live/") }, private val answer: (Ask0) -> Reply) {
   private var socket: ServerSocket? = null
   private val pool = ThreadPoolExecutor(0, most, 20, TimeUnit.SECONDS, SynchronousQueue()) { r -> Thread(null, r, "serve", 384L shl 10).apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
   private val open = java.util.Collections.newSetFromMap(ConcurrentHashMap<Socket, Boolean>())
@@ -51,9 +51,9 @@ class Serve(val port: Int, private val answer: (Ask0) -> Reply, most: Int = 160)
   private fun serve(c: Socket) { open.add(c); try { c.use {
     c.tcpNoDelay = true; val i = BufferedInputStream(c.getInputStream(), 65536); val o = c.getOutputStream()
     while (socket != null) {
-      c.soTimeout = 20000; val first = line(i)?.split(' ') ?: return; if (first.size < 2) return; val h = HashMap<String, String>(); while (true) { val l = line(i) ?: return; if (l.isEmpty()) break; if (h.size < 100) h[l.substringBefore(':').trim().lowercase()] = l.substringAfter(':', "").trim() }
+      c.soTimeout = 90000; val first = line(i)?.split(' ') ?: return; if (first.size < 2) return; val h = HashMap<String, String>(); while (true) { val l = line(i) ?: return; if (l.isEmpty()) break; if (h.size < 100) h[l.substringBefore(':').trim().lowercase()] = l.substringAfter(':', "").trim() }
       c.soTimeout = 60000; if (h["expect"]?.lowercase() == "100-continue") o.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray())
-      val q = Ask0(first[0].uppercase(), first[1], h, i, c.inetAddress); var keep = h["connection"]?.lowercase() != "close" && first.getOrNull(2) != "HTTP/1.0"
+      val q = Ask0(first[0].uppercase(), first[1], h, i, c.inetAddress); var keep = h["connection"]?.lowercase() != "close" && first.getOrNull(2) != "HTTP/1.0" && lasting(q.path) // (iPads send on a connection that was closed while someone typed their name, and give up: a new one each time.)
       val r = try { answer(q) } catch (_: Ask0.TooBig) { Reply.json(JSONObject().put("error", "Too big."), 413) } catch (e: java.io.IOException) { return } catch (e: Exception) { Reply.json(JSONObject().put("error", e.message ?: "$e"), 500) }
       // (What wasn't read of a body: gone with the connection.)
       if (q.left > 0) { if (q.left > 1 shl 20) keep = false else try { q.body(1 shl 20) } catch (_: Exception) { keep = false } }
@@ -65,8 +65,16 @@ class Serve(val port: Int, private val answer: (Ask0) -> Reply, most: Int = 160)
   } } catch (_: Exception) {} finally { open.remove(c) } }
   companion object {
     private val NAMES = mapOf(200 to "OK", 206 to "Partial Content", 304 to "Not Modified", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 413 to "Payload Too Large", 416 to "Range Not Satisfiable", 429 to "Too Many Requests", 500 to "Internal Server Error", 502 to "Bad Gateway")
+    /** Every address this TV has at home, the best first: never the one of a VPN or of a direct link to another device. */
+    fun addresses(): List<String> = try {
+      val way = try { java.net.DatagramSocket().use { it.connect(InetSocketAddress("8.8.8.8", 80)); it.localAddress.hostAddress } } catch (_: Exception) { null }
+      java.net.NetworkInterface.getNetworkInterfaces().asSequence().filter { try { it.isUp && !it.isLoopback && !it.isPointToPoint } catch (_: Exception) { false } && NOT.none { n -> it.name.startsWith(n) } }
+        .flatMap { i -> i.inetAddresses.asSequence().filter { it is java.net.Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }.map { i.name to it.hostAddress!! } }
+        .sortedBy { (n, a) -> if (a == way) 0 else if (n.startsWith("eth")) 1 else if (n.startsWith("wlan")) 2 else 3 }.map { it.second }.distinct().toList()
+    } catch (_: Exception) { emptyList() }
+    private val NOT = listOf("tun", "tap", "ppp", "wg", "p2p", "rmnet", "dummy", "docker", "ipsec")
     /** This TV's address at home. */
-    fun address(): String? = try { java.net.DatagramSocket().use { it.connect(InetSocketAddress("8.8.8.8", 80)); it.localAddress.hostAddress?.takeIf { a -> a != "0.0.0.0" && ':' !in a } } } catch (_: Exception) { null } ?: try { java.net.NetworkInterface.getNetworkInterfaces().asSequence().flatMap { it.inetAddresses.asSequence() }.firstOrNull { it.isSiteLocalAddress }?.hostAddress } catch (_: Exception) { null }
+    fun address(): String? = addresses().firstOrNull() ?: try { java.net.DatagramSocket().use { it.connect(InetSocketAddress("8.8.8.8", 80)); it.localAddress.hostAddress?.takeIf { a -> a != "0.0.0.0" && ':' !in a } } } catch (_: Exception) { null } ?: try { java.net.NetworkInterface.getNetworkInterfaces().asSequence().flatMap { it.inetAddresses.asSequence() }.firstOrNull { it.isSiteLocalAddress }?.hostAddress } catch (_: Exception) { null }
   }
 }
 

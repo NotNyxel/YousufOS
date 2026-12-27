@@ -35,32 +35,62 @@ class Nest(ctx: Context) : View(ctx) {
   private var dirty = true; private var moving = false
   private val buttons = ArrayList<El>()
 
-  init { Pens.ctx = ctx.applicationContext; Pics.ctx = ctx.applicationContext; Pics.came = { postInvalidateOnAnimation(); post { again() } } }
+  init { Pens.ctx = ctx.applicationContext; Pics.ctx = ctx.applicationContext; Pics.came = { sized -> post { if (sized) soon() else invalidate() } } }
 
   /** Something on it changed. */
-  fun again() { dirty = true; invalidate() }
+  fun again() { fresh++; dirty = true; invalidate() }
+  /** Only the menu, or something over the page: the page itself stays as it is. */
+  fun shell() { dirty = true; invalidate() }
+  /** Counts what changed on the page. */
+  var fresh = 0; private set
+  /** Something changed by itself (the time, a picture, the weather): not while the highlight moves, and all at once. */
+  fun soon() { if (waits) return; waits = true; asked = SystemClock.uptimeMillis(); postDelayed(calm, 80) }
+  private var waits = false; private var asked = 0L; private var movedAt = 0L
+  private val calm = object : Runnable { override fun run() { val t = SystemClock.uptimeMillis(); if ((t - movedAt < 450 || moving) && t - asked < 2500) { postDelayed(this, 60); return }; waits = false; again() } }
+  /** Nothing has moved for this many ms. */
+  fun rests(ms: Long) = !moving && !dirty && SystemClock.uptimeMillis() - movedAt > ms
+  fun touched() { movedAt = SystemClock.uptimeMillis() }
+  /** Something on the page moves by itself: another picture of it. */
+  fun spin() { spun = true; if (!painting) alive = true; postInvalidateOnAnimation() }
+  private var painting = false; private var alive = false
+  private var spun = false
+  /** A picture that was to be painted isn't there yet. */
+  private var hole = false
 
   private fun make() {
     dirty = false
     if (width == 0) return
-    val r = page()
+    light(at, null)
+    val t0 = System.nanoTime(); val r = page()
     Look.wide = width.toFloat(); Look.high = height.toFloat()
+    val t1 = System.nanoTime()
     r.dress(null, false)
     root = r
     list(r)
     if (buttons.none { it.key == at }) at = start()?.key
-    if (at != null && !bare) r.dress(at, false)
+    if (at != null && !bare) light(at, at)
+    val t2 = System.nanoTime()
     Flow.page(r, width.toFloat(), height.toFloat())
+    val t3 = System.nanoTime(); costs[0] = (t1 - t0) / 1e6f; costs[1] = (t2 - t1) / 1e6f; costs[2] = (t3 - t2) / 1e6f
     count = 0; there.clear(); name(r); if (born.isNotEmpty()) born.keys.retainAll(there); if (ways.isNotEmpty()) ways.keys.retainAll(there)
     // Put back, or brought into view, where the list got shorter.
     (get(at))?.let { reveal(it, false) }
   }
-  private fun list(r: El) { buttons.clear(); var top: El? = null; fun find(e: El) { if (e.modal) top = e; e.kids.forEach { find(it) } }; find(r); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(top ?: r) }
+  /** What the last one took, in ms: saying it, its looks, its places, painting it. */
+  val costs = FloatArray(4)
+  /** The button of that name, and what shines with it, as if [on] had the highlight. */
+  private fun light(key: String?, on: String?) {
+    if (key == null) return
+    fun near(e: El) = on != null && up(e) { it.nav && it.key == on } != null
+    for (e in named[key] ?: return) e.over?.let { near(it) }.let { n -> val d = e.dressed; e.dressed = false; e.dress(on, n == true); e.dressed = d; var o: El? = e; while (o != null) { o.drawnAt = 0; o = o.over } }
+  }
+  private val named = HashMap<String, ArrayList<El>>()
+  private fun list(r: El) { named.clear(); fun names(e: El) { if (e.nav) named.getOrPut(e.key) { ArrayList(1) }.add(e); if (e.litBy.isNotEmpty()) named.getOrPut(e.litBy) { ArrayList(1) }.add(e); e.kids.forEach { names(it) } }; names(r); buttons.clear(); var top: El? = null; fun find(e: El) { if (e.modal) top = e; e.kids.forEach { find(it) } }; find(r); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(top ?: r) }
   private var count = 0
   private val born = HashMap<String, Long>(); private var there = HashSet<String>()
   private class Way(var x: Float, var y: Float) { var fx = 0f; var fy = 0f; var t = 0L }
   private val ways = HashMap<String, Way>()
-  private fun name(e: El) { e.anim?.let { there.add(it.id) }; if (e.slide.isNotEmpty()) there.add(e.slide); if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
+  private fun name(e: El) { e.anim?.let { there.add(it.id) }; if (e.slide.isNotEmpty()) there.add(e.slide); if ((e.st.sx || e.st.sy) && (e.key.isEmpty() || e.counted)) { e.key = "scroll${count++}"; e.counted = true }; e.kids.forEach { name(it) } }
   private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
   /** How far something is scrolled (or will be). */
   fun slid(key: String) = live[key]?.ty ?: 0f
@@ -85,10 +115,10 @@ class Nest(ctx: Context) : View(ctx) {
   fun focus(key: String?, tell: Boolean = true, glide: Boolean = true) {
     ready()
     val e = get(key) ?: return
-    if (key != at) { at = key; root?.dress(at, false); shapes(); reveal(e, glide); e.onFocus?.invoke(); if (tell) moved(e) } else reveal(e, glide)
+    touched()
+    if (key != at) { val was = at; at = key; light(was, at); light(at, at); reveal(e, glide); e.onFocus?.invoke(); if (tell) moved(e) } else reveal(e, glide)
     invalidate()
   }
-  private fun shapes() { root?.let { fun go(e: El) { e.lines?.let { _ -> }; e.kids.forEach { go(it) } }; go(it) } }
 
   /** An arrow: 0 left, 1 up, 2 right, 3 down. */
   fun go(way: Int): Boolean {
@@ -206,7 +236,7 @@ class Nest(ctx: Context) : View(ctx) {
     if (dirty) make()
     val r = root ?: return
     clock = SystemClock.uptimeMillis(); moving = false; drawn++
-    draw(c, r, Look.ink)
+    val t0 = System.nanoTime(); painting = true; try { draw(c, r, Look.ink); if (Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated) near(c, r) } finally { painting = false; alive = false }; costs[3] = (System.nanoTime() - t0) / 1e6f
     if (moving) postInvalidateOnAnimation()
   }
   private fun step(from: Float, to: Float, t0: Long, ms: Float): Float { if (still || t0 == 0L) return to; val k = (clock - t0) / ms; if (k >= 1) return to; moving = true; return from + (to - from) * ease.getInterpolation(k) }
@@ -229,6 +259,7 @@ class Nest(ctx: Context) : View(ctx) {
     if (e.slide.isNotEmpty()) { val q = ways.getOrPut(e.slide) { Way(e.x, e.y) }; var k = if (still || q.t == 0L) 1f else min(1f, (clock - q.t) / 620f); if (q.x != e.x || q.y != e.y) { val g = Moves.slide.getInterpolation(k); q.fx = q.fx + (q.x - q.fx) * g; q.fy = q.fy + (q.y - q.fy) * g; if (q.t == 0L) { q.fx = q.x; q.fy = q.y }; q.x = e.x; q.y = e.y; q.t = clock; k = if (still) 1f else 0f }
       if (k < 1) { moving = true; val g = Moves.slide.getInterpolation(k) - 1; c.translate((e.x - q.fx) * g, (e.y - q.fy) * g) } }
     c.translate(e.x + (s.tx?.of(e.w) ?: 0f), e.y + (s.ty?.of(e.h) ?: 0f))
+    if (e.keeps && !still && Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated && whole(c, e, s, tint)) { c.restoreToCount(save); return }
     e.anim?.let { m -> val t0 = born.getOrPut(m.id) { clock }; val t = if (still) 1e6f else (clock - t0 - m.wait).toFloat(); val a = Moves.go(m.kind, c, t, e.w, e.h); if (a < 0) moving = true; alpha *= abs(a); if (alpha <= 0.004f) { c.restoreToCount(save); return } }
     if (e.nav) {
       // Out of sight in a long list.
@@ -240,8 +271,49 @@ class Nest(ctx: Context) : View(ctx) {
     } else if (s.scale != 1f) c.scale(s.scale, s.scale, e.w / 2, e.h / 2)
     if (s.turn != 0f) c.rotate(s.turn, e.w / 2, e.h / 2)
     if (alpha < 0.996f) { val o = 60 * Look.px; c.saveLayerAlpha(-o, -o, e.w + o, e.h + o, (alpha * 255).toInt()) }
-    body(c, e, s, tint)
+    if (e.nav && !still && Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated && plain(e)) kept(c, e, s, tint) else body(c, e, s, tint)
     c.restoreToCount(save)
+  }
+
+  /** A page the highlight isn't on: painted once, and put there again as it is until something on it changes. */
+  @androidx.annotation.RequiresApi(29) private fun whole(c: Canvas, e: El, s: Style, tint: Int): Boolean {
+    if (get(at)?.let { b -> up(b) { it === e } } != null) return false
+    val l = e.scrolls0 ?: ArrayList<El>().also { l -> fun go(k: El) { if (k.st.sx || k.st.sy) l.add(k); k.kids.forEach { go(it) } }; go(e); e.scrolls0 = l }
+    val now = FloatArray(l.size * 2) { i -> live(l[i / 2].key).let { if (i % 2 == 0) it.tx else it.ty } }
+    if (alive || !now.contentEquals(e.spots0)) { e.spots0 = now; e.drawnAt = 0 }
+    kept(c, e, s, tint); return true
+  }
+  /** What it was painted as before, if nothing in it has changed since: then the graphics chip still knows it. */
+  @androidx.annotation.RequiresApi(29) private fun kept(c: Canvas, e: El, s: Style, tint: Int) {
+    var n = e.node0 as? RenderNode
+    if (n == null || e.drawnAt == 0 || e.tint0 != tint || !n.hasDisplayList() /* it was off the screen: then it's forgotten */) {
+      if (n == null) n = RenderNode("part").apply { clipToBounds = false }
+      n.setPosition(0, 0, max(1, e.w.toInt()), max(1, e.h.toInt()))
+      val was = moving; val spun0 = spun; val hole0 = hole; moving = false; spun = false; hole = false
+      val rc = n.beginRecording(); try { body(rc, e, s, tint) } finally { n.endRecording() }
+      e.node0 = n; e.tint0 = tint; e.drawnAt = if (moving || spun || hole) 0 else 1
+      moving = moving || was; spun = spun || spun0; hole = hole || hole0
+    }
+    c.drawRenderNode(n)
+  }
+  /** While the menu is open: pages that were painted already stay known to the graphics chip, by being there without showing. */
+  var beside: () -> Collection<El> = { emptyList() }
+  @androidx.annotation.RequiresApi(29) private fun near(c: Canvas, r: El) {
+    val l = beside(); if (l.isEmpty()) return
+    c.save(); c.clipRect(0, 0, 0, 0)
+    for (e in l) { if (up(e) { it === r } != null) continue; val n = e.node0 as? RenderNode ?: continue; if (n.hasDisplayList()) c.drawRenderNode(n) }
+    c.restore()
+  }
+  /** A button with nothing in it that moves or shows by itself. */
+  private fun plain(e: El): Boolean {
+    fun ok(k: El): Boolean = !(k !== e && (k.nav || k.key.startsWith("fade:")) || k.paint != null || k.showsFor.isNotEmpty() || k.anim != null || k.slide.isNotEmpty() || k.st.sx || k.st.sy) && k.kids.all { ok(it) }
+    if (e.plain0 == 0) e.plain0 = if (ok(e)) 1 else 2
+    return e.plain0 == 1
+  }
+  /** Works out a page that isn't shown yet, and paints it. */
+  fun ahead(r: El, e: El) {
+    r.dress(null, false); Flow.page(r, width.toFloat(), height.toFloat()); count = 0
+    fun go(k: El) { if ((k.st.sx || k.st.sy) && (k.key.isEmpty() || k.counted)) { k.key = "scroll${count++}"; k.counted = true }; k.kids.forEach { go(it) } }; go(e)
   }
 
   private fun rounds(e: El, s: Style): Float = if (s.pill) min(e.w, e.h) / 2 else min(s.round.max(), min(e.w, e.h) / 2)
@@ -374,7 +446,7 @@ class Nest(ctx: Context) : View(ctx) {
     c.restore()
   }
   private fun picture(c: Canvas, e: El, s: Style, q: Float) {
-    val b = Pics.get(e.src, e.w.toInt(), e.h.toInt()) ?: return
+    val b = Pics.get(e.src, e.w.toInt(), e.h.toInt()) ?: run { hole = true; return }
     val m = Matrix()
     val k = if (s.cover) max(e.w / b.width, e.h / b.height) else min(e.w / b.width, e.h / b.height)
     m.setScale(k, k); m.postTranslate((e.w - b.width * k) / 2, (e.h - b.height * k) / 2)

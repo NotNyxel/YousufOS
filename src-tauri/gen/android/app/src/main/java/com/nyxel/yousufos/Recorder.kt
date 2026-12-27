@@ -40,8 +40,8 @@ object Recorder {
   // something is moving: a picture when the screen has settled after a press,
   // and one now and then when nothing happens.
   private const val EVERY = 150L
-  private const val SETTLED = 420L // after the last press
-  private const val BUSY = 2500L // someone who keeps pressing: at least this often
+  private const val SETTLED = 1100L // after the last press
+  private const val BUSY = 6000L // someone who keeps pressing: at least this often
   private const val REST = 5000L
   @Volatile private var pressAt = 0L
   private var shotAt = 0L

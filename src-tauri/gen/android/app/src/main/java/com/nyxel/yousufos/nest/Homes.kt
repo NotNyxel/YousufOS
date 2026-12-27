@@ -29,7 +29,7 @@ object TopNav {
     }
   }
   private fun El.item(a: App, id: String, label: String, icon: String, tabs: Boolean) {
-    val here = a.page == id
+    val here = Shell.here(a, id)
     button("menu:$id", "focus-row relative flex h-[3rem] shrink-0 items-center justify-center whitespace-nowrap rounded-full text-[1.25rem] font-semibold ${if (icon.isEmpty()) "px-[1.4rem]" else "w-[3rem]"} ${if (here && tabs) "text-ink" else if (here) "bg-ink/18 text-ink" else "text-ink-dim"}", { a.go(id, "") }) {
       bar = true; first = here
       if (here && tabs && a.menuAt != id) box("absolute inset-x-0 bottom-0 h-[0.18rem] bg-accent")

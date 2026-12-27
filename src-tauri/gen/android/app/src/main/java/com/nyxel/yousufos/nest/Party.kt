@@ -74,6 +74,9 @@ class Party(val a: App) {
   /** (null: not open yet) */
   var ready: Boolean? = null; private set
   val code get() = door?.code ?: ""; val site: String? get() = if (ready == true) address else null; private var address: String? = null
+  /** Another address of the TV, when it has two (a cable and Wi-Fi). */
+  var other: String? = null; private set
+  val knocked get() = door?.knocked == true
   private var everyone: List<Who> = emptyList(); val players get() = everyone.filter { !it.watch }; val watchers get() = everyone.filter { it.watch && it.here }
   /** The one the leader handed it to; those looking on who'd like to play. */
   private var chosen = ""; private val hands = HashSet<String>()
@@ -92,7 +95,7 @@ class Party(val a: App) {
   // ------------------------------------------------------------ open and closed
   fun open() { close(); stage = Lobby(this); step = "lobby"; last = SystemClock.uptimeMillis()
     // Not while the menu only passes by.
-    a.later("games", 500) { val d = Door(Pens.ctx, ::heard); door = d; ready = null; ui.postDelayed(tick, 100); Thread { val ok = d.open(); val at = if (ok) Serve.address() else null; ui.post { if (door === d) { ready = ok && at != null; address = at; if (Pens.ctx.applicationInfo.flags and 2 != 0) android.util.Log.i("YousufOS", "games ${d.code}"); soon() } } }.start() } }
+    a.later("games", 500) { val d = Door(Pens.ctx, ::heard); door = d; ready = null; ui.postDelayed(tick, 100); Thread { val ok = d.open(); val at = if (ok) Serve.address() else null; val more = if (ok) Serve.addresses().firstOrNull { it != at } else null; ui.post { if (door === d) { other = more; ready = ok && at != null; address = at; if (Pens.ctx.applicationInfo.flags and 2 != 0 || android.util.Log.isLoggable("YousufOS", android.util.Log.DEBUG)) android.util.Log.i("YousufOS", "games ${d.code}"); soon() } } }.start() } }
   fun close() { a.later("games", 0) {}; ui.removeCallbacksAndMessages(null); Choreographer.getInstance().removeFrameCallback(frames); rolling = false; stage.end(); door?.close(); door = null; ready = null; everyone = emptyList(); hands.clear(); flying.clear(); chosen = ""; held = false; step = "lobby"; game = null; a.busy = false; pushed = ""; told.clear(); posted = false; if (screen in a.sheets) a.shut(screen) }
   private fun players(l: List<Who>?) { if (l != null && l != everyone) { everyone = l; soon() } }
   private fun look() = players(door?.players())
@@ -248,7 +251,8 @@ class PartyScreen(private val p: Party) : Sheet() {
 /** The Games page itself: the code, who's here, and the games. */
 class Lobby(p: Party) : Stage(p) {
   private var nudge = 0; private var idle = false; private var same = ""; private val list = Party.plays(p.a)
-  override fun clocks() { val k = "${here.size}${p.chief?.id}"; if (k != same) { same = k; idle = false }; clock("idle", k, 20.0) { idle = true } }
+  override fun clocks() { val k = "${here.size}${p.chief?.id}"; if (k != same) { same = k; idle = false }; clock("idle", k, 20.0) { idle = true; if (here.isEmpty()) a.again() }; if (p.knocked != knock) { knock = p.knocked; a.again() } }
+  private var knock = false; private val slow get() = idle
   private fun go(id: String) { val g = list.firstOrNull { it.id == id }; if (g != null && here.size >= g.least) p.start(g) else { nudge++; a.again() } }
   // (When the leader isn't choosing, anyone can.)
   override fun input(id: String, type: String, data: Any?) { if (type == "start" && (idle || id == p.chief?.id) && here.any { it.id == id }) go("$data") }
@@ -260,7 +264,7 @@ class Lobby(p: Party) : Stage(p) {
       box("flex min-h-0 flex-1 items-center gap-[4rem]") { code(if (n > 0) 0 else nudge)
         box("flex min-w-0 flex-1 flex-col") {
           box("flex min-h-[5.2rem] flex-wrap items-center gap-y-[0.7rem] ${if (n > 14) "max-h-[11.5rem] gap-x-[1rem] overflow-hidden" else if (n > 7) "gap-x-[1.3rem]" else "gap-x-[1.8rem]"}") {
-            if (n == 0) box("flex items-center gap-[1.1rem] text-[1.6rem] text-ink-dim") { icon("i:smartphone", "h-[2.2rem] w-[2.2rem]"); text(t("Waiting for the first phone…")) }
+            if (n == 0) box("flex items-center gap-[1.1rem] text-[1.6rem] text-ink-dim") { icon("i:smartphone", "h-[2.2rem] w-[2.2rem]"); text(t(if (p.knocked) "A phone is here. Type your name on it and tap Join." else "Waiting for the first phone…")) }
             for (w in here.take(if (n > 14) 18 else 24)) box("flex items-center gap-[0.7rem] font-semibold ${if (n > 7) "text-[1.2rem]" else "text-[1.5rem]"}") { anim = Move("pop", "in:${w.id}"); face(w, if (n > 7) 3.1 else 4.0); text(w.name, "", auto = true); if (w.id == p.chief?.id) icon("i:crown", "h-[1.5rem] w-[1.5rem] text-accent") }
             if (p.watchers.isNotEmpty()) box("flex items-center gap-[0.7rem] rounded-full bg-ink/10 px-[1.3rem] py-[0.5rem] text-[1.2rem] font-semibold text-ink-dim") { icon("i:eye", "h-[1.5rem] w-[1.5rem]"); text(t("{n} watching", "n" to p.watchers.size)) } }
           box("mt-[1.4rem] grid grid-cols-4 gap-[1.1rem]") { for ((i, g) in list.withIndex()) { val few = n in 1 until g.least; val c = g.color
@@ -274,7 +278,9 @@ class Lobby(p: Party) : Stage(p) {
     box("flex w-[29rem] shrink-0 flex-col items-center text-center") {
       box("h-[26rem] w-[26rem] rounded-[1.8rem] bg-white") { if (nudge > 0) anim = Move("nudge", "nudge$nudge"); if (site != null) paint = { c, w, _ -> Qr.draw(c, "http://$site:${Door.PORT}/?c=${p.code}", w * 0.07f, w * 0.07f, w * 0.86f) } }
       text(t(if (nudge > 0) "Scan this first" else "Scan with your phone's camera"), "mt-[1.4rem] text-[1.8rem] font-bold leading-tight"); text(t("Nothing to install. Be on the same Wi-Fi as the TV."), "mt-[0.4rem] text-[1.25rem] text-ink-dim")
-      box("mt-[1rem] flex items-center text-[1.3rem] text-ink-dim") { ltr = true; if (site != null) { text("$site:${Door.PORT}"); text("|", "mx-[1rem] opacity-40"); text(t("Code")); text(p.code, "tabular ms-[0.9rem] text-[1.8rem] font-bold tracking-[0.12em] text-accent") } else text(" ") } } }
+      if (slow && here.isEmpty()) text(t("Doesn't open? Join the same Wi-Fi as the TV (not a guest one) and switch off any VPN on the phone and the TV."), "mt-[0.6rem] text-[1.15rem] leading-snug text-accent")
+      box("mt-[1rem] flex items-center text-[1.3rem] text-ink-dim") { ltr = true; if (site != null) { text("$site:${Door.PORT}"); text("|", "mx-[1rem] opacity-40"); text(t("Code")); text(p.code, "tabular ms-[0.9rem] text-[1.8rem] font-bold tracking-[0.12em] text-accent") } else text(" ") }
+      p.other?.let { o -> if (slow && here.isEmpty()) text(t("or {address}", "address" to "$o:${Door.PORT}"), "text-[1.15rem] text-ink-faint") } } }
 }
 
 /** Before each game: what it is, who's in it, and 3-2-1 together with the phones. */

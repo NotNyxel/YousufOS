@@ -24,9 +24,11 @@ class Door(private val ctx: Context, private val heard: (String, String, Any?) -
   private val live = Object(); private var round = 0L; private var frame = ""; private var frames = 0L; private val log = ArrayList<String>(); private var open = 0
   private val ui = android.os.Handler(android.os.Looper.getMainLooper()); private var server: Serve? = null; @Volatile private var ends = false
   var code = ""; private set
+  /** A phone has got as far as asking for the page. */
+  @Volatile var knocked = false; private set
 
   /** On a thread of its own: the old one can still be on its way out. */
-  fun open(): Boolean { code = numbers(); ends = false; val s = Serve(PORT, ::answer, 420); for (i in 0..15) { if (s.start()) { if (ends) { s.stop(); return false }; server = s; return true }; Thread.sleep(150) }; return false }
+  fun open(): Boolean { code = numbers(); ends = false; val s = Serve(PORT, 420, { it == "/game/state" || it == "/game/input" || it == "/game/screen" }, ::answer); for (i in 0..15) { if (s.start()) { if (ends) { s.stop(); return false }; server = s; return true }; Thread.sleep(150) }; return false }
   fun close() { ends = true; val s = server; server = null; push("{\"view\":\"closed\"}", emptyMap()); synchronized(live) { live.notifyAll() }
     // A moment for the phones to hear that it's over.
     Thread { Thread.sleep(700); s?.stop(); synchronized(lock) { phones.clear() } }.start() }
@@ -56,7 +58,7 @@ class Door(private val ctx: Context, private val heard: (String, String, Any?) -
       "/latin.ttf" -> Reply(200, "font/ttf", read("fonts/manrope.ttf")); "/arabic.ttf" -> Reply(200, "font/ttf", read("fonts/kufi.ttf")); "/icon.png" -> Reply(200, "image/png", read("phone/icon.png")); else -> null }?.also { files[path] = it } } }
 
   private fun answer(q: Ask0): Reply {
-    file(q.path)?.let { return it }
+    file(q.path)?.let { if (q.from?.isLoopbackAddress != true) knocked = true; return it }
     // A header other websites can't send: only our own page gets further.
     val key = q.headers["x-key"] ?: return Reply.none(404); val post = q.method == "POST"
     val args = try { JSONObject(q.body(32 * 1024).decodeToString()) } catch (e: Ask0.TooBig) { throw e } catch (_: Exception) { JSONObject() }

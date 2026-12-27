@@ -32,6 +32,8 @@ class El(val kind: Int, val names: String) {
   /** How it comes in, or keeps moving (Move); slides to its new place in what it's in, known by this name. */
   var anim: Move? = null; var slide = ""
   var over: El? = null
+  /** A whole page: it stays as it was worked out (and painted) while only the menu or something over it changes. */
+  var keeps = false; var dressed = false; var node0: Any? = null; var drawnAt = 0; var scrolls0: List<El>? = null; var spots0 = FloatArray(0); var counted = false; var tint0 = 0; var plain0 = 0
   // Worked out:
   lateinit var st: Style
   var x = 0f; var y = 0f; var w = 0f; var h = 0f
@@ -56,6 +58,7 @@ class El(val kind: Int, val names: String) {
 
   /** Reads its names, and hands down what words inherit. */
   fun dress(on: String?, near: Boolean) {
+    if (dressed && on == null && !near) return
     val lit = nav && key == on
     st = Style.of(names, lit, near || (litBy.isNotEmpty() && litBy == on))
     val o = over
@@ -73,6 +76,7 @@ class El(val kind: Int, val names: String) {
     if (wish > 0) weight = wish
     if (auto && kind == WORDS) rtl = first(words) else if (ltr) rtl = false else if (names.startsWith("arabic") || names.contains(" arabic") || st.face == "quran" || st.face == "mushaf") rtl = true
     for (k in kids) k.dress(on, near || lit)
+    if (keeps) dressed = true
   }
 
   /** Whether the first letter that says so is Arabic. */

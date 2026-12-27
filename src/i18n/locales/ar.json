@@ -1856,5 +1856,8 @@
   "Your team plays in 15 minutes": "فريقك يلعب بعد 15 دقيقة",
   "Shows backups on this TV and USB drives": "يعرض النسخ الاحتياطية على هذا التلفاز وعلى أقراص USB",
   "Nothing in it needs the web engine any more.": "لا شيء فيه يحتاج إلى محرك الويب بعد الآن.",
-  "YousufOS starts again when you switch it.": "يعيد YousufOS التشغيل عند تبديله."
+  "YousufOS starts again when you switch it.": "يعيد YousufOS التشغيل عند تبديله.",
+  "A phone is here. Type your name on it and tap Join.": "وصل هاتف. اكتب اسمك عليه ثم اضغط انضمام.",
+  "Doesn't open? Join the same Wi-Fi as the TV (not a guest one) and switch off any VPN on the phone and the TV.": "لا تفتح الصفحة؟ اتصل بشبكة Wi-Fi نفسها التي عليها التلفاز (لا شبكة الضيوف) وأوقف أي VPN على الهاتف والتلفاز.",
+  "or {address}": "أو {address}"
 }

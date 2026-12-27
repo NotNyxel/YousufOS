@@ -16,11 +16,11 @@ import java.util.concurrent.TimeUnit
  * it's switched on; a phone pairs once with the PIN on the TV.
  */
 class Panel(private val a: App, private val host: Host) {
-  private val o get() = a.o; private val ctx = a.tv.ctx(); val share = Share(File(ctx.cacheDir, "shared"), PORT); private val server = Serve(PORT, ::serve); private val tries = ArrayList<Long>()
+  private val o get() = a.o; private val ctx = a.tv.ctx(); val share = Share(File(ctx.cacheDir, "shared"), PORT); private val server = Serve(PORT, answer = ::serve); private val tries = ArrayList<Long>()
   /** On or off, as the settings say. */
   fun set() { if (o.on("admin.enabled") && o.str("admin.pin").isNotEmpty()) { if (!server.on) Thread { server.start() }.start() } else if (server.on) server.stop() }
   fun close() = server.stop()
-  fun info(): JSONObject = JSONObject().put("running", server.on).put("port", PORT).put("addresses", JSONArray(listOfNotNull(Serve.address())))
+  fun info(): JSONObject = JSONObject().put("running", server.on).put("port", PORT).put("addresses", JSONArray(Serve.addresses()))
   private val devices get() = o.arr("admin.devices").objects()
   private fun person(who: String): JSONObject? = devices.firstOrNull { it.optString("token").take(10) == who }
   fun name(who: String) = person(who)?.optString("name") ?: ""
@@ -70,7 +70,7 @@ class Panel(private val a: App, private val host: Host) {
     when (kind) { "update" -> { a.sync { a.say(a.t("Installing the update…")) }; Thread { val r = a.tv.installApk(f.path); if (r.isNotEmpty()) a.sync { a.updateHelp(if (r == "permission") "permission" else "failed", r) } }.start() }; "backup" -> { val s = Backups.read(f.readText()); f.delete(); a.sync { host.restore(s); a.say(a.t("Settings restored from the backup")) } } }; return Reply.json(fine) }
   private fun key(k: String): Boolean { if (k !in KEYS && !(k.length == 1 && k[0].isDigit())) return false; when (k) { "volup" -> a.tv.volume(1); "voldown" -> a.tv.volume(-1); "mute" -> a.tv.mute(true); "home" -> a.sync { a.tv.toFront(); host.home() }; else -> a.tv.key(k) }; return true }
   private fun status(): JSONObject { val mem = try { File("/proc/meminfo").readLines().associate { it.substringBefore(':') to (it.substringAfter(':').trim().substringBefore(' ').toLongOrNull() ?: 0) * 1024 } } catch (_: Exception) { emptyMap() }
-    return JSONObject().put("version", a.version).put("host", android.os.Build.MODEL).put("platform", "android").put("addresses", JSONArray(listOfNotNull(Serve.address()))).put("cpu", JSONObject.NULL).put("memory", JSONObject().put("total", mem["MemTotal"] ?: 0).put("available", mem["MemAvailable"] ?: 0)).put("uptime", android.os.SystemClock.elapsedRealtime() / 1000).put("disk", JSONObject().put("total", ctx.filesDir.totalSpace).put("free", ctx.filesDir.usableSpace)).put("screen", a.tv.front()).put("volume", a.tv.volume(0)).put("launcher", act("status", JSONObject(), "")) }
+    return JSONObject().put("version", a.version).put("host", android.os.Build.MODEL).put("platform", "android").put("addresses", JSONArray(Serve.addresses())).put("cpu", JSONObject.NULL).put("memory", JSONObject().put("total", mem["MemTotal"] ?: 0).put("available", mem["MemAvailable"] ?: 0)).put("uptime", android.os.SystemClock.elapsedRealtime() / 1000).put("disk", JSONObject().put("total", ctx.filesDir.totalSpace).put("free", ctx.filesDir.usableSpace)).put("screen", a.tv.front()).put("volume", a.tv.volume(0)).put("launcher", act("status", JSONObject(), "")) }
 
   // ------------------------------------------------------------- what's on now
   /** The film that's playing: where it is, as the player told last. */

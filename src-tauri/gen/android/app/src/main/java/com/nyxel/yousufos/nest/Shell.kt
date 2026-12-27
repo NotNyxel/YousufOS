@@ -82,6 +82,13 @@ class App(val o: Store) {
   /** On the drawing thread, in a moment; or now, waiting for its answer. */
   fun post(f: () -> Unit) { main.post(f) }
   fun <T> sync(f: () -> T): T { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return f(); val x = java.util.concurrent.FutureTask(f); main.post(x); return try { x.get(15, java.util.concurrent.TimeUnit.SECONDS) } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } }
+  /** The pages as they were worked out last, how things looked then, and what had changed by then ([fresh]). */
+  class Part(val e: El, val look: Int, val at: Int)
+  val parts = HashMap<String, Part>(); var fresh_: () -> Int = { 0 }
+  /** The menu goes over the pages and hasn't stopped on this one: as it was the last time will do for now. */
+  var passing = false
+  /** Something changed by itself. */
+  var soon: () -> Unit = {}
   /** Does something that takes a while elsewhere, then what that gives back here. */
   var work: (() -> (() -> Unit)) -> Unit = {}
   /** Its version, and whether a newer one is out. */
@@ -125,10 +132,7 @@ object Shell {
     // (Nothing under what covers the whole screen.)
     val top = a.sheets.indexOfLast { it.whole }; if (top >= 0) { for (s in a.sheets.drop(top)) s.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a); return@apply }
     if (a.page != "home" && a.page != "livetv" && a.page != "jellyfin") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
-    box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
-      key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv", "jellyfin" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "games" -> if (!a.party.full) { a.party.stage.page(this); a.party.over(this) }; "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
-    } }
+    room(a, bar)
     if (a.page == "home" && !SimpleHome.on(a.o)) { val l = a.o.str("layout").ifEmpty { "classic" }; a.fun_.pet(this, l); if (a.o.on("fun.sky") && a.o.str("effects") != "performance") Sky.falls(a).let { k -> if (k > 0) box("absolute inset-0 -z-10") { paint = { c, w, h -> if (k == 2) Fun_.snow(c, w, h) else Fun_.rain(c, w, h); a.spin() } } } }
     El.bar = "side"
     if (a.page == "jellyfin") a.cinema.build(this) else if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
@@ -136,6 +140,17 @@ object Shell {
     for (s in a.sheets) s.build(this, a)
     Over.build(this, a); a.brain.drawBanner(this); a.fun_.over(this); toast(a)
   }
+  /** Where the page goes, and the page: the one from before as long as nothing on it changed, or while the menu only passes by. */
+  private fun El.room(a: App, bar: String) = box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") {
+    val p = a.parts[a.page]
+    if (p != null && p.look == Look.turn && (p.at == a.fresh_() || a.passing)) { add(p.e); return@box }
+    val e = El(El.BOX, "h-full"); e.keeps = true; add(e); val at = a.fresh_(); page(e, a); a.parts[a.page] = App.Part(e, Look.turn, at)
+  }
+  private fun page(e: El, a: App) = with(e) {
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv", "jellyfin" -> {}; "quran" -> QuranPage.build(this, a); "cameras" -> CamerasPage.build(this, a); "games" -> if (!a.party.full) { a.party.stage.page(this); a.party.over(this) }; "search" -> SearchPage.build(this, a); "settings" -> if (a.locked) SettingsPage.locked(this, a) else SettingsPage.build(this, a); else -> if (SimpleHome.on(a.o)) SimpleHome.build(this, a) else when (a.o.str("layout").let { if (it == "calm" && Kids.on(a.o)) "classic" else it }) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+  }
+  /** A page nobody looks at yet, so that it's there at once when the menu comes to it. */
+  fun ahead(a: App, id: String): Pair<El, El> { val was = a.page; a.page = id; try { val bar = Layouts.bar(a.o); El.bar = bar; a.parts.remove(id); val r = El(El.BOX, "relative h-full w-full overflow-hidden text-ink"); r.room(a, bar); El.bar = "side"; return r to a.parts[id]!!.e } finally { a.page = was } }
   private fun El.toast(a: App) {
     if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] z-[90] flex justify-center") { key = "fade:toast"; text(a.toast, if (SimpleHome.on(a.o)) "rounded-[1.4rem] bg-black/85 px-[2.4rem] py-[1.2rem] text-[1.8rem] font-semibold text-white" else "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
@@ -152,17 +167,19 @@ object Shell {
         text(a.time(a.clock), "tabular whitespace-nowrap text-[0.95rem] text-ink-faint")
       }
     }
-    box("relative my-auto flex flex-col gap-[0.45rem]") { val may = Kids.pages(a.o); for ((id, q) in MAIN) if (may == null || id in may) item(a, id, a.t(q.first), q.second, a.page == id, open) }
+    box("relative my-auto flex flex-col gap-[0.45rem]") { val may = Kids.pages(a.o); for ((id, q) in MAIN) if (may == null || id in may) item(a, id, a.t(q.first), q.second, here(a, id), open) }
     box("relative flex flex-col gap-[0.6rem]") {
       box("mx-[0.9rem] h-px bg-line") { key = "fade:line"; gone = if (open) 1f else 0.001f }
       item(a, "sleep", if (a.sleep.isEmpty()) a.t("Sleep timer") else "${a.t("Sleep timer")} · ${a.sleep}", "i:moon-star", a.sleep.isNotEmpty(), open)
-      if (Kids.on(a.o)) item(a, "exitkids", a.t("Leave Kids profile"), "i:lock", false, open) else item(a, "settings", a.t("Settings"), "i:settings", a.page == "settings", open)
+      if (Kids.on(a.o)) item(a, "exitkids", a.t("Leave Kids profile"), "i:lock", false, open) else item(a, "settings", a.t("Settings"), "i:settings", here(a, "settings"), open)
       if (a.o.num("uiScale", 100.0) <= 115) box("ps-[1.1rem] pt-[0.4rem]") { key = "fade:next"; gone = if (open) 1f else 0.001f
         text(a.t("Next prayer"), "whitespace-nowrap text-[0.85rem] font-semibold uppercase tracking-[0.14em] text-ink-faint")
         box("flex gap-[0.3rem] text-[1.1rem] font-semibold text-ink") { text(a.t(Times.EN[a.times.next])); text("· ${a.t("in {time}", "time" to Times.left(a.times.nextAt - a.clock, a.t))}", "text-accent") }
       }
     }
   }
+  /** The page that shows; in the open menu that's always the one the highlight is on, even a moment before it's there. */
+  fun here(a: App, id: String) = if (a.menu && a.menuAt in Host.PAGES) a.menuAt == id else a.page == id
   private fun El.item(a: App, id: String, label: String, icon: String, active: Boolean, open: Boolean) = button("menu:$id", "focus-row relative flex h-[3.5rem] ${if (open) "w-full" else "w-[4.3rem]"} items-center gap-[1.1rem] overflow-hidden rounded-full ps-[1.35rem] pe-[1.4rem] text-start ${if (active) "bg-accent/20 text-accent" else "text-ink-dim"}", { a.go(id, "") }) {
     bar = true; first = active
     icon(icon, "h-[1.6rem] w-[1.6rem] shrink-0").share = 1.9f

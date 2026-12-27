@@ -37,7 +37,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           npm ci
-          npx tauri android build --apk --debug --target i686
+          mkdir -p ~/.android && [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname "CN=Android Debug"
+          npx tauri android build --apk --target i686
           mkdir -p out && find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp {} out/app.apk \; && ls -la out
       - name: The emulator may use the processor's own way
         run: |

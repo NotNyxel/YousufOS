@@ -17,7 +17,9 @@ import kotlin.math.max
 object Pics {
   lateinit var ctx: Context
   /** Told when one has come. */
-  var came: () -> Unit = {}
+  var came: (Boolean) -> Unit = {}
+  /** Something was laid out without knowing how large this one is. */
+  private val asked = ConcurrentHashMap<String, Boolean>()
   /** Tests load them at once, and paint in memory. */
   var now = false
   private val work = Executors.newFixedThreadPool(3) { r -> Thread(r, "pics").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true } }
@@ -26,14 +28,14 @@ object Pics {
   private val sizes = ConcurrentHashMap<String, Pair<Float, Float>>()
   private val room = object : LruCache<String, Bitmap>(48 * 1024 * 1024) { override fun sizeOf(k: String, b: Bitmap) = max(1, b.width * b.height * 4) }
 
-  fun size(src: String): Pair<Float, Float>? { if (sizes[src] == null) get(src, 0, 0); return sizes[src] }
+  fun size(src: String): Pair<Float, Float>? { sizes[src]?.let { return it }; asked[src] = true; get(src, 0, 0); return sizes[src] }
   /** The picture, not much larger than it's shown; null while it's on its way. */
   fun get(src: String, w: Int, h: Int): Bitmap? {
     if (src.isEmpty()) return null
     room.get(src)?.let { return it }
     if (System.currentTimeMillis() - (lost[src] ?: 0) < 60000) return null
     if (now) { load(src, w, h); return room.get(src) }
-    if (busy.putIfAbsent(src, true) == null) work.execute { load(src, w, h); busy.remove(src); came() }
+    if (busy.putIfAbsent(src, true) == null) work.execute { load(src, w, h); busy.remove(src); came(asked.remove(src) != null) }
     return null
   }
   /** Read now, on this thread, and not kept. */
@@ -52,7 +54,7 @@ object Pics {
       while (o.outWidth / (less * 2) >= mw && o.outHeight / (less * 2) >= mh) less *= 2
       BitmapFactory.decodeByteArray(d, 0, d.size, BitmapFactory.Options().apply { inSampleSize = less })?.also { sizes[src] = o.outWidth.toFloat() to o.outHeight.toFloat() }
     }
-    if (b == null) lost[src] = System.currentTimeMillis() else { if (sizes[src] == null) sizes[src] = b.width.toFloat() to b.height.toFloat(); room.put(src, b) }
+    if (b == null) lost[src] = System.currentTimeMillis() else { if (sizes[src] == null) sizes[src] = b.width.toFloat() to b.height.toFloat(); if (!now) b.prepareToDraw() /* to the graphics chip already, not in the middle of a movement */; room.put(src, b) }
   } catch (_: Throwable) { lost[src] = System.currentTimeMillis() }
   private fun net(src: String): ByteArray {
     val f = File(File(ctx.cacheDir, "nest").apply { mkdirs() }, java.security.MessageDigest.getInstance("MD5").digest(src.toByteArray()).joinToString("") { "%02x".format(it) })

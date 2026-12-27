@@ -15,19 +15,25 @@ object Look {
   var rtl = false; var light = false
   /** "Performance" in Settings: rows don't grow, and have no shadow. */
   var calm = false
-  private var last = ""
+  private var last = ""; private var had = ""
+  /** Changes with everything that decides how things look: what was worked out before no longer holds then. */
+  var turn = 0; private set
   /** The games have to fit on one screen: a very big interface is held back a little there. */
   var most = 1000.0
   var canvas = 0; var ink = 0; var dim = 0; var faint = 0; var accent = 0; var onAccent = 0; var panel = 0; var strong = 0; var line = 0
   var glow = 0; var heroShade = 0; var wallDim = 0f; var wallTint: Grad? = null; var scrimTop = 0; var scrimBottom = 0
   var ui = "ui"; var quran = "amiri"
 
+  private val LOOKS = listOf("effects", "uiScale", "theme", "panelOpacity", "wallDim", "accent", "customAccent", "uiFont", "arabicFont")
   fun fade(c: Int, a: Float) = (c and 0xffffff) or (((c ushr 24) * a).toInt().coerceIn(0, 255) shl 24)
   private fun rgb(t: String, a: Float = 1f) = t.trim().split(' ').map { it.toInt() }.let { Color.argb((a * 255 + 0.5f).toInt(), it[0], it[1], it[2]) }
 
   fun set(o: Store, w: Float, h: Float, dpr: Float) {
     val now = "${System.identityHashCode(o)} ${o.version} $w $h $dpr $most"; if (now == last) return
     last = now
+    // (The settings change with every channel watched, too: that's no reason to read all the names anew.)
+    val how = "${System.identityHashCode(o)} $w $h $dpr ${min(most, o.num("uiScale", 100.0))} ${o.words.lang} ${LOOKS.joinToString { o.str(it) + o.num(it, -1.0) }}"; if (how == had) return
+    had = how; turn++
     wide = w; high = h; px = dpr
     calm = o.str("effects") == "performance"
     rem = w / 120 * min(most, o.num("uiScale", 100.0)).toFloat() / 100
