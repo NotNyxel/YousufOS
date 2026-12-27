@@ -65,6 +65,9 @@ object Tv {
     "Sports" to "sport|ksa sports|ad sports|dubai racing|alkass|bein|ssc|yas", "Music" to "music|clip|mazzika|melody|wanasah|mtv|rotana (clip|music|khalijia)|aghani", "Movies" to "movie|cinema|film|aflam|action|max|bollywood|zee aflam|rotana cinema|rotana classic", "Series" to "drama|series|musalsal|hekayat|masrawy", "Documentary" to "docu|wild|nat geo|history|discovery|wanasa", "Cooking" to "cook|food|fatafeat|samira",
   ).map { it.first to Regex(it.second) }
   private val FOREIGN = Regex("mbc ?2\\b|mbc ?(max|action|bollywood|persia|\\+)|bollywood|\\bzee|\\bfox\\b|\\bstar\\b|hollywood|dubai one|one tv|rotana\\+|top movies|netflix|b4u|turk|korea|ifilm", RegexOption.IGNORE_CASE)
+  fun foreign(n: String) = FOREIGN.containsMatchIn(n)
+  /** What kind of channel, by its name alone. */
+  fun guess(n: String) = KINDS.firstOrNull { it.second.containsMatchIn(n.lowercase()) }?.first ?: "General"
   fun kind(n: String): String { val k = KINDS.firstOrNull { it.second.containsMatchIn(n.lowercase()) }?.first ?: "General"; return if (k == "Movies" || k == "Series") "${if (FOREIGN.containsMatchIn(n)) "Foreign" else "Arabic"} $k" else k }
 
   private fun dead(key: String, d: JSONObject): Boolean { val o = d.optJSONObject(key) ?: return false; return o.optInt("n") >= if (o.optString("why") == "encrypted") 2 else 3 }
@@ -97,47 +100,29 @@ object Tv {
   }
   fun groups(l: List<Ch>, o: Store): List<Group> {
     val tv = l.filter { !it.radio }; val out = arrayListOf(Group("sat:all", "Satellite", tv)); val a = o.list("satCategories")
-    for (i in 0 until a.length()) { val q = a.getJSONArray(i); val g = tv.filter { q.getString(0) in it.cats }; if (g.isNotEmpty()) out.add(Group("sat:${q.getString(1).lowercase()}", q.getString(1), g)) }
+    if (o.str("iptv.groupBy") == "country") tv.groupBy { it.cc.ifEmpty { "other" } }.entries.sortedWith(compareBy({ it.key == "other" }, { -it.value.size })).forEach { (k, x) -> out.add(Group("sat:$k", if (k == "other") "Other" else Catalog.country(k, o.words), x)) }
+    else for (i in 0 until a.length()) { val q = a.getJSONArray(i); val g = tv.filter { q.getString(0) in it.cats }; if (g.isNotEmpty()) out.add(Group("sat:${q.getString(1).lowercase()}", q.getString(1), g)) }
     l.filter { it.radio }.let { if (it.isNotEmpty()) out.add(Group("sat:radio", "Radio", it)) }
     return out
   }
 
   private fun fit(t: Words, o: JSONObject) = o.put("fit_fill", t("Fills the screen")).put("fit_stretch", t("Wider, nothing cut off")).put("fit_zoom", t("Zoomed in")).put("fit_plain", t("As it's sent")).put("fit_hint", t("Hold OK: picture size"))
-  private fun words(t: Words) = fit(t, JSONObject().put("allLabel", t("Satellite")).put("lang", t.lang).put("search", t("Search")).put("none", t("No channels found.")).put("fav", t("Favourite")).put("subs", t("Subtitles")).put("sound", t("Sound")).put("hide", t("Hide")).put("hide_again", t("Press blue again to hide")).put("hidden", t("Hidden:")).put("checking", t("Checking the channels")).put("next", t("Next")).put("tuning", t("Tuning…"))
+  fun words(t: Words) = fit(t, JSONObject().put("allLabel", t("Satellite")).put("lang", t.lang).put("search", t("Search")).put("none", t("No channels found.")).put("fav", t("Favourite")).put("subs", t("Subtitles")).put("sound", t("Sound")).put("hide", t("Hide")).put("hide_again", t("Press blue again to hide")).put("hidden", t("Hidden:")).put("checking", t("Checking the channels")).put("next", t("Next")).put("tuning", t("Tuning…"))
     .put("no_signal", t("No signal. Check the dish cable, or scan again in the TV's settings.")).put("no_cable", t("The dish cable isn't connected to the TV.")).put("encrypted", t("This channel is encrypted (it needs an active card).")).put("unavailable", t("This channel isn't available right now.")).put("net_unavailable", t("This channel isn't working right now. Try another.")).put("no_number", t("There's no channel {n}")).put("blocked", t("Blocked by the TV's parental controls.")).put("failed", t("Couldn't open the TV's tuner.")))
-  private fun menu(g: List<Group>, t: Words) = JSONArray(g.map { JSONObject().put("label", t(it.label)).put("ids", JSONArray(it.list.map { c -> c.id })) })
 
   /** Plays one of [from] with the TV's tuner; Up and Down go through them. */
-  fun play(act: Activity, o: Store, from: List<Ch>, c: Ch, every: List<Ch>, label: String) {
+  fun play(act: Activity, o: Store, from: List<Ch>, c: Ch, every: String, groups: String, label: String) {
     val t = o.words
-    TunerActivity.all = JSONArray(every.map { it.json() }).toString(); TunerActivity.groups = menu(groups(every, o), t).toString()
+    TunerActivity.all = every; TunerActivity.groups = groups
     val favs = o.arr("iptv.favorites").objects().map { it.optString("url") }.filter { it.startsWith("tv:") }.map { it.substring(3).toLong() }
     act.startActivity(Intent(act, TunerActivity::class.java).putExtra(TunerActivity.EXTRA_LIST, JSONArray(from.map { it.json() }).toString()).putExtra(TunerActivity.EXTRA_INDEX, from.indexOf(c).coerceAtLeast(0))
       .putExtra(TunerActivity.EXTRA_LABELS, words(t).put("big", false).put("full", false).put("skip", o.on("iptv.skipDead", true)).put("check", false).put("list", label).put("favs", JSONArray(favs)).toString()))
   }
   /** An internet channel in the player. */
-  fun stream(act: Activity, o: Store, list: List<JSONObject>, at: Int) {
+  fun stream(act: Activity, o: Store, list: List<JSONObject>, at: Int, proxy: String) {
     val t = o.words
     val words = fit(t, JSONObject().put("list", t("My channels")).put("fav", t("Favourite")).put("subs", t("Subtitles")).put("sound", t("Sound")).put("search", t("Search")).put("none", t("No channels found.")).put("lang", t.lang))
-    val req = JSONObject().put("kind", "live").put("entries", JSONArray(list)).put("index", at).put("pid", (System.currentTimeMillis() % 1_000_000_000).toInt()).put("favs", JSONArray(o.arr("iptv.favorites").objects().map { it.optString("url") })).put("words", words)
+    val req = JSONObject().put("kind", "live").put("entries", JSONArray(list)).put("index", at).put("proxy", proxy).put("pid", (System.currentTimeMillis() % 1_000_000_000).toInt()).put("favs", JSONArray(o.arr("iptv.favorites").objects().map { it.optString("url") })).put("words", words)
     act.startActivity(Intent(act, PlayerActivity::class.java).putExtra("req", req.toString()))
-  }
-  /** Live TV, the native list (Browse): the dish, your channels and the broadcasters' own streams. */
-  fun browse(act: Activity, o: Store, every: List<Ch>) {
-    val t = o.words; val hex = { c: Int -> "#%06x".format(c and 0xffffff) }
-    val g = groups(every, o); val favs = o.arr("iptv.favorites").objects(); val recent = o.arr("iptv.recent").objects(); val official = o.list("official").objects()
-    fun net(c: JSONObject) = JSONObject().put("number", "").put("name", c.optString("name")).put("radio", false).put("url", c.optString("url")).apply { c.optString("ua").let { if (it.isNotEmpty()) put("ua", it) }; c.optString("logo").let { if (it.startsWith("http")) put("logo", it) } }
-    val all = JSONArray(every.map { it.json().put("url", it.url) }); val seen = every.map { it.url }.toHashSet()
-    for (c in favs + recent + official) if (seen.add(c.optString("url")) && !c.optString("url").startsWith("tv:")) all.put(net(c))
-    val s = JSONArray()
-    fun src(id: String, label: String, icon: String, ids: List<Long>?) = s.put(JSONObject().put("id", id).put("label", t(label)).put("icon", icon).apply { if (ids != null) put("ids", JSONArray(ids)) })
-    src("fav", "My channels", "fav", null); src("recent", "Watched lately", "recent", null)
-    for (x in g) src(x.id, x.label, "", x.list.map { it.id })
-    src("official", "Official channels", "official", null)
-    val say = JSONObject().put("title", t("Live TV")).put("search", t("Search")).put("loading", t("Loading channels…")).put("radio", t("Radio")).put("internet", t("Internet")).put("onNow", t("On now")).put("next", t("Next")).put("ok", "OK: ${t("Watch")}").put("holdOk", "${t("Hold OK")}: ${t("Favourite")}").put("watch", t("Watch")).put("addfav", t("Add to favourites")).put("unfav", t("Remove from favourites")).put("hide", t("Hide this channel")).put("hideAgain", t("Press again to hide {name}")).put("hidden", t("“{name}” is hidden. Bring it back in Settings → Live TV."))
-    TunerActivity.all = all.toString(); TunerActivity.groups = menu(g, t).toString(); TunerActivity.browseAll = all
-    TunerActivity.browseWith = JSONObject().put("u", Look.rem).put("dir", if (t.rtl) "rtl" else "ltr").put("lang", t.lang).put("locale", t.locale.toLanguageTag()).put("colors", JSONObject().put("canvas", hex(Look.canvas)).put("ink", hex(Look.ink)).put("accent", hex(Look.accent))).put("ourFont", Look.ui == "ui").put("clock24", o.on("clock24")).put("preview", o.str("iptv.preview").ifEmpty { "picture" }).put("hold", o.str("iptv.holdOk").ifEmpty { "fav" })
-      .put("sources", s).put("source", if (favs.isNotEmpty()) "fav" else if (every.isNotEmpty()) "sat:all" else "official").put("favs", JSONArray(favs.map { it.optString("url") })).put("cats", JSONArray()).put("labels", words(t).put("skip", o.on("iptv.skipDead", true))).put("words", say)
-    act.startActivity(Intent(act, TunerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
   }
 }

@@ -91,6 +91,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     (Color.red(a) * k + Color.red(b) * (1 - k)).toInt(), (Color.green(a) * k + Color.green(b) * (1 - k)).toInt(), (Color.blue(a) * k + Color.blue(b) * (1 - k)).toInt())
   private val fonts = Fonts.get(ctx, o.optBoolean("ourFont", true))
   private val previews = o.optString("preview", "picture") != "off"
+  private val still = o.optBoolean("still")
   private val holdMenu = o.optString("hold") == "menu"
   private val handler = Handler(Looper.getMainLooper())
   private val clock = java.text.SimpleDateFormat(if (o.optBoolean("clock24")) "HH:mm" else "h:mm a", java.util.Locale.forLanguageTag(o.optString("locale", "en")))
@@ -247,9 +248,10 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
       val s = ss.getJSONObject(i)
       val ids = s.optJSONArray("ids")
       val old = had[s.optString("id")]
-      sources.add(Source(s.optString("id"), s.optString("label"), s.optString("icon"), ids?.let { a -> (0 until a.length()).mapNotNull { k -> byId[a.getLong(k)] } } ?: old?.list).also {
-        it.note = old?.note ?: ""
-        it.action = old?.action ?: ""
+      @Suppress("UNCHECKED_CAST") val rows = s.opt("rows") as? List<JSONObject>
+      sources.add(Source(s.optString("id"), s.optString("label"), s.optString("icon"), rows ?: ids?.let { a -> (0 until a.length()).mapNotNull { k -> byId[a.getLong(k)] } } ?: old?.list).also {
+        it.note = if (s.has("note")) s.optString("note") else old?.note ?: ""
+        it.action = if (s.has("action")) s.optString("action") else old?.action ?: ""
       })
     }
   }
@@ -340,7 +342,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
 
   /** Hidden: out of every list. */
   fun remove(k: String) {
-    for (s in sources) s.list = s.list?.filter { key(it) != k }
+    for (s in sources) s.list = s.list?.let { l -> com.nyxel.yousufos.nest.Later { l.filter { key(it) != k } } }
     val i = list.cursor
     items = source?.list ?: emptyList()
     cuts.clear()
@@ -647,7 +649,8 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
   // Last, once everything above it has been made.
   init {
     layoutDirection = if (rtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
-    addView(Backdrop.Piece(context, 0, 0), LayoutParams(MATCH, MATCH))
+    // (The one that only stands there lies on the page itself.)
+    if (!still) addView(Backdrop.Piece(context, 0, 0), LayoutParams(MATCH, MATCH))
     read(o.optJSONArray("sources") ?: JSONArray(), all)
     at = sources.indexOfFirst { it.id == o.optString("source") }.coerceAtLeast(0)
 
@@ -725,7 +728,7 @@ class Browse(ctx: Context, private val host: Host, o: JSONObject, all: JSONArray
     addView(digits, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { marginEnd = ri(3f); topMargin = ri(3f) })
 
     cats.put(sources.size + 1, at + 1)
-    list.active = true
+    list.active = !still
     showSource()
     describe()
   }

@@ -1487,12 +1487,12 @@ export default function App() {
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!(toast || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
+    covered: !!((toast && !isAndroid()) || shared || morning || launching || volume || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleep || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || (!isAndroid() && (appOpen || tvPlaying)))
       || kidsOn || simpleOn || !!settings.fun?.sky || recitation.active || wallSource === "custom"
       || (!!ramadan && shownPage === "prayer")
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" ? null : wallpaper, family: family.items,
+    photo: wallSource === "builtin" ? null : wallpaper, family: family.items, toast,
     onSet: update,
     quick: falconAll(settings),
     onPage: (p) => {
@@ -1529,7 +1529,7 @@ export default function App() {
         }}
       />
     ),
-    livetv: <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
+    livetv: nested && isAndroid() ? null : <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
     games: <Page name="games" settings={settings} update={update} paused={!!adhan} onPlayingChange={setGamePlaying} />,
     prayer: (
       <Page name="prayer"

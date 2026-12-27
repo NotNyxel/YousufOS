@@ -61,6 +61,9 @@ object Backdrop {
     ops = list
   }
 
+  /** What the native pages drew themselves: painted again wherever a part of it is needed. */
+  fun set(drawn: android.graphics.Picture) { key = ""; picture = null; plain = Color.BLACK; ops = listOf { c -> c.drawPicture(drawn) } }
+
   private fun f(a: JSONArray, i: Int) = a.getDouble(i).toFloat()
   private fun item(ctx: android.content.Context, o: JSONObject): (Canvas) -> Unit {
     val p = Paint(Paint.ANTI_ALIAS_FLAG)

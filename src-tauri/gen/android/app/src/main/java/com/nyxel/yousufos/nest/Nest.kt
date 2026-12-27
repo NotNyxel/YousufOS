@@ -49,13 +49,13 @@ class Nest(ctx: Context) : View(ctx) {
     root = r
     list(r)
     if (buttons.none { it.key == at }) at = start()?.key
-    if (at != null) r.dress(at, false)
+    if (at != null && !bare) r.dress(at, false)
     Flow.page(r, width.toFloat(), height.toFloat())
     count = 0; name(r)
     // Put back, or brought into view, where the list got shorter.
     (get(at))?.let { reveal(it, false) }
   }
-  private fun list(r: El) { buttons.clear(); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(r) }
+  private fun list(r: El) { buttons.clear(); var top: El? = null; fun find(e: El) { if (e.modal) top = e; e.kids.forEach { find(it) } }; find(r); fun go(e: El) { if (e.st.disp == Style.GONE) return; if (e.nav) buttons.add(e); e.kids.forEach { go(it) } }; go(top ?: r) }
   private var count = 0
   private fun name(e: El) { if ((e.st.sx || e.st.sy) && e.key.isEmpty()) e.key = "scroll${count++}"; e.kids.forEach { name(it) } }
   private fun start() = buttons.firstOrNull { it.first && !it.bar } ?: buttons.firstOrNull { !it.bar } ?: buttons.firstOrNull()
@@ -183,6 +183,9 @@ class Nest(ctx: Context) : View(ctx) {
   }
   fun top(key: String) { live[key]?.let { it.tx = 0f; it.ty = 0f; it.sx = 0f; it.sy = 0f; it.st = 0 } }
 
+  private var bare = false
+  /** Painted once elsewhere, as it is when nothing moves any more and the highlight is somewhere else. */
+  fun picture(c: Canvas) { still = true; bare = true; dirty = true; try { onDraw(c) } finally { still = false; bare = false; dirty = true } }
   fun ok() { ready(); get(at)?.act?.invoke() }
   fun held(): Boolean = get(at)?.hold?.let { it(); true } ?: false
 

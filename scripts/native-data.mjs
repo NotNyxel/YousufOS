@@ -12,8 +12,8 @@ mkdirSync(`${OUT}/pics`, { recursive: true });
 mkdirSync(`${OUT}/words`, { recursive: true });
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", logLevel: "error" });
 const load = (p) => vite.ssrLoadModule(`/src/${p}`);
-const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }] = await Promise.all(
-  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js"].map(load));
+const [{ THEMES }, { ACCENTS, DEFAULTS }, { DEFAULT_APPS, CATEGORIES }, { LANGUAGES }, { AYAT }, { WALLPAPERS }, { OFFICIAL }, icons, sat, loc, { HADITH }, { onTheWord }, cat] = await Promise.all(
+  ["lib/themes.js", "lib/settings-store.js", "lib/apps.js", "i18n/languages.js", "data/quran.js", "lib/wallpapers.js", "lib/iptv.js", "components/icons.jsx", "lib/satellite.js", "lib/locations.js", "data/hadith.js", "lib/waqf.js", "lib/catalog.js"].map(load));
 
 // Icons: only those the native code asks for by name (icon("play", …)).
 const code = [];
@@ -80,7 +80,10 @@ const dates = Object.fromEntries(LANGUAGES.map(({ code, locale }) => {
 
 const wall = WALLPAPERS.map((w) => ({ src: `pics/${w.url.split("/").pop()}`, category: w.category, title: w.title, night: w.night }));
 const { effects, ...defaults } = DEFAULTS;
-writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES, accents: ACCENTS, defaults, apps: DEFAULT_APPS, categories: CATEGORIES, languages: LANGUAGES, ayat: AYAT.map((a) => ({ ...a, ar: onTheWord(a.ar) })), hadith: HADITH, walls: wall, official: OFFICIAL.map((c) => ({ ...c, logo: c.logo ? `pics/ch-${c.logo.split("/").pop()}` : undefined })), satCategories: sat.SAT_CATEGORIES, countries: loc.COUNTRIES }));
+// Which part of the world a country is in, for the channel lists.
+const AZ = [...Array(26).keys()].map((i) => String.fromCharCode(97 + i));
+const regionOf = Object.fromEntries(["int", ...AZ.flatMap((a) => AZ.map((b) => a + b))].map((c) => [c, cat.countryRegion(c)]).filter(([, r]) => r !== "other"));
+writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES, accents: ACCENTS, defaults, apps: DEFAULT_APPS, categories: CATEGORIES, languages: LANGUAGES, ayat: AYAT.map((a) => ({ ...a, ar: onTheWord(a.ar) })), hadith: HADITH, walls: wall, official: OFFICIAL.map((c) => ({ ...c, logo: c.logo ? `pics/ch-${c.logo.split("/").pop()}` : undefined })), satCategories: sat.SAT_CATEGORIES, regions: cat.REGIONS.map(({ id, label }) => ({ id, label })), regionOf, someRegions: cat.DEFAULT_REGIONS, typeOrder: cat.TYPE_ORDER, countries: loc.COUNTRIES }));
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));
 for (const f of readdirSync("src/i18n/locales")) writeFileSync(`${OUT}/words/${f}`, JSON.stringify(JSON.parse(readFileSync(`src/i18n/locales/${f}`, "utf8"))));
 cpSync("src/data/satellite.json", `${OUT}/satellite.json`);

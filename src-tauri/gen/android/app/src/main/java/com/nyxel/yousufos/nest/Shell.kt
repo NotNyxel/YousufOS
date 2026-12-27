@@ -31,6 +31,11 @@ class App(val o: Store) {
   /** Where the highlight is in the menu ("": it's on the page). */
   var menuAt = ""
   /** What the family board says now, the feast it is, and Ramadan. */
+  /** Over the page: typing, a menu… The last one has the remote. */
+  val sheets = ArrayList<Sheet>()
+  var ask: (Sheet) -> Unit = {}; var close: () -> Unit = {}
+  /** A few words at the bottom, for a moment. */
+  var toast = ""; var say: (String) -> Unit = {}
   var family: List<Family> = emptyList(); var eid = ""; var ramadan: Ramadan? = null
   fun stories(): List<Pair<String, NewsPage.Item>> = (0 until 6).flatMap { i -> news.entries.mapNotNull { (k, l) -> l.getOrNull(i)?.let { k to it } } }
   /** The newest of each source in turn: (source, headline). */
@@ -55,13 +60,15 @@ object Shell {
 
   fun build(a: App): El = El(El.BOX, "relative h-full w-full overflow-hidden text-ink").apply {
     val bar = Layouts.bar(a.o); El.bar = bar
-    if (a.page != "home") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
+    if (a.page != "home" && a.page != "livetv") box("absolute inset-0") { back = Look.fade(Look.canvas, if (Look.light) 0.72f else 0.62f) }
     box("absolute inset-0 ${if (bar == "top") "pt-[6.4rem]" else ""}") { box("h-full") {
       key = "fade:${a.page}"; gone = 1f
-      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
+      when (a.page) { "prayer" -> PrayerPage.build(this, a); "apps" -> AppsPage.build(this, a); "news" -> NewsPage.build(this, a); "livetv" -> {}; else -> when (a.o.str("layout")) { "guide" -> GuideHome.build(this, a); "cinema" -> CinemaHome.build(this, a); "discover" -> DiscoverHome.build(this, a); "mosaic" -> MosaicHome.build(this, a); "calm" -> CalmHome.build(this, a); else -> ClassicHome.build(this, a) } }
     } }
     El.bar = "side"
     if (bar == "side") side(a) else if (bar == "top") TopNav.build(this, a)
+    for (s in a.sheets) s.build(this, a)
+    if (a.toast.isNotEmpty()) box("fixed inset-x-0 bottom-[5rem] flex justify-center") { key = "fade:toast"; text(a.toast, "glass-strong rounded-full px-[1.8rem] py-[0.9rem] text-[1.1rem] shadow-2xl", auto = true) }
   }
 
   private fun El.side(a: App) = box("fixed start-0 top-0 z-30 flex h-full w-[19.5rem] flex-col px-[1.05rem] py-[2.2rem]") {

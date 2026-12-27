@@ -19,6 +19,8 @@ class El(val kind: Int, val names: String) {
   var back: Any? = null; var share = -1f; var glow: Shade? = null; var ltr = false; var gone = 1f; var wish = 0
   /** Only there while this button has the highlight. */
   var showsFor = ""
+  /** While it's there, only its own buttons can have the highlight. */
+  var modal = false
   /** Looks as if it were in this button ("group-focus:"). */
   var litBy = ""
   /** Where it grows from: 0 its left side, 0.5 the middle. */
@@ -67,10 +69,12 @@ class El(val kind: Int, val names: String) {
     if (st.tab) tab = true
     if (st.face.isNotEmpty()) face = when (st.face) { "quran", "mushaf" -> Look.quran; else -> "ui" }
     if (wish > 0) weight = wish
-    if (ltr) rtl = false else if (names.startsWith("arabic") || names.contains(" arabic") || st.face == "quran" || st.face == "mushaf") rtl = true
+    if (auto && kind == WORDS) rtl = first(words) else if (ltr) rtl = false else if (names.startsWith("arabic") || names.contains(" arabic") || st.face == "quran" || st.face == "mushaf") rtl = true
     for (k in kids) k.dress(on, near || lit)
   }
 
+  /** Whether the first letter that says so is Arabic. */
+  private fun first(s: String): Boolean { for (c in s) { val d = Character.getDirectionality(c); if (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return true; if (d == Character.DIRECTIONALITY_LEFT_TO_RIGHT) return false }; return false }
   val pen: TextPaint get() = Pens.get(face, weight, size, track, tab)
   val lineH: Float get() = if (leadPx > 0) leadPx else {
     // Arabic hangs lower: tight lines of it get more room when there are several.

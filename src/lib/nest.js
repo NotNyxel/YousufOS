@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 
-export const NESTED = ["home", "prayer", "apps", "news"];
+export const NESTED = ["home", "prayer", "apps", "news", ...(isAndroid() ? ["livetv"] : [])];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const PC = {
   nestShow: (page, menu) => send({ show: { page, menu } }), nestHide: (ms) => send({ hide: ms }), nestReady: () => send({ ready: true }),
@@ -42,7 +42,7 @@ export function useNestThere() {
 }
 
 /** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; quick: the TV draws the web version's pages too, and says when it has (Falcon.kt). True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, quick, onAsk, onPage, onSet }) {
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, quick, onAsk, onPage, onSet }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -86,6 +86,9 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, qu
   useEffect(() => {
     if (can && on && up) api().nestPhoto(JSON.stringify(photo ? { url: photo.url, title: photo.title || "", credit: photo.credit || "" } : {}));
   }, [can, on, up, photo]);
+  useEffect(() => {
+    if (can && on && up && toast) api().nestSay?.(toast);
+  }, [can, on, up, toast]);
   const board = JSON.stringify(family.map(({ id, kind, title, sub }) => ({ id, kind, title, sub })));
   useEffect(() => {
     if (can && on && up) api().nestFamily?.(board);

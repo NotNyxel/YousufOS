@@ -26,7 +26,7 @@ object Logos {
   /** Fetches those that aren't here; done runs (UI thread) after each one that worked. */
   fun load(urls: List<String>, w: Int, h: Int, done: () -> Unit) {
     for (u in urls) {
-      if (!u.startsWith("http") || kept.get(u) != null || !asked.add(u)) continue
+      if (!u.startsWith("http") && !u.startsWith("pics/") || kept.get(u) != null || !asked.add(u)) continue
       pool.execute {
         val b = try { fetch(u, w, h) } catch (_: Throwable) { null } ?: return@execute
         kept.put(u, b)
@@ -37,6 +37,7 @@ object Logos {
   }
 
   private fun fetch(u: String, w: Int, h: Int): Bitmap? {
+    if (u.startsWith("pics/")) return com.nyxel.yousufos.nest.Pics.read(u, w, h)?.let { b -> val k = minOf(w.toFloat() / b.width, h.toFloat() / b.height); if (k >= 1f) b else Bitmap.createScaledBitmap(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt()), true) }
     val c = URL(u).openConnection() as HttpURLConnection
     c.connectTimeout = 8000
     c.readTimeout = 8000

@@ -32,9 +32,29 @@ object Bridge {
   /** The TV's own tuner (satellite) playing inside YousufOS. */
   @Volatile var tuner: TunerActivity? = null
 
+  /** The TV's own screen for finding channels. */
+  fun scan(act: Activity): Boolean {
+    val tim = act.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager
+    val inputs = tim.tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
+    val candidates = (inputs.sortedBy { if (it.id.contains("Satellite", true)) 0 else 1 }.mapNotNull { it.createSetupIntent() } +
+      listOfNotNull(
+        act.packageManager.getLeanbackLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
+        act.packageManager.getLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
+      ))
+    for (i in candidates) {
+      try {
+        act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true
+      } catch (_: Exception) {
+      }
+    }
+    return false
+  }
+
   fun emit(name: String, payloadJson: String) {
     val a = main ?: return
     a.runOnUiThread {
+      // (Falcon Mode deals with some of it by itself.)
+      if (com.nyxel.yousufos.nest.Host.view?.heard(name, payloadJson) == true) return@runOnUiThread
       a.web?.evaluateJavascript("window.__yaEmit&&window.__yaEmit(${JSONObject.quote(name)},$payloadJson)", null)
     }
   }
@@ -619,6 +639,7 @@ class JsApi(private val act: MainActivity) {
   @JavascriptInterface fun nestHide(after: Int) = ui { com.nyxel.yousufos.nest.Host.view?.hide(after.toLong()) }
   /** The settings, whenever they change. */
   @JavascriptInterface fun nestSettings(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.settings(json) }
+  @JavascriptInterface fun nestSay(words: String) = ui { com.nyxel.yousufos.nest.Host.view?.say(words) }
   @JavascriptInterface fun nestFamily(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.family(json) }
   @JavascriptInterface fun nestPhoto(json: String) = ui { com.nyxel.yousufos.nest.Host.view?.photo(json) }
   @JavascriptInterface fun nestReady() = ui { com.nyxel.yousufos.nest.Host.view?.ready() }
@@ -672,22 +693,7 @@ class JsApi(private val act: MainActivity) {
 
   /** Opens the TV's channel scan for the satellite tuner (or its TV app). */
   @JavascriptInterface
-  fun tvSetup(): Boolean {
-    val tim = act.getSystemService(Context.TV_INPUT_SERVICE) as android.media.tv.TvInputManager
-    val inputs = tim.tvInputList.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
-    val candidates = (inputs.sortedBy { if (it.id.contains("Satellite", true)) 0 else 1 }.mapNotNull { it.createSetupIntent() } +
-      listOfNotNull(
-        act.packageManager.getLeanbackLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
-        act.packageManager.getLaunchIntentForPackage("com.mediatek.wwtv.tvcenter"),
-      ))
-    for (i in candidates) {
-      try {
-        act.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true
-      } catch (_: Exception) {
-      }
-    }
-    return false
-  }
+  fun tvSetup(): Boolean = Bridge.scan(act)
 
   /** Plays the TV's own channels full screen: list [{id, input, number, name}], starting at index. */
   @JavascriptInterface
