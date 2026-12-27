@@ -510,6 +510,7 @@ object SettingsPage {
   private fun Rows.experimental() {
     note(t("New things that are still being tried out. They come in the small updates (3.7.1, 3.7.2…); if one misbehaves, switch it off here."))
     toggle("Falcon Mode", "The TV draws every screen itself, in Kotlin (Android's own language), instead of the web engine: much quicker with the remote.", o.obj("experimental").opt("falcon") == true || o.obj("experimental").opt("nest") == true) { o.set("experimental.nest", null); o.set("iptv.native", null); o.set("experimental.falcon", it) }.first = true
+    note("${t("Nothing in it needs the web engine any more.")} ${t("YousufOS starts again when you switch it.")}")
     note(t("Everything looks the same. If something doesn't, switch it off to compare, and tell us with a bug report."))
   }
 }

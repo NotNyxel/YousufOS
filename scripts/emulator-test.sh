@@ -4,7 +4,7 @@
 # scripts/emulator-test.sh app.apk out/
 set -u
 APK=$1; OUT=$2; P=com.nyxel.yousufos; mkdir -p "$OUT"; BAD=0
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; [ "$(stat -c %s "$OUT/$1.png")" -gt 40000 ] || { echo "$1: EMPTY SCREEN"; BAD=1; }; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep 0.35; done; }
 alive() { sleep "$2"; local p; p=$(adb shell pidof $P | tr -d '\r'); echo "$1: pid ${p:-GONE}"; [ -n "$p" ] || BAD=1; }
 mem() { echo "$1: $(adb shell dumpsys meminfo $P | grep -E 'TOTAL PSS' | tr -s ' ')"; adb shell ps -A -o RSS,NAME | grep -iE "$P|webview|sandboxed" | sed "s/^/  $1 /"; }
