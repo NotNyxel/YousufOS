@@ -20,6 +20,11 @@ roxmltree = "0.20"
 qrcodegen = "1"
 getrandom = "0.2"
 rodio = { version = "0.20", default-features = false, features = ["symphonia-mp3"] }
+unicode-normalization = "0.1"
+libloading = "0.8"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
 
 [profile.dev]
 opt-level = 1

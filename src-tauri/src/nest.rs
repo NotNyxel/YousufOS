@@ -163,7 +163,7 @@ fn start(app: &AppHandle) -> bool {
                     "nest-key" => {
                         let _ = a.emit("gamepad-key", v);
                     }
-                    k @ ("nest-go" | "nest-set" | "nest-do" | "nest-section") if !a.state::<Nest>().ready.load(Ordering::Relaxed) => a.state::<Nest>().later.lock().unwrap().push((k.into(), v)),
+                    k @ ("nest-go" | "nest-set" | "nest-do" | "nest-section" | "nest-video") if !a.state::<Nest>().ready.load(Ordering::Relaxed) => a.state::<Nest>().later.lock().unwrap().push((k.into(), v)),
                     k => {
                         let _ = a.emit(k, v);
                     }

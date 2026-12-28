@@ -36,7 +36,22 @@ pub struct Pics {
 }
 pub type Wake = Box<dyn Fn() + Send>;
 
+/// How many come from the internet at the same time.
+static BUSY: (std::sync::Mutex<u32>, std::sync::Condvar) = (std::sync::Mutex::new(0), std::sync::Condvar::new());
+
 pub fn read(src: &str, res: &std::path::Path, keep: &std::path::Path) -> Option<Image> {
+    // A logo in a long list: some are thousands of dots wide.
+    if let Some(s) = src.strip_prefix("small:") {
+        let i = read(s, res, keep)?;
+        let k = 240.0 / i.width().max(i.height()) as f32;
+        if k >= 1.0 {
+            return Some(i);
+        }
+        let to = ((i.width() as f32 * k).max(1.0) as i32, (i.height() as f32 * k).max(1.0) as i32);
+        let mut s = skia_safe::surfaces::raster_n32_premul(to)?;
+        s.canvas().draw_image_rect_with_sampling_options(&i, None, skia_safe::Rect::from_iwh(to.0, to.1), skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear), &Default::default());
+        return Some(s.image_snapshot());
+    }
     let bytes = if src.starts_with("http") {
         fetched(src, keep)?
     } else if std::path::Path::new(src).is_absolute() {
@@ -62,9 +77,9 @@ fn fetched(url: &str, keep: &std::path::Path) -> Option<Vec<u8>> {
     let _ = std::fs::write(&f, &b);
     // Not more than about a hundred, the oldest go first.
     let mut all: Vec<(SystemTime, PathBuf)> = std::fs::read_dir(keep).ok()?.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
-    if all.len() > 120 {
+    if all.len() > 900 {
         all.sort();
-        all.iter().take(40).for_each(|x| {
+        all.iter().take(200).for_each(|x| {
             let _ = std::fs::remove_file(&x.1);
         });
     }
@@ -104,6 +119,9 @@ impl Pics {
             self.asked.borrow_mut().remove(&k);
             match i {
                 Some(i) => {
+                    if self.have.borrow().len() > 700 {
+                        self.have.borrow_mut().retain(|k, _| !k.starts_with("small:"))
+                    }
                     self.have.borrow_mut().insert(k, i);
                     some = true;
                 }
@@ -132,7 +150,17 @@ impl Pics {
         if self.asked.borrow_mut().insert(src.into()) {
             let (s, res, keep, tell, wake) = (src.to_string(), self.res.clone(), self.keep.clone(), self.tell.clone(), (self.wake.borrow())());
             std::thread::spawn(move || {
+                let (n, free) = &BUSY;
+                if let Ok(n) = n.lock() {
+                    if let Ok(mut n) = free.wait_while(n, |n| *n >= 8) {
+                        *n += 1
+                    }
+                }
                 let i = read(&s, &res, &keep);
+                if let Ok(mut n) = n.lock() {
+                    *n = n.saturating_sub(1);
+                    free.notify_one()
+                }
                 let _ = tell.send((s, i));
                 wake();
             });

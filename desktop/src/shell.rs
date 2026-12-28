@@ -58,6 +58,7 @@ pub struct App {
     pub part: String,
     pub recite: crate::sound::State,
     pub kept: quran::Kept,
+    pub tv: crate::tv::Tv,
 }
 
 pub fn act(page: &str) -> Act {
@@ -145,6 +146,9 @@ pub fn build(a: &App, l: &Look) -> Tree {
     let layout = a.o.str("layout");
     let bar = homes::bar(&layout);
     e.bar = bar;
+    // A channel on the whole screen: nothing of the page is behind it.
+    let watching = a.tv.play.is_some();
+    if !watching {
     e.boxed(if bar == "top" { "absolute inset-0 pt-[6.4rem]" } else { "absolute inset-0" }, |e| e.boxed("h-full", |e| {
         e.me().key = format!("fade:{}", a.page);
         match a.page.as_str() {
@@ -153,6 +157,7 @@ pub fn build(a: &App, l: &Look) -> Tree {
             "news" => news(e, a),
             "search" => search::build(e, a, l),
             "quran" => quran::build(e, a),
+            "livetv" => crate::tv::build(e, a),
             "settings" if a.locked() => settings::locked(e, a),
             "settings" => settings::build(e, a, l),
             _ => match layout.as_str() {
@@ -173,6 +178,10 @@ pub fn build(a: &App, l: &Look) -> Tree {
     }
     if a.page != "quran" {
         quran::chip(&mut e, a);
+    }
+    } else {
+        e.bar = "side";
+        crate::tv::over(&mut e, a);
     }
     for s in &a.sheets {
         s.build(&mut e, a, l);

@@ -130,6 +130,15 @@ impl Nest {
         self.live.remove("scroll0");
     }
 
+    /// How large the moving picture is on the screen; None: there's no place for it.
+    pub fn film(&self) -> Option<(i32, i32)> {
+        self.tree.n.iter().find(|e| e.film).map(|e| (e.w.round() as i32, e.h.round() as i32))
+    }
+    /// Lists whose names start with this are at their top again.
+    pub fn forget(&mut self, name: &str) {
+        self.live.retain(|k, _| !k.starts_with(name))
+    }
+
     // ------------------------------------------------------------ the highlight
     /// Where something is on the screen, as it will be when nothing moves any more.
     pub fn seen(&self, id: Id) -> Rect {
@@ -513,6 +522,13 @@ impl Nest {
             }
             Kind::Box => {
                 let e = &self.tree.n[id];
+                if e.film {
+                    crate::video::FRAME.with_borrow(|f| {
+                        if let Some(i) = f {
+                            c.draw_image_rect_with_sampling_options(i, None, Rect::from_wh(ew, eh), SamplingOptions::new(FilterMode::Linear, MipmapMode::None), &Paint::default());
+                        }
+                    })
+                }
                 if e.wheel {
                     wheel(c, ew, eh)
                 }

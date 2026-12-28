@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 import { recitedFar, reciteFar } from "../quran/audio";
 
+/** The pages it has. (Live TV once it says that it can play one: nest-video.) */
 export const NESTED = ["home", "prayer", "apps", "news", "quran", "settings", "search"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const api = {
@@ -27,6 +28,8 @@ export const nestWanted = (settings) => settings.experimental?.falcon ?? (settin
 export const nestOn = (settings) => !isAndroid() && canNest() && nestWanted(settings) && nestOk();
 /** Switched on or off: YousufOS starts again in the version that was chosen, once the settings are saved. */
 export const nestAgain = () => setTimeout(() => (isAndroid() ? android().restart() : invoke("nest_restart").catch(() => {})), 1500);
+/** Its window in front of a new one, with the keys. */
+export const nestRaise = () => setTimeout(() => send({ raise: true }), 1200);
 /** Draws again once the computer has answered. */
 export function useNestThere() {
   const [, set] = useState(0);
@@ -38,8 +41,8 @@ export function useNestThere() {
   return canNest();
 }
 
-/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; toast: a word along the bottom; quran: a verse to open ({ index, play }), onQuran: it's opened; info: what its settings show that only this version knows; onSet: a setting it changed; onDo: something it wants done, and what came of it. True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, toast, info, section, quran, onQuran, onAsk, onPage, onSection, onSet, onDo }) {
+/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; toast: a word along the bottom; quran: a verse to open ({ index, play }), onQuran: it's opened; onTv: it plays a channel, or stopped; info: what its settings show that only this version knows; onSet: a setting it changed; onDo: something it wants done, and what came of it. True while it's in front. */
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, info, section, quran, onQuran, onTv, onAsk, onPage, onSection, onSet, onDo }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -56,7 +59,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
   const calls = useRef({});
   const [sets, setSets] = useState(0); // how many of its changes are in the settings here
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage, onSection, onSet, onDo, onQuran, section, up };
+    calls.current = { onAsk, onPage, onSection, onSet, onDo, onQuran, onTv, section, up };
   });
   const told = useRef(""); // the page it said it's on
   const part = useRef(""); // the part of the settings it said it shows
@@ -73,6 +76,12 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
         calls.current.onSection(s);
       }),
       listen("nest-recite", recitedFar),
+      listen("nest-video", () => {
+        if (NESTED.includes("livetv")) return;
+        NESTED.push("livetv");
+        window.dispatchEvent(new Event("yos-nest"));
+      }),
+      listen("nest-tv", (on) => calls.current.onTv(on)),
       // (Typed on a phone.)
       listen("remote-text", (type) => calls.current.up && send({ type })),
       listen("nest-active", () => window.dispatchEvent(new Event("yos-active"))),
@@ -87,6 +96,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
       // (A computer: it stopped by itself. This version goes on.)
       listen("nest-gone", () => {
         pc.ok = false;
+        calls.current.onTv(false);
         window.dispatchEvent(new Event("yos-nest"));
       }),
     ];

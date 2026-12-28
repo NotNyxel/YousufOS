@@ -3,9 +3,10 @@ import { invoke, setAutostart, system } from "./platform";
 import { deviceVoices, speakDua } from "./dua-voice";
 import { backupName, makeBackup, readBackup } from "./backup";
 import { allChannels, matchChannels, quickChannels } from "./channels";
-import { nestAgain } from "./nest";
+import { nestAgain, nestRaise } from "./nest";
 import { notifyPhones } from "./notify";
 
+let pipUrl = "";
 /** Text that comes back is shown along the bottom. */
 export async function nestDo(what, args, { actions, settings, replace, t, ask }) {
   const [kind, name] = what.split(":");
@@ -28,6 +29,20 @@ export async function nestDo(what, args, { actions, settings, replace, t, ask })
         title: it.Type === "Episode" ? it.SeriesName : it.Name,
         sub: it.Type === "Episode" ? `${episodeCode(it)} · ${it.Name}` : String(it.ProductionYear || t(it.Type === "Series" ? "Shows" : it.Type === "MusicAlbum" ? "Music" : "Films")),
       }));
+    }
+    case "record": return void (await invoke("record_start", args));
+    // A channel in a small window over everything; once more: it's closed.
+    case "pip": {
+      if ((await invoke("pip_running")) && pipUrl === args.url) {
+        await invoke("pip_stop");
+        pipUrl = "";
+        return "closed";
+      }
+      const p = settings.pip || {};
+      await invoke("pip_start", { url: args.url, title: args.name, corner: p.corner || "br", size: p.size || 480, muted: !!p.muted, userAgent: args.ua || null, live: true });
+      pipUrl = args.url;
+      nestRaise();
+      return;
     }
     case "panel": return invoke("admin_info").catch(() => null);
     case "voices": return deviceVoices();

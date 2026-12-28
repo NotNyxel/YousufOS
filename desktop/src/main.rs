@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod el;
 mod homes;
+mod lists;
 mod look;
 mod nest;
 mod news;
@@ -18,6 +19,8 @@ mod store;
 mod style;
 mod text;
 mod times;
+mod tv;
+mod video;
 mod wall;
 mod weather;
 mod window;
@@ -36,7 +39,7 @@ use std::{
 };
 
 /// The pages that are here.
-const PAGES: [&str; 7] = ["home", "prayer", "quran", "apps", "news", "settings", "search"];
+const PAGES: [&str; 8] = ["home", "livetv", "prayer", "quran", "apps", "news", "settings", "search"];
 
 /// Everything on the screen, and what the keys do to it.
 pub struct Ui {
@@ -81,6 +84,14 @@ pub fn say(v: Value) {
 }
 
 impl Ui {
+    /// Tests: the lists it wants, at once.
+    fn lists_now(&mut self) {
+        self.ready();
+        let dir = self.app.o.dir.clone();
+        for f in std::mem::take(&mut self.app.tv.want) {
+            tv::came(self, f.go(&dir))
+        }
+    }
     /// wake: something has come that a page may show.
     fn new(o: store::Store, look: Look, wake: Arc<dyn Fn() + Send + Sync>) -> Ui {
         let (res, dir) = (o.res.clone(), o.dir.clone());
@@ -90,7 +101,7 @@ impl Ui {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
             photo: Default::default(), one: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
             section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}), seek: Default::default(),
-            part: "surahs".into(), recite: Default::default(), kept,
+            part: "surahs".into(), recite: Default::default(), kept, tv: Default::default(),
         };
         Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.clone()), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN, reciter: None, read_at: None }
     }
@@ -98,6 +109,9 @@ impl Ui {
         homes::bar(&self.app.o.str("layout"))
     }
     pub fn make(&mut self) {
+        if self.app.page == "livetv" && self.app.tv.play.is_none() {
+            tv::ready(&mut self.app)
+        }
         let tree = shell::build(&self.app, &self.look);
         self.nest.show(tree, &With { look: &self.look, fonts: &self.fonts, pics: &self.pics });
         self.dirty = false;
@@ -136,7 +150,7 @@ impl Ui {
         self.save(path, v);
         self.fresh()
     }
-    fn save(&mut self, path: &str, v: Value) {
+    pub fn save(&mut self, path: &str, v: Value) {
         self.sets += 1;
         self.app.o.set(path, v.clone());
         say(json!({ "nest-set": { "path": path, "value": v, "n": self.sets } }));
@@ -254,6 +268,7 @@ impl Ui {
                 self.app.seek = Default::default();
             }
             self.app.page = p.into();
+            tv::stop(self);
             if p == "quran" {
                 self.app.kept.refresh();
             }
@@ -272,6 +287,10 @@ impl Ui {
     /// The highlight onto the page; a page without buttons keeps it in the menu.
     fn inside(&mut self) {
         self.ready();
+        // (Live TV: onto the channels, if they're there already.)
+        if self.app.page == "livetv" && !self.app.tv.shown.is_empty() {
+            return self.into("tv:list");
+        }
         if !self.begin() {
             self.menu();
         }
@@ -290,9 +309,13 @@ impl Ui {
         self.inside();
         self.moved();
     }
+    /// It's here. (Live TV: when there's something to play it with.)
+    fn has(&self, page: &str) -> bool {
+        PAGES.contains(&page) && (page != "livetv" || !self.app.tv.none)
+    }
     pub fn go(&mut self, page: &str, section: &str) {
         self.peek = None;
-        if PAGES.contains(&page) {
+        if self.has(page) {
             self.section(section);
             self.page(page);
             self.close_menu();
@@ -312,11 +335,26 @@ impl Ui {
             Act::App(id) => say(json!({ "nest-go": { "app": id } })),
             Act::Read(url) => say(json!({ "nest-go": { "read": url } })),
             Act::Watch(i) => {
-                if let Some(c) = self.app.channels().get(i) {
-                    say(json!({ "nest-go": { "watch": c, "list": self.app.channels() } }))
-                }
+                let l = self.app.channels().into_iter().map(|c| std::sync::Arc::new(lists::Stream::of(c))).collect();
+                tv::play(self, l, i)
             }
         }
+    }
+    /// A key. False: it's nothing here.
+    pub fn key(&mut self, k: &str) -> bool {
+        if tv::key(self, k) {
+            return true;
+        }
+        match k {
+            "ArrowLeft" => self.arrow(0),
+            "ArrowUp" => self.arrow(1),
+            "ArrowRight" => self.arrow(2),
+            "ArrowDown" => self.arrow(3),
+            "Enter" => self.press(),
+            "Escape" | "GoBack" => self.back(),
+            _ => return false,
+        }
+        true
     }
     /// An arrow: 0 left, 1 up, 2 right, 3 down.
     pub fn arrow(&mut self, way: u8) {
@@ -371,6 +409,7 @@ impl Ui {
             }
         }
         self.quran_moved();
+        self.tv_moved();
         if self.app.page == "quran" && self.app.armed.as_ref().is_some_and(|a| a.0 != self.nest.at) {
             (self.app.armed, self.dirty) = (None, true);
         }
@@ -378,7 +417,7 @@ impl Ui {
     }
     /// Resting on an entry of the side menu shows its page.
     fn rested(&mut self) {
-        self.peek = self.nest.at.strip_prefix("menu:").filter(|p| PAGES.contains(p) && *p != self.app.page).map(|p| (p.into(), self.clock + 120.0));
+        self.peek = self.nest.at.strip_prefix("menu:").filter(|p| self.has(p) && *p != self.app.page).map(|p| (p.into(), self.clock + 120.0));
     }
     pub fn back(&mut self) {
         if !self.app.sheets.is_empty() {
@@ -387,6 +426,10 @@ impl Ui {
         if self.app.page == "settings" && !self.app.menu && !self.app.locked() && !self.nest.at.starts_with("sec:") {
             let to = if self.app.find.is_empty() { format!("sec:{}", self.app.section) } else { "sec:find".into() };
             self.highlight(&to);
+            return self.moved();
+        }
+        if self.app.page == "livetv" && !self.app.menu && self.nest.at.starts_with("ch:") {
+            self.into("tv:cats");
             return self.moved();
         }
         match (self.app.menu, self.app.page == "home") {
@@ -437,6 +480,7 @@ impl Ui {
         rows::late(self);
         search::late(self);
         let reading = self.quran_late();
+        let tv = self.tv_late();
         if self.look_at.is_some_and(|t| t <= clock) {
             self.look_at = None;
             (self.app.about, self.dirty) = (self.nest.at.clone(), true);
@@ -452,7 +496,7 @@ impl Ui {
             self.told = None;
             say(json!({ "nest-page": self.app.page }));
         }
-        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, self.app.seek.due[0], self.app.seek.due[1], reading, rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
+        [tv, self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, self.app.seek.due[0], self.app.seek.due[1], reading, rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
     }
     /// True while something moves.
     pub fn draw(&mut self, c: &skia_safe::Canvas, clock: f64) -> bool {
@@ -559,16 +603,19 @@ fn shots(mut ui: Ui, file: &str) {
         ui.dirty = true;
         for k in q["keys"].as_str().unwrap_or("").chars() {
             match k {
-                'l' => ui.arrow(0),
-                'u' => ui.arrow(1),
-                'r' => ui.arrow(2),
-                'd' => ui.arrow(3),
-                'o' => ui.press(),
-                'b' => ui.back(),
+                'l' => drop(ui.key("ArrowLeft")),
+                'u' => drop(ui.key("ArrowUp")),
+                'r' => drop(ui.key("ArrowRight")),
+                'd' => drop(ui.key("ArrowDown")),
+                'o' => drop(ui.key("Enter")),
+                'b' => drop(ui.key("Escape")),
+                'y' | 'x' => drop(ui.key(&k.to_string())),
+                'P' => drop(ui.key("PageDown")),
                 _ => {}
             }
             let c = ui.clock + 1000.0;
             ui.late(c);
+            ui.lists_now();
         }
         let made = t.elapsed();
         let mut s = skia_safe::surfaces::raster_n32_premul((1920, 1080)).unwrap();

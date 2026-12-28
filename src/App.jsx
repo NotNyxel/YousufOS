@@ -185,6 +185,8 @@ export default function App() {
   const [quranOpen, setQuranOpen] = useState(null);
   const recitation = useRecitation();
   // Something is playing (Live TV, a film, music): no screensaver or reminders.
+  // Falcon Mode plays it by itself (desktop/src/tv.rs).
+  const [falconTv, setFalconTv] = useState(false);
   const tvPlaying = liveTvPlaying || jfPlaying;
   const [gamePlaying, setGamePlaying] = useState(false);
   const [volume, setVolume] = useState(null);
@@ -1492,7 +1494,8 @@ export default function App() {
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
   const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
-    covered: !!(launching || volume || sleep || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || appOpen || tvPlaying)
+    // (While it plays a channel only what can't wait comes over it.)
+    covered: !!((!falconTv && (launching || volume || sleep || morning || reminder || updates || board || soonMatch || notes.length || tvPlaying)) || shared || screensaver || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || reporting || leavePin || setupOpen || adhan || intro || speeding || jellyfin || appOpen)
       || kidsOn || simpleOn || (shownPage !== "settings" && (!!settings.fun?.sky || wallSource === "custom"))
       || (!!ramadan && shownPage === "prayer")
       || (shownPage === "home" && (petOn
@@ -1504,6 +1507,10 @@ export default function App() {
       setPage(p);
     },
     onSection: setSection,
+    onTv: (on) => {
+      setFalconTv(on);
+      setTvPlaying(on);
+    },
     onSet: update,
     onDo: (what, args) => nestDo(what, args, { actions, settings, replace, t, ask: askTv }),
     onAsk: (w) => {
@@ -1539,7 +1546,7 @@ export default function App() {
         }}
       />
     ),
-    livetv: <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
+    livetv: nested ? null : <Page name="livetv" settings={settings} update={update} paused={!!adhan} onPlayingChange={setTvPlaying} kids={kidsOn} />,
     games: <Page name="games" settings={settings} update={update} paused={!!adhan} onPlayingChange={setGamePlaying} />,
     prayer: (
       <Page name="prayer"

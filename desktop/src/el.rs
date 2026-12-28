@@ -93,6 +93,8 @@ pub struct El {
     pub qr: String,
     /// Which page of the mushaf, and which verse of it is being recited.
     pub leaf: (usize, Option<usize>),
+    /// The moving picture goes here (video.rs).
+    pub film: bool,
     /// Left and right are its own.
     pub turns: bool,
     /// Goes by without end: seconds for half of its width.
@@ -155,7 +157,7 @@ impl Tree {
         let id = self.n.len();
         self.n.push(El {
             kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, among: None, bar: false, back: None, share: -1.0, glow: false, ltr: false, auto: false,
-            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), leaf: (0, None), turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
+            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), leaf: (0, None), film: false, turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
             least: f32::NAN, for_: (f32::NAN, f32::NAN), set: false, size: 0.0, weight: 400, lead: 1.5, lead_px: 0.0, track: 0.0, align: 0, upper: false, tab: false, quran: false, rtl: false,
         });
         if id != self.at {

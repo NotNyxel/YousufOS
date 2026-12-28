@@ -179,9 +179,12 @@ pub fn build(e: &mut Tree, a: &App, l: &Look) {
                 }))
             }
             if !chans.is_empty() {
-                part(e, &a.t("Live TV"), |e| e.boxed("grid grid-cols-2 gap-[0.7rem]", |e| for c in chans {
-                    let (x, g) = (c.clone(), text(c, "group"));
-                    hit(e, &text(c, "url"), "i:tv", logo(c), c["light"] == true, &text(c, "name"), &if g.is_empty() { g } else { a.t(&g) }, Act::run(move |_| crate::say(json!({ "nest-go": { "watch": x } }))))
+                part(e, &a.t("Live TV"), |e| e.boxed("grid grid-cols-2 gap-[0.7rem]", |e| for (i, c) in chans.iter().enumerate() {
+                    let g = text(c, "group");
+                    hit(e, &text(c, "url"), "i:tv", logo(c), c["light"] == true, &text(c, "name"), &if g.is_empty() { g } else { a.t(&g) }, Act::run(move |u| {
+                        let l = u.app.seek.channels.iter().map(|c| std::sync::Arc::new(crate::lists::Stream::of(c))).collect();
+                        crate::tv::play(u, l, i)
+                    }))
                 }))
             }
             if n >= 2 && apps.is_empty() && films.is_empty() && chans.is_empty() && s.done {

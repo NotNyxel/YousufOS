@@ -37,6 +37,9 @@ pub enum Msg {
     Weather(Option<weather::Today>),
     Wall(String, wall::Photo),
     Recite(crate::sound::State),
+    /// Something about the moving picture; lists of channels.
+    Film,
+    Lists(crate::tv::News),
 }
 /// How anything else says something to the window.
 pub type Tell = Box<dyn Fn(Msg) + Send + Sync>;
@@ -52,6 +55,9 @@ struct Gl {
 }
 struct Host {
     ui: Ui,
+    /// The player; None twice: there isn't one on this computer.
+    film: Option<Option<crate::video::Video>>,
+    awake: Option<crate::video::Awake>,
     gl: Option<Gl>,
     tell: EventLoopProxy<Msg>,
     begun: Instant,
@@ -101,7 +107,8 @@ pub fn run(mut ui: Ui, say_to: &std::sync::OnceLock<Tell>) {
         }
         let _ = t.send_event(Msg::Alone);
     });
-    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None, ctrl: false, window: false };
+    ui.app.tv.none = !crate::video::there();
+    let mut h = Host { ui, film: None, awake: None, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None, ctrl: false, window: false };
     let _ = ev.run_app(&mut h);
 }
 
@@ -140,6 +147,48 @@ fn open(ev: &ActiveEventLoop) -> Result<Gl, Box<dyn std::error::Error>> {
 }
 
 impl Host {
+    /// Plays what should be playing now; fetches the lists that are wanted.
+    fn film(&mut self) {
+        for f in std::mem::take(&mut self.ui.app.tv.want) {
+            let (dir, t) = (self.ui.app.o.dir.clone(), self.tell.clone());
+            std::thread::spawn(move || drop(t.send_event(Msg::Lists(f.go(&dir)))));
+        }
+        let want = self.ui.film();
+        let watching = want.is_some() && self.ui.app.tv.play.is_some();
+        if watching != self.awake.is_some() {
+            self.awake = watching.then(crate::video::Awake::new)
+        }
+        if want.is_none() && self.film.is_none() {
+            return;
+        }
+        let Some(g) = &self.gl else { return };
+        if self.film.is_none() {
+            let (d, t) = (g.context.display(), std::sync::Mutex::new(self.tell.clone()));
+            self.film = Some(crate::video::Video::new(Box::new(move |n| d.get_proc_address(n)), Box::new(move || drop(t.lock().unwrap().send_event(Msg::Film)))));
+        }
+        let Some(Some(v)) = &mut self.film else {
+            // The other version plays it.
+            self.ui.app.tv.none = true;
+            if let Some(p) = self.ui.app.tv.play.take() {
+                crate::tv::play(&mut self.ui, p.list, p.i)
+            }
+            self.ui.dirty = true;
+            return;
+        };
+        match want {
+            None => v.stop(),
+            Some(s) if s.url == v.now.url && v.how != crate::video::How::Failed || s == v.now => {
+                if s.silent != v.now.silent {
+                    v.set("mute", if s.silent { "yes" } else { "no" });
+                    v.now.silent = s.silent;
+                }
+                if self.ui.app.tv.how != v.how {
+                    (self.ui.app.tv.how, self.ui.dirty) = (v.how, true)
+                }
+            }
+            Some(s) => v.play(s),
+        }
+    }
     fn clock(&self) -> f64 {
         self.begun.elapsed().as_secs_f64() * 1000.0
     }
@@ -275,14 +324,8 @@ impl Host {
             return;
         }
         self.ui.here();
-        match k {
-            "ArrowLeft" => self.ui.arrow(0),
-            "ArrowUp" => self.ui.arrow(1),
-            "ArrowRight" => self.ui.arrow(2),
-            "ArrowDown" => self.ui.arrow(3),
-            "Enter" => self.ui.press(),
-            "Escape" | "GoBack" => self.ui.back(),
-            _ => say(json!({ "nest-key": k })),
+        if !self.ui.key(k) {
+            say(json!({ "nest-key": k }))
         }
         self.again();
     }
@@ -358,6 +401,16 @@ impl Host {
         if (self.ui.look.wide, self.ui.look.high) != (size.width as f32, size.height as f32) {
             self.ui.resize(size.width as f32, size.height as f32, g.window.scale_factor() as f32);
         }
+        self.ui.ready();
+        // The moving picture first; Skia is told that something else has used OpenGL.
+        let film = self.film.as_mut().and_then(|f| f.as_mut()).zip(self.ui.nest.film()).and_then(|(v, (w, h))| Some((v.picture(w, h)?, w, h)));
+        let film = film.and_then(|(id, w, h)| {
+            g.skia.reset(None);
+            let info = gpu::gl::TextureInfo { target: gl::TEXTURE_2D, id, format: gpu::gl::Format::RGBA8.into(), ..Default::default() };
+            let t = unsafe { gpu::backend_textures::make_gl((w, h), gpu::Mipmapped::No, info, "") };
+            gpu::images::borrow_texture_from(&mut g.skia, &t, SurfaceOrigin::TopLeft, skia_safe::ColorType::RGBA8888, skia_safe::AlphaType::Opaque, None)
+        });
+        crate::video::FRAME.set(film);
         let t = backend_render_targets::make_gl((size.width as i32, size.height as i32), g.samples, g.stencil, g.info);
         let Some(mut s) = surfaces::wrap_backend_render_target(&mut g.skia, &t, SurfaceOrigin::BottomLeft, skia_safe::ColorType::RGBA8888, None, None) else { return };
         // Only the news along the bottom going by: over a picture of everything else.
@@ -388,6 +441,10 @@ impl ApplicationHandler<Msg> for Host {
                 self.gl = Some(g);
                 self.tick(true);
                 say(json!({ "nest-ready": true }));
+                // What this can do.
+                if !self.ui.app.tv.none {
+                    say(json!({ "nest-video": true }))
+                }
             }
             Err(e) => {
                 // The other version goes on without it.
@@ -406,6 +463,17 @@ impl ApplicationHandler<Msg> for Host {
             }
             Msg::Weather(w) => self.ui.app.weather = w,
             Msg::Recite(s) => self.ui.recited(s),
+            Msg::Lists(n) => crate::tv::came(&mut self.ui, n),
+            Msg::Film => {
+                let Some(Some(v)) = &mut self.film else { return };
+                let new = v.look();
+                if v.how != self.ui.app.tv.how && v.how != crate::video::How::Nothing {
+                    (self.ui.app.tv.how, self.ui.app.tv.why, self.ui.dirty) = (v.how, v.why.clone(), true);
+                } else if !new {
+                    return;
+                }
+                return self.again();
+            }
             Msg::Wall(src, p) => {
                 let c = self.clock();
                 self.ui.wall.came(&src, p, c);
@@ -512,6 +580,7 @@ impl ApplicationHandler<Msg> for Host {
     fn about_to_wait(&mut self, ev: &ActiveEventLoop) {
         let clock = self.clock();
         let soon = self.ui.late(clock).into_iter().chain(self.hide).chain(self.above).fold(if self.ui.shown { clock + 1000.0 } else { clock + 60000.0 }, f64::min);
+        self.film();
         if self.ui.dirty && self.ui.shown {
             self.again()
         }
