@@ -6,6 +6,22 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.6.4 · 28 December 2026
+
+**On the TV**
+
+- What you were watching carries on by itself after the Adhan and the dua. Before, the channel closed and you were left at the Live TV list. The same for films (from where they were) and after reminders.
+- An update asks first: Update now, Later, or Skip this version. It only asks on a quiet home screen, never in the middle of something or shortly after the Adhan. Whoever likes updates to install by themselves can switch that on in Settings → Updates; it then waits until nobody has used the TV for ten minutes.
+- After an update YousufOS should open again, not another app that was used before it.
+- How long the dua after the Adhan stays can be chosen: Settings → Prayer & Adhan, from 5 seconds to 5 minutes, or until someone presses OK.
+- On the Qur'an page, Up from the list goes to the tab you're on instead of opening another one.
+
+**On a computer**
+
+- The Windows version comes with its own video player (mpv's library), so nothing has to be installed for Live TV. On Ubuntu it's installed along with YousufOS.
+- Falcon Mode: the Qur'an, Live TV and the cameras no longer need the web version. Live TV shows a small picture of the channel you're on.
+- A channel carries on after the Adhan here, too.
+
 ## 4.6.3 · 28 December 2026
 
 - The istighfar reminder goes through all its phrases. Whenever YousufOS had started again it began with the first one again, so that one came far more often than the others. Now it carries on with the next.
