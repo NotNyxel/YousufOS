@@ -4,8 +4,9 @@
 // this version, which has the rest; this says when they may be in front.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
+import { recitedFar, reciteFar } from "../quran/audio";
 
-export const NESTED = ["home", "prayer", "apps", "news", "settings", "search"];
+export const NESTED = ["home", "prayer", "apps", "news", "quran", "settings", "search"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const api = {
   nestShow: (page, menu, section) => send({ show: { page, menu, section } }), nestHide: (ms, left) => send({ hide: ms, left }), nestReady: () => send({ ready: true }),
@@ -37,8 +38,8 @@ export function useNestThere() {
   return canNest();
 }
 
-/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; toast: a word along the bottom; info: what its settings show that only this version knows; onSet: a setting it changed; onDo: something it wants done, and what came of it. True while it's in front. */
-export function useNest({ loaded, on, page, covered, settings, photo, family, toast, info, section, onAsk, onPage, onSection, onSet, onDo }) {
+/** loaded: the settings are known (until then it's left as it is); on: allowed at all; page; covered: something else is on the screen; photo: a wallpaper of one's own choice; family: what the board says now; toast: a word along the bottom; quran: a verse to open ({ index, play }), onQuran: it's opened; info: what its settings show that only this version knows; onSet: a setting it changed; onDo: something it wants done, and what came of it. True while it's in front. */
+export function useNest({ loaded, on, page, covered, settings, photo, family, toast, info, section, quran, onQuran, onAsk, onPage, onSection, onSet, onDo }) {
   const can = useNestThere();
   // Windows that open by themselves (update help…) hang straight on the body.
   const [window_, setWindow] = useState(false);
@@ -55,7 +56,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
   const calls = useRef({});
   const [sets, setSets] = useState(0); // how many of its changes are in the settings here
   useLayoutEffect(() => {
-    calls.current = { onAsk, onPage, onSection, onSet, onDo, section, up };
+    calls.current = { onAsk, onPage, onSection, onSet, onDo, onQuran, section, up };
   });
   const told = useRef(""); // the page it said it's on
   const part = useRef(""); // the part of the settings it said it shows
@@ -71,6 +72,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
         part.current = s;
         calls.current.onSection(s);
       }),
+      listen("nest-recite", recitedFar),
       // (Typed on a phone.)
       listen("remote-text", (type) => calls.current.up && send({ type })),
       listen("nest-active", () => window.dispatchEvent(new Event("yos-active"))),
@@ -121,6 +123,16 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
     was.current = up;
      
   }, [can, loaded, up, page]);
+  // Whoever recites is there, even while this version is in front.
+  useEffect(() => {
+    if (!can || !loaded || isAndroid()) return;
+    reciteFar(on ? (recite) => send({ recite }) : null);
+  }, [can, loaded, on]);
+  useEffect(() => {
+    if (!can || !up || page !== "quran" || !quran) return;
+    send({ quran: { index: quran.index ?? 0, play: !!quran.play } });
+    calls.current.onQuran();
+  }, [can, up, page, quran]);
   // Another part of the settings was asked for here (a phone, a message).
   useEffect(() => {
     if (can && up && page === "settings" && was.current && section !== part.current) api.nestShow(page, false, section);

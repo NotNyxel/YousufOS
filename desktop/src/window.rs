@@ -36,7 +36,10 @@ pub enum Msg {
     News(news::All),
     Weather(Option<weather::Today>),
     Wall(String, wall::Photo),
+    Recite(crate::sound::State),
 }
+/// How anything else says something to the window.
+pub type Tell = Box<dyn Fn(Msg) + Send + Sync>;
 struct Gl {
     // (In this order: what's drawn with goes before what it needs.)
     skia: DirectContext,
@@ -69,7 +72,7 @@ struct Host {
     window: bool,
 }
 
-pub fn run(ui: Ui) {
+pub fn run(mut ui: Ui, say_to: &std::sync::OnceLock<Tell>) {
     let ev = match EventLoop::<Msg>::with_user_event().build() {
         Ok(e) => e,
         Err(e) => {
@@ -78,6 +81,10 @@ pub fn run(ui: Ui) {
         }
     };
     let tell = ev.create_proxy();
+    let t = std::sync::Mutex::new(tell.clone());
+    let _ = say_to.set(Box::new(move |m| drop(t.lock().unwrap().send_event(m))));
+    let t = tell.clone();
+    ui.reciter = Some(crate::quran::begin(&ui.app.o, move |s| drop(t.send_event(Msg::Recite(s)))));
     let t = tell.clone();
     ui.pics.on_wake(Box::new(move || {
         let t = t.clone();
@@ -234,6 +241,14 @@ impl Host {
                     self.window = v == true;
                     self.size();
                 }
+                // Something of the Qur'an to open here, or to recite.
+                "quran" => {
+                    if std::mem::take(&mut self.ui.left) || self.ui.app.page != "quran" {
+                        self.ui.show("quran", "", false);
+                    }
+                    self.ui.read(v["index"].as_u64().unwrap_or(0) as usize, v["play"] == true);
+                }
+                "recite" => self.ui.far(v),
                 "left" => self.ui.left |= v == true,
                 "photo" => {
                     self.ui.wall.photo(v);
@@ -390,6 +405,7 @@ impl ApplicationHandler<Msg> for Host {
                 (self.ui.app.news, self.ui.app.news_loading) = (n, false);
             }
             Msg::Weather(w) => self.ui.app.weather = w,
+            Msg::Recite(s) => self.ui.recited(s),
             Msg::Wall(src, p) => {
                 let c = self.clock();
                 self.ui.wall.came(&src, p, c);

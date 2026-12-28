@@ -1,5 +1,6 @@
 //! The settings' lines (what one says and what the remote does to it), and the windows that open over a page: more lines, a PIN, typing, the countries.
 use crate::{
+    quran,
     el::{Act, Back, Tree},
     look::{Grad, Look},
     shell::App,
@@ -249,8 +250,34 @@ pub fn draw(e: &mut Tree, a: &App, l: &Look, rows: Vec<Row>, id: &str) {
 
 // ------------------------------------------------------------------ windows
 type Fill = Rc<dyn Fn(&mut Rows)>;
+/// A line of a short list, and what it does.
+pub struct Item {
+    icon: &'static str,
+    label: String,
+    hint: String,
+    on: bool,
+    act: Rc<dyn Fn(&mut Ui)>,
+}
+impl Item {
+    pub fn new(icon: &'static str, label: String, act: impl Fn(&mut Ui) + 'static) -> Item {
+        Item { icon, label, hint: String::new(), on: false, act: Rc::new(act) }
+    }
+    pub fn hint(mut self, s: String) -> Item {
+        self.hint = s;
+        self
+    }
+    pub fn on(mut self, on: bool) -> Item {
+        self.on = on;
+        self
+    }
+}
 /// Something over the page that has the keys until it's closed.
 pub enum Sheet {
+    /// A short list: what can be done with something, or one of them to choose.
+    Menu { title: String, items: Rc<dyn Fn(&App) -> Vec<Item>> },
+    /// The Qur'an, open; and what a verse of it means.
+    Read(quran::Reader),
+    Tafsir(usize),
     Lines { title: String, hint: String, done: String, fill: Fill },
     Pin { title: String, hint: String, pin: String, wrong: Option<f64>, check: Rc<dyn Fn(&mut Ui, &str) -> bool> },
     Type { title: String, hint: String, s: String, all: bool, web: bool, port: String, secret: bool, seen: bool, shift: bool, signs: bool, arabic: bool, real: bool, save_as: String, save: Rc<dyn Fn(&mut Ui, String)> },
@@ -432,10 +459,38 @@ pub fn late(u: &mut Ui) {
 
 impl Over {
     pub fn build(&self, e: &mut Tree, a: &App, l: &Look) {
+        if let Sheet::Read(r) = &self.sheet {
+            return r.build(e, a, l);
+        }
         let id = format!("sheet{}", self.id);
         e.boxed("fixed inset-0 z-[70] flex items-center justify-center bg-black/65", |e| {
             e.me().modal = true;
             match &self.sheet {
+                Sheet::Read(_) => {}
+                Sheet::Tafsir(i) => quran::tafsir(e, a, *i),
+                Sheet::Menu { title, items } => e.boxed("glass-strong flex max-h-[80vh] w-[34rem] flex-col rounded-[1.6rem] p-[1.6rem] shadow-2xl", |e| {
+                    e.text(title, "mb-[1rem] px-[0.4rem] text-[1.3rem] font-bold");
+                    e.boxed("min-h-0 flex-1 overflow-y-auto", |e| {
+                        e.me().key = id.clone();
+                        for (i, x) in items(a).into_iter().enumerate() {
+                            e.button(&format!("{id}:{i}"), if x.icon.is_empty() { "focus-row mb-[0.35rem] flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.8rem] text-start text-[1.1rem] font-semibold" } else { "focus-row mb-[0.4rem] flex w-full items-center gap-[1rem] rounded-[1rem] px-[1.2rem] py-[0.85rem] text-start text-[1.15rem] font-semibold" }, Act::Run(x.act), |e| {
+                                e.me().first = x.on;
+                                if !x.icon.is_empty() {
+                                    e.icon(x.icon, "h-[1.3rem] w-[1.3rem] shrink-0 text-accent");
+                                }
+                                e.boxed("min-w-0 flex-1", |e| {
+                                    e.text(&x.label, "truncate");
+                                    if !x.hint.is_empty() {
+                                        e.text(&x.hint, "truncate text-[0.9rem] font-normal opacity-60");
+                                    }
+                                });
+                                if x.on {
+                                    e.boxed("h-[0.7rem] w-[0.7rem] shrink-0 rounded-full bg-accent", |_| {})
+                                }
+                            })
+                        }
+                    });
+                }),
                 Sheet::Lines { title, hint, done, fill } => e.boxed("glass-strong flex max-h-[88vh] w-[56rem] flex-col rounded-[1.8rem] p-[1.6rem] shadow-2xl", |e| {
                     if !title.is_empty() {
                         e.text(title, "px-[0.6rem] text-[1.7rem] font-bold");

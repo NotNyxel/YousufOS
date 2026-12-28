@@ -95,6 +95,7 @@ function Quran({ settings, update, open, onOpened }) {
           <button
             key={x.id}
             data-nav
+            data-nav-tab={tab === x.id}
             onFocus={() => setTab(x.id)}
             onClick={() => setTab(x.id)}
             className={`focus-row rounded-full px-[1.4rem] py-[0.6rem] text-[1.1rem] font-semibold ${tab === x.id ? "bg-accent text-on-accent" : "glass text-ink-dim"}`}

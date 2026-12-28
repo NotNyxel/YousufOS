@@ -8,10 +8,12 @@ mod look;
 mod nest;
 mod news;
 mod pics;
+mod quran;
 mod rows;
 mod search;
 mod settings;
 mod shell;
+mod sound;
 mod store;
 mod style;
 mod text;
@@ -26,10 +28,15 @@ use look::Look;
 use nest::{Nest, Went};
 use serde_json::{json, Value};
 use shell::App;
-use std::{collections::HashMap, io::Write, path::PathBuf};
+use std::{
+    collections::HashMap,
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+};
 
 /// The pages that are here.
-const PAGES: [&str; 6] = ["home", "prayer", "apps", "news", "settings", "search"];
+const PAGES: [&str; 7] = ["home", "prayer", "quran", "apps", "news", "settings", "search"];
 
 /// Everything on the screen, and what the keys do to it.
 pub struct Ui {
@@ -61,6 +68,9 @@ pub struct Ui {
     learn: Option<f64>,
     /// Someone was here: the other version is told now and then.
     active: f64,
+    /// Whoever recites; and where reading stopped, until it's saved.
+    reciter: Option<std::sync::mpsc::Sender<sound::Do>>,
+    read_at: Option<(usize, f64)>,
 }
 type Then = Box<dyn FnOnce(&mut Ui, Value)>;
 
@@ -71,15 +81,18 @@ pub fn say(v: Value) {
 }
 
 impl Ui {
-    fn new(o: store::Store, look: Look) -> Ui {
+    /// wake: something has come that a page may show.
+    fn new(o: store::Store, look: Look, wake: Arc<dyn Fn() + Send + Sync>) -> Ui {
         let (res, dir) = (o.res.clone(), o.dir.clone());
+        let kept = quran::Kept::new(quran::dir(&o), wake);
         let now = Local::now();
         let app = App {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
             photo: Default::default(), one: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
             section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}), seek: Default::default(),
+            part: "surahs".into(), recite: Default::default(), kept,
         };
-        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.join("fonts")), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN }
+        Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.clone()), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN, reciter: None, read_at: None }
     }
     fn bar(&self) -> &'static str {
         homes::bar(&self.app.o.str("layout"))
@@ -105,8 +118,12 @@ impl Ui {
         if n.is_some_and(|n| n < self.sets) {
             return;
         }
+        let was = std::mem::take(&mut self.app.o.all);
         self.app.o.put(v);
-        self.fresh()
+        // (Mostly it only says again what was changed here.)
+        if was != self.app.o.all {
+            self.fresh()
+        }
     }
     /// Settings changed: everything as they say.
     fn fresh(&mut self) {
@@ -116,9 +133,12 @@ impl Ui {
     }
     /// One setting, changed here: it shows at once, and the other version saves it.
     pub fn put(&mut self, path: &str, v: Value) {
+        self.save(path, v);
+        self.fresh()
+    }
+    fn save(&mut self, path: &str, v: Value) {
         self.sets += 1;
         self.app.o.set(path, v.clone());
-        self.fresh();
         say(json!({ "nest-set": { "path": path, "value": v, "n": self.sets } }));
     }
     /// The other version does something; then: with what came of it.
@@ -234,6 +254,9 @@ impl Ui {
                 self.app.seek = Default::default();
             }
             self.app.page = p.into();
+            if p == "quran" {
+                self.app.kept.refresh();
+            }
             self.nest.top();
             self.told = Some(self.clock + 700.0);
         }
@@ -267,7 +290,7 @@ impl Ui {
         self.inside();
         self.moved();
     }
-    fn go(&mut self, page: &str, section: &str) {
+    pub fn go(&mut self, page: &str, section: &str) {
         self.peek = None;
         if PAGES.contains(&page) {
             self.section(section);
@@ -347,6 +370,10 @@ impl Ui {
                 (self.app.armed, self.dirty) = (None, true);
             }
         }
+        self.quran_moved();
+        if self.app.page == "quran" && self.app.armed.as_ref().is_some_and(|a| a.0 != self.nest.at) {
+            (self.app.armed, self.dirty) = (None, true);
+        }
         self.look_at = (self.app.about != self.nest.at && self.app.page == "home" && self.app.o.str("layout") == "discover").then_some(self.clock + 110.0);
     }
     /// Resting on an entry of the side menu shows its page.
@@ -382,6 +409,7 @@ impl Ui {
                 self.make();
             }
             self.highlight(&key);
+            self.moved();
             self.rested();
         }
         true
@@ -408,6 +436,7 @@ impl Ui {
         }
         rows::late(self);
         search::late(self);
+        let reading = self.quran_late();
         if self.look_at.is_some_and(|t| t <= clock) {
             self.look_at = None;
             (self.app.about, self.dirty) = (self.nest.at.clone(), true);
@@ -423,7 +452,7 @@ impl Ui {
             self.told = None;
             say(json!({ "nest-page": self.app.page }));
         }
-        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, self.app.seek.due[0], self.app.seek.due[1], rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
+        [self.peek.as_ref().map(|x| x.1), self.told, self.look_at, self.learn, self.app.seek.due[0], self.app.seek.due[1], reading, rows::due(self), self.part_at.as_ref().map(|x| x.1), self.app.armed.as_ref().map(|x| x.1), self.app.toast.as_ref().map(|x| x.1)].into_iter().flatten().reduce(f64::min)
     }
     /// True while something moves.
     pub fn draw(&mut self, c: &skia_safe::Canvas, clock: f64) -> bool {
@@ -470,14 +499,16 @@ fn main() {
         }
     };
     let look = Look::new(&o, 1920.0, 1080.0, 1.0);
-    let ui = Ui::new(o, look);
+    let tell: Arc<OnceLock<window::Tell>> = Arc::default();
+    let t = tell.clone();
+    let ui = Ui::new(o, look, Arc::new(move || if let Some(t) = t.get() { t(window::Msg::Wake) }));
     if let Some(f) = arg("--check") {
         return check(&ui, &f);
     }
     if let Some(f) = arg("--shots") {
         return shots(ui, &f);
     }
-    window::run(ui);
+    window::run(ui, &tell);
 }
 
 /// Tests: prayer times against the web version's.
@@ -521,9 +552,11 @@ fn shots(mut ui: Ui, file: &str) {
         let t = std::time::Instant::now();
         ui.app.info = q["info"].clone();
         ui.close_all();
-        (ui.app.page, ui.app.toast) = (String::new(), None);
+        (ui.app.page, ui.app.toast, ui.app.part) = (String::new(), None, "surahs".into());
         ui.app.section = "appearance".into();
         ui.show(q["page"].as_str().unwrap_or("home"), q["section"].as_str().unwrap_or(""), q["menu"] == true);
+        ui.app.recite = sound::State { active: q["recite"].is_u64(), playing: true, index: q["recite"].as_u64().unwrap_or(0) as usize, who: "ar.husary".into(), times: 1, ..Default::default() };
+        ui.dirty = true;
         for k in q["keys"].as_str().unwrap_or("").chars() {
             match k {
                 'l' => ui.arrow(0),

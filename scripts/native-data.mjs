@@ -78,6 +78,13 @@ const dates = Object.fromEntries(LANGUAGES.map(({ code, locale }) => {
   return [code, out];
 }));
 
+// What the languages of the Qur'an's translations are called in each language (for Rust, too).
+const TONGUES = "am ar az ba ber bg bm bn bs cs da de dv en es fa fi fr gu ha he hi hr hu id it ja ka kk km kn ko ku ky lt ml mr ms my ne nl no om pl ps pt ro ru rw sd si sk so sq sv sw ta te tg th tl tr tt ug uk ur uz vi yo zh".split(" ");
+const tongues = Object.fromEntries(LANGUAGES.map(({ code, locale }) => {
+  const f = new Intl.DisplayNames([locale || code], { type: "language" });
+  return [code, Object.fromEntries(TONGUES.map((c) => [c, f.of(c)]))];
+}));
+
 const wall = WALLPAPERS.map((w) => ({ src: `pics/${w.url.split("/").pop()}`, category: w.category, title: w.title, night: w.night }));
 const { effects, ...defaults } = DEFAULTS;
 // Which part of the world a country is in, for the channel lists.
@@ -87,7 +94,7 @@ writeFileSync(`${OUT}/data.json`, JSON.stringify({ hijri, dates, themes: THEMES,
   layouts: lay.LAYOUTS.map((l) => ({ id: l.id, label: l.label, hint: l.hint, draw: draw.DRAW[l.id].map(([x, y, w, h, c, r]) => [x, y, w, h, /accent/.test(c) ? "accent" : /ink-rgb/.test(c) ? `ink/${Math.round(+/\/ ([\d.]+)/.exec(c)[1] * 100)}` : c, r]) })),
   uiFonts: Object.entries(fonts.UI_FONTS).map(([k, f]) => [k, f.label]), arabicFonts: Object.entries(fonts.ARABIC_FONTS).map(([k, f]) => [k, f.label]), ambient: amb.AMBIENT.map((a) => [a.id, a.label]),
   methods: Object.entries(pr.METHODS).map(([k, m]) => [k, m.label]), collections: COLLECTIONS.map((c) => [c.value, c.label]), noteTexts: notes.NOTE_TEXTS, duaVoices: dv.BUILTIN_VOICES.map((v) => [v.id, v.label]),
-  reciters: rec.RECITERS, teamNames: mat.AR,
+  tongues, reciters: rec.RECITERS, teamNames: mat.AR,
   ramadan: { iftar: rmd.IFTAR_DUA, qadr: rmd.QADR_DUA, suhoor: rmd.SUHOOR_HADITH },
   photoCountries: Object.entries(JSON.parse(readFileSync("src/data/world-wallpapers.json", "utf8"))).filter(([, l]) => l.length).map(([c]) => c), countries: loc.COUNTRIES }));
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(shapes));

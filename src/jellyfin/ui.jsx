@@ -145,6 +145,7 @@ export function Pill({ active, children, onClick, isDefault, onFocus, className 
     <button
       data-nav
       data-nav-default={isDefault || undefined}
+      data-nav-tab={onFocus ? !!active : undefined}
       onClick={onClick}
       onFocus={onFocus}
       className={`shrink-0 rounded-full px-[1.25rem] py-[0.55rem] text-[1.05rem] font-semibold transition-colors focus:scale-[1.06] focus:bg-white focus:text-black ${

@@ -20,6 +20,18 @@ export const subscribe = (f) => {
 export const getState = () => state;
 export const useRecitation = () => useSyncExternalStore(subscribe, getState);
 
+// ---- Falcon Mode on a computer: it's recited over there (desktop/src/sound.rs) -----
+let far = null;
+/** send: takes what's to be done there, or null once this version recites again. */
+export function reciteFar(send) {
+  if (!!far === !!send) return;
+  stop();
+  far = send;
+  set({ ...IDLE });
+}
+/** How it is over there now. */
+export const recitedFar = (s) => far && set({ ...IDLE, ...s });
+
 // ---- downloaded verses ------------------------------------------------------
 let dir = "";
 const have = new Map(); // reciter -> Set of verse numbers (1–6236)
@@ -105,6 +117,7 @@ function onEnded() {
 
 // from / to: global verse indexes (0–6235), inclusive.
 export async function play({ from, to = from, at = from, reciter, repeat = 1, loopRange = false }) {
+  if (far) return far({ do: "play", from, to, at, reciter, repeat, loopRange });
   const q = await loadQuran();
   basmalaBefore = new Set(q.surahs.filter((s) => s.n !== 1 && s.n !== 9).map((s) => s.start));
   await refreshDownloads(reciter);
@@ -113,15 +126,18 @@ export async function play({ from, to = from, at = from, reciter, repeat = 1, lo
   load(at);
 }
 export function pause() {
+  if (far) return far({ do: "pause" });
   audio?.pause();
 }
 export function resume() {
   if (!state.active) return;
+  if (far) return state.playing ? undefined : far({ do: "toggle" });
   if (state.error) return load(state.index);
   audio?.play().catch(() => {});
 }
-export const toggle = () => (state.playing ? pause() : resume());
+export const toggle = () => (far ? far({ do: "toggle" }) : state.playing ? pause() : resume());
 export function stop() {
+  if (far) return far({ do: "stop" });
   loadSeq++;
   if (audio) {
     audio.pause();
@@ -132,6 +148,7 @@ export function stop() {
 }
 export function step(delta) {
   if (!state.active) return;
+  if (far) return far({ do: "step", by: delta });
   const i = Math.min(state.to, Math.max(state.from, state.index + delta));
   played = 0;
   load(i);

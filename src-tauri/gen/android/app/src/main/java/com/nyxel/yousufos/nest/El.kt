@@ -13,7 +13,7 @@ class El(val kind: Int, val names: String) {
   var words = ""; var auto = false; var src = ""
   /** A button: its name (the highlight finds it again by it when the page is made anew) and what it does. */
   var key = ""; var act: (() -> Unit)? = null; var hold: (() -> Unit)? = null; var onFocus: (() -> Unit)? = null; var onKey: ((Int) -> Boolean)? = null
-  var first = false; var trap = ""; var line = ""; var enter = ""; var top = false; var bar = false; var row = false; var snap = false
+  var first = false; /** One of a row of tabs; true: the chosen one. Coming from elsewhere starts at that. */ var among: Boolean? = null; var trap = ""; var line = ""; var enter = ""; var top = false; var bar = false; var row = false; var snap = false
   /** What the names can't say. */
   var paint: ((android.graphics.Canvas, Float, Float) -> Unit)? = null
   var back: Any? = null; var share = -1f; var glow: Shade? = null; var ltr = false; var gone = 1f; var wish = 0

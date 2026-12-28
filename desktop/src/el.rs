@@ -33,6 +33,8 @@ pub enum Kind {
     Words,
     Icon,
     Picture,
+    /// A page of the mushaf.
+    Leaf,
 }
 #[derive(Clone)]
 pub enum Back {
@@ -51,6 +53,8 @@ pub struct El {
     pub key: String,
     pub act: Option<Act>,
     pub first: bool,
+    /// One of a row of tabs; true: the chosen one. Coming from elsewhere starts at that.
+    pub among: Option<bool>,
     pub bar: bool,
     pub back: Option<Back>,
     /// An icon's lines.
@@ -87,6 +91,8 @@ pub struct El {
     /// A circle of all colours; a code for phones.
     pub wheel: bool,
     pub qr: String,
+    /// Which page of the mushaf, and which verse of it is being recited.
+    pub leaf: (usize, Option<usize>),
     /// Left and right are its own.
     pub turns: bool,
     /// Goes by without end: seconds for half of its width.
@@ -148,8 +154,8 @@ impl Tree {
     fn add(&mut self, kind: Kind, names: &str, s: &str) -> &mut El {
         let id = self.n.len();
         self.n.push(El {
-            kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, bar: false, back: None, share: -1.0, glow: false, ltr: false, auto: false,
-            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
+            kind, names: names.into(), over: Some(self.at), kids: vec![], s: s.into(), key: String::new(), act: None, first: false, among: None, bar: false, back: None, share: -1.0, glow: false, ltr: false, auto: false,
+            gone: 1.0, wish: 0, shows_for: String::new(), lit_by: String::new(), pivot: 0.5, area: None, line: String::new(), top: false, row: false, snap: false, mark: None, bold: false, modal: false, trap: String::new(), enter: String::new(), on_key: None, wheel: false, qr: String::new(), leaf: (0, None), turns: false, slide: 0.0, late: false, st: Rc::default(), x: 0.0, y: 0.0, w: 0.0, h: 0.0, in_w: 0.0, in_h: 0.0, fix: (0.0, 0.0), full: f32::NAN,
             least: f32::NAN, for_: (f32::NAN, f32::NAN), set: false, size: 0.0, weight: 400, lead: 1.5, lead_px: 0.0, track: 0.0, align: 0, upper: false, tab: false, quran: false, rtl: false,
         });
         if id != self.at {
@@ -185,6 +191,9 @@ impl Tree {
     }
     pub fn text(&mut self, s: &str, names: &str) -> &mut El {
         self.add(Kind::Words, names, s)
+    }
+    pub fn leaf(&mut self, n: usize, lit: Option<usize>, names: &str) {
+        self.add(Kind::Leaf, names, "").leaf = (n, lit)
     }
     pub fn icon(&mut self, s: &str, names: &str) -> &mut El {
         self.add(Kind::Icon, names, s)
@@ -357,6 +366,7 @@ impl Tree {
             match self.n[id].kind {
                 Kind::Words => self.words(id, w, f32::INFINITY).max_intrinsic_width() + pad_x(&s),
                 Kind::Icon => 1.5 * w.look.rem,
+                Kind::Leaf => pad_x(&s),
                 Kind::Picture => {
                     let h = or(high, || of(s.max_h, f32::NAN));
                     w.pics.size(&self.n[id].s).map_or(0.0, |(a, b)| if h.is_nan() { a * w.look.px } else { h * a / b })
@@ -452,6 +462,7 @@ impl Tree {
                     }
                 }
                 Kind::Icon => or(ih, || iw),
+                Kind::Leaf => w.fonts.leaf(self.n[id].leaf.0, &self.pen(id, w.look), iw, w.look).map_or(0.0, |l| l.high),
                 Kind::Picture => or(ih, || w.pics.size(&self.n[id].s).map_or(0.0, |(a, b)| iw * b / a.max(1.0))),
                 Kind::Box => self.kids(id, iw, ih, w),
             };

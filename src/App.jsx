@@ -1490,14 +1490,14 @@ export default function App() {
   const [updatePhase, updateLatest] = [useUpdatePart("phase"), useUpdatePart("latest")];
   const Nav = layout.nav === "top" ? TopNav : Sidebar;
   // Falcon Mode: its own pages in front, unless something is on top of them or this page has more to say than they can yet.
-  useNest({
+  const nested = useNest({
     loaded, on: loaded && nestOn(settings), page: shownPage, settings,
     covered: !!(launching || volume || sleep || shared || morning || screensaver || reminder || doorbell || pcHelp || sleepMenu || sleepDark || lockReason || kidsPin || updates || board || soonMatch || reporting || leavePin || setupOpen || notes.length || adhan || intro || speeding || jellyfin || appOpen || tvPlaying)
-      || kidsOn || simpleOn || recitation.active || (shownPage !== "settings" && (!!settings.fun?.sky || wallSource === "custom"))
+      || kidsOn || simpleOn || (shownPage !== "settings" && (!!settings.fun?.sky || wallSource === "custom"))
       || (!!ramadan && shownPage === "prayer")
       || (shownPage === "home" && (petOn
         || (["classic", "cinema", "discover"].includes(layout.id) && settings.jellyfin?.homeRow !== false && settings.jellyfin?.native !== false && !!settings.jellyfin?.auth))),
-    photo: wallSource === "builtin" || wallSource === "custom" ? null : wallpaper, family: family.items, toast, section,
+    photo: wallSource === "builtin" || wallSource === "custom" ? null : wallpaper, family: family.items, toast, section, quran: quranOpen, onQuran: () => setQuranOpen(null),
     info: { version: __APP_VERSION__, fresh: updatePhase === "available", latest: updateLatest, proxy: liveProxy.active ? settings.iptv.proxy?.url || "" : "", images: custom.length },
     onPage: (p) => {
       pendingFocus.current = null;
@@ -1553,7 +1553,7 @@ export default function App() {
         }}
       />
     ),
-    quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={quranOpen} onOpened={() => setQuranOpen(null)} />,
+    quran: <Page name="quran" key={quranOpen ? "open" : "index"} settings={settings} update={update} open={nested ? null : quranOpen} onOpened={() => setQuranOpen(null)} />,
     news: <Page name="news" settings={settings} onOpen={onLaunch} />,
     cameras: <Page name="cameras" settings={settings} go={go} />,
     settings: locked && !unlocked ? <SettingsLocked pin={lock.pin} onOpen={() => {

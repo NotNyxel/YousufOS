@@ -215,6 +215,10 @@ impl Nest {
         if p.is_some() && p != part(cur) {
             return self.buttons.iter().copied().find(|&b| n[b].first && part(b) == p).or(Some(best));
         }
+        // Into a row of tabs: the chosen one (the nearest would open another page).
+        if n[best].among.is_some() && n[best].over != n[cur].over {
+            return self.buttons.iter().copied().find(|&b| n[b].among == Some(true) && n[b].over == n[best].over).or(Some(best));
+        }
         Some(best)
     }
     /// The first button of a part ("enter").
@@ -499,6 +503,12 @@ impl Nest {
                     }
                     c.draw_image_rect_with_sampling_options(i, None, d, SMOOTH, &p);
                     c.restore();
+                }
+            }
+            Kind::Leaf => {
+                let (n, lit) = self.tree.n[id].leaf;
+                if let Some(p) = w.fonts.leaf(n, &self.tree.pen(id, l), ew - s.p[0] - s.p[2], l) {
+                    p.draw(c, lit, l)
                 }
             }
             Kind::Box => {

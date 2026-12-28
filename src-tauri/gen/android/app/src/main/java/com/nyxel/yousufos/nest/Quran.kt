@@ -167,7 +167,7 @@ object QuranPage {
         }
       }
       box("mt-[1.6rem] flex items-center gap-[0.8rem]") {
-        for ((id, l) in TABS) button("tab:$id", "focus-row rounded-full px-[1.4rem] py-[0.6rem] text-[1.1rem] font-semibold ${if (part == id) "bg-accent text-on-accent" else "glass text-ink-dim"}", { to(a, id) }) { onFocus = { to(a, id) }; text(t(l), "whitespace-nowrap") }
+        for ((id, l) in TABS) button("tab:$id", "focus-row rounded-full px-[1.4rem] py-[0.6rem] text-[1.1rem] font-semibold ${if (part == id) "bg-accent text-on-accent" else "glass text-ink-dim"}", { to(a, id) }) { among = part == id; onFocus = { to(a, id) }; text(t(l), "whitespace-nowrap") }
         val have = a.kept.audio[r.id]?.first ?: 0
         if (have < Book.TOTAL && part != "downloads") button("offline", "focus-row ms-auto flex items-center gap-[0.6rem] rounded-full px-[1.2rem] py-[0.6rem] text-[1rem] text-ink-dim", { to(a, "downloads"); a.focus("tab:downloads") }) { icon("i:wifi-off", "h-[1.2rem] w-[1.2rem] text-accent"); text(t("Download {name} to listen without internet", "name" to if (ar) r.ar else r.en), "whitespace-nowrap") }
       }

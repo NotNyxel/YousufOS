@@ -120,6 +120,9 @@ function lead(dir, cur, items = candidates()) {
       const first = panel.querySelector("[data-nav-default]") || panel.querySelector("[data-nav]");
       if (first) return first;
     }
+    // Into a row of tabs: the chosen one (the nearest would open another page).
+    const tabs = best.el.parentElement;
+    if (best.el.dataset.navTab !== undefined && !tabs.contains(cur)) return tabs.querySelector(":scope > [data-nav-tab='true']") || best.el;
     return best.el;
   }
   // Nothing further up: the menu along the top.

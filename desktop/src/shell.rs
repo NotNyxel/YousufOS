@@ -4,6 +4,7 @@ use crate::{
     homes,
     rows::Over,
     search::{self, Seek},
+    quran,
     settings,
     look::{css, fade, gradient, Grad, Look, Shape},
     news,
@@ -53,6 +54,10 @@ pub struct App {
     /// What the other version knows: the phone panel's address, voices, the version …
     pub info: Value,
     pub seek: Seek,
+    /// The Qur'an: which part of its page shows, what's being recited, what's kept here.
+    pub part: String,
+    pub recite: crate::sound::State,
+    pub kept: quran::Kept,
 }
 
 pub fn act(page: &str) -> Act {
@@ -147,6 +152,7 @@ pub fn build(a: &App, l: &Look) -> Tree {
             "apps" => apps(e, a, l),
             "news" => news(e, a),
             "search" => search::build(e, a, l),
+            "quran" => quran::build(e, a),
             "settings" if a.locked() => settings::locked(e, a),
             "settings" => settings::build(e, a, l),
             _ => match layout.as_str() {
@@ -164,6 +170,9 @@ pub fn build(a: &App, l: &Look) -> Tree {
         "side" => side(&mut e, a, l),
         "top" => homes::top_nav(&mut e, a),
         _ => {}
+    }
+    if a.page != "quran" {
+        quran::chip(&mut e, a);
     }
     for s in &a.sheets {
         s.build(&mut e, a, l);

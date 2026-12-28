@@ -19,6 +19,7 @@ ureq = { version = "2", default-features = false, features = ["tls", "native-cer
 roxmltree = "0.20"
 qrcodegen = "1"
 getrandom = "0.2"
+rodio = { version = "0.20", default-features = false, features = ["symphonia-mp3"] }
 
 [profile.dev]
 opt-level = 1

@@ -157,6 +157,9 @@ class Nest(ctx: Context) : View(ctx) {
     // Into a part that has a first button of its own: there.
     val e = best?.let { b -> up(b) { it.enter.isNotEmpty() } }
     if (e != null && e !== enter) buttons.firstOrNull { it.first && up(it) { q -> q.enter.isNotEmpty() } === e }?.let { return it }
+    // Into a row of tabs: the chosen one (the nearest would open another page).
+    val row = best?.over
+    if (best?.among != null && row !== cur.over) buttons.firstOrNull { it.among == true && it.over === row }?.let { return it }
     return best
   }
   private inline fun up(e: El, f: (El) -> Boolean): El? { var o: El? = e; while (o != null) { if (f(o)) return o; o = o.over }; return null }

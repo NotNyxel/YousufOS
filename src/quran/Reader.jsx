@@ -511,7 +511,7 @@ function Picker({ title, items, value, onPick, onClose }) {
         >
           <span className="min-w-0">
             <span className="block truncate">{it.label}</span>
-            {it.hint && <span className="block truncate text-[0.9rem] font-normal text-ink-faint">{it.hint}</span>}
+            {it.hint && <span className="block truncate text-[0.9rem] font-normal opacity-60">{it.hint}</span>}
           </span>
           {it.id === value && <span className="h-[0.7rem] w-[0.7rem] shrink-0 rounded-full bg-accent" />}
         </button>
