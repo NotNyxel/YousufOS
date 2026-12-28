@@ -107,7 +107,7 @@ class Morning(private val a: App) : Sheet() {
   override val z = 4; override val any = true
   override fun shown() { a.later("morning", maxOf(1, a.o.int("morning.minutes", 10)) * 60000L) { a.shut(this) } }
   override fun gone() = a.brain.touched()
-  override fun build(e: El, a: App) = with(GuideHome) { with(e) { val t = a.t; val c = a.cal; val h = c.get(Calendar.HOUR_OF_DAY); val l = a.o.list("hadith"); val x = l.getJSONObject((c.get(Calendar.DAY_OF_YEAR) + c.get(Calendar.YEAR)) % l.length()); val card = "rounded-[1.6rem] bg-white/[0.06] ring-1 ring-white/10"
+  override fun build(e: El, a: App) = with(GuideHome) { with(e) { val t = a.t; val c = a.cal; val h = c.get(Calendar.HOUR_OF_DAY); val l = a.o.list("hadith"); val x = l.getJSONObject(ClassicHome.day(a) % l.length()); val card = "rounded-[1.6rem] bg-white/[0.06] ring-1 ring-white/10"
     box("fixed inset-0 z-[78] flex flex-col px-[6rem] py-[4.5rem] text-white") { modal = true; back = Grad(180f, intArrayOf(0xff2a2416.toInt(), 0xff07080b.toInt()), floatArrayOf(0f, 0.7f))
       box("flex items-center gap-[1rem] text-accent") { icon("i:sunrise", "h-[2.6rem] w-[2.6rem]"); text(t(if (h < 12) "Good morning" else if (h < 17) "Good afternoon" else "Good evening"), "text-[1.5rem] font-semibold") }
       text(a.time(a.clock), "tabular mt-[1rem] text-[7rem] leading-none").wish = 200; text(t.date(Date(a.clock), "EEEEdMMMMyyyy"), "mt-[1rem] text-[2rem] font-semibold"); text(Bits.hijri(a), "text-[1.5rem] text-accent")

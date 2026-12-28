@@ -8,6 +8,16 @@ export const ISTIGHFAR = [
   { ar: "أستغفر الله العظيم الذي لا إله إلا هو الحيَّ القيومَ وأتوب إليه", en: "I seek forgiveness from Allah the Almighty, besides whom there is no god, the Ever-Living, the Sustainer, and I repent to Him" },
 ];
 
+/** The next one, also after YousufOS was started again (it would be the first one every time). */
+export function nextIstighfar() {
+  let at = 0;
+  try {
+    at = Number(localStorage.getItem("yos-istighfar")) || 0;
+    localStorage.setItem("yos-istighfar", String((at + 1) % ISTIGHFAR.length));
+  } catch { /* then the first */ }
+  return ISTIGHFAR[at % ISTIGHFAR.length];
+}
+
 export const TAKBIR = {
   ar: "الله أكبر الله أكبر، لا إله إلا الله، والله أكبر الله أكبر، ولله الحمد",
   en: "Allah is the Greatest, Allah is the Greatest. There is no god but Allah. Allah is the Greatest, Allah is the Greatest, and to Allah belongs all praise.",

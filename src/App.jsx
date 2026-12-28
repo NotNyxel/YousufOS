@@ -67,7 +67,7 @@ import { nestDo } from "./lib/nest-do";
 import { useBackdrop } from "./lib/backdrop";
 import { applyTheme, themeOf } from "./lib/themes";
 import ReminderBanner from "./components/ReminderBanner";
-import { ISTIGHFAR, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
+import { nextIstighfar, TAKBIR, eidToday, isQuietTime, playChime, takbirPeriod } from "./lib/reminders";
 
 const Fun = lazy(() => import("./fun/Fun"));
 const Sky = lazy(() => import("./fun/Sky"));
@@ -190,7 +190,6 @@ export default function App() {
   const [volume, setVolume] = useState(null);
   const lastIstighfar = useRef(0);
   const lastTakbir = useRef(0);
-  const istighfarIndex = useRef(0);
   const lastInput = useRef(0);
   const fired = useRef(new Set());
   // The page that takes the focus when it opens (null: none, e.g. a preview from the sidebar).
@@ -695,8 +694,9 @@ export default function App() {
     if (r.istighfar && t - lastIstighfar.current >= r.istighfarEvery * 60000) {
       lastIstighfar.current = t;
       if (appOpen || tvPlaying || (r.quietAtNight && isQuietTime(now, schedule.today))) return;
-      const p = ISTIGHFAR[istighfarIndex.current++ % ISTIGHFAR.length];
+      const p = nextIstighfar();
       if (r.chime) playChime(settings.adhan.volume);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- when its time has come
       setReminder({ kind: "istighfar", ...p });
     }
   }, [now, settings.reminders, settings.prayer.hijriOffset, settings.adhan.volume, schedule, adhan, reminder, launching, appOpen, tvPlaying]);
@@ -1172,7 +1172,7 @@ export default function App() {
   const actions = useMemo(() => ({
     testAdhan: () => setAdhan({ ...schedule.next, time: new Date() }),
     previewIstighfar: () => {
-      const p = ISTIGHFAR[istighfarIndex.current++ % ISTIGHFAR.length];
+      const p = nextIstighfar();
       if (settings.reminders.chime) playChime(settings.adhan.volume);
       setReminder({ kind: "istighfar", ...p });
     },

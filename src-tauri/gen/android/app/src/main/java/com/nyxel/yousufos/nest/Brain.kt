@@ -39,7 +39,7 @@ class Brain(private val host: Host, private val a: App, private val act: com.nyx
   private fun loud() = o.num("adhan.volume", 0.8)
 
   // ------------------------------------------------------------- every five seconds
-  private var minute = 0L; private var istighfar = 0L; private var takbir = 0L; private var line = 0; private var lastDay = ""
+  private var minute = 0L; private var istighfar = 0L; private var takbir = 0L; private var lastDay = ""
   private fun tick() {
     val now = System.currentTimeMillis(); a.tick(now); val s = a.times
     if (o.on("adhan.enabled", true) && !open<AdhanScreen>()) for (i in PRAYERS) { val d = now - s.today[i]; if (d in 0..90000 && fired.add("${s.today[i]}")) {
@@ -89,7 +89,8 @@ class Brain(private val host: Host, private val a: App, private val act: com.nyx
   private fun quiet(now: Long) = now >= a.times.today[5] + 3600000L || now < a.times.today[0]
   private fun eidNow(now: Long): String { val plus = o.int("prayer.hijriOffset"); val c = Calendar.getInstance().apply { timeInMillis = now }; val h = Hijri.of(c, plus); val q = Hijri.of((c.clone() as Calendar).apply { add(Calendar.DATE, 1) }, plus); val s = a.times.today
     if (q.month == 10 && q.day == 1 && now >= s[4] || h.month == 10 && h.day == 1 && now < s[2]) return "Eid al-Fitr"; if (h.month == 12 && h.day in 9..13 && !(h.day == 9 && now < s[0]) && !(h.day == 13 && now >= s[3])) return "Eid al-Adha"; return "" }
-  private fun istighfarNow() { val p = ISTIGHFAR[line++ % ISTIGHFAR.size]; if (o.on("reminders.chime")) Tones.chime(loud()); banner(Banner("", p), 11000) }
+  /** The next one, also after YousufOS was started again (it would be the first one every time). */
+  private fun istighfarNow() { val kept = act.getSharedPreferences("nest", 0); val line = kept.getInt("istighfar", 0); kept.edit().putInt("istighfar", (line + 1) % ISTIGHFAR.size).apply(); val p = ISTIGHFAR[line % ISTIGHFAR.size]; if (o.on("reminders.chime")) Tones.chime(loud()); banner(Banner("", p), 11000) }
   private fun takbirNow(eid: String) = banner(Banner("${t("Takbir")} · ${t(eid)}", TAKBIR, true), 20000, o.on("reminders.takbirSound", true))
   private fun reminders(now: Long) {
     if (a.banner != null || open<AdhanScreen>() || a.splash != null) return; if (istighfar == 0L) istighfar = now; if (takbir == 0L) takbir = now - 600000

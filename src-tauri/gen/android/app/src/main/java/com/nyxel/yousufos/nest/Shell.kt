@@ -201,7 +201,8 @@ object Shell {
 
 /** A big clock, the next prayer, and the apps or a verse of the Qur'an. */
 object ClassicHome {
-  private fun day(a: App) = a.cal.let { it.get(Calendar.DAY_OF_YEAR) to it.get(Calendar.YEAR) }
+  /** Days since 1970: goes on over New Year (the day of the year plus the year said the last four again). */
+  fun day(a: App): Int { val c = a.cal; return ((c.timeInMillis + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 86400000L).toInt() }
   fun build(e: El, a: App) = with(Shell) { with(GuideHome) { with(e) {
     val o = a.o; val t = a.t; val old = o.str("homeLayout")
     val showApps = o.on("showApps", old != "quran"); val showQuran = o.on("showQuran", old != "row"); val hadith = o.on("showHadith", true); val ticker = o.on("news.enabled", true)
@@ -259,7 +260,7 @@ object ClassicHome {
     box("mt-[0.6rem] flex items-center gap-[0.4rem] text-ink-dim text-[1.15rem]") { icon("i:map-pin", "h-[1.265rem] w-[1.265rem]").share = 2f; text(o.str("location.label").split(", ").joinToString(if (t.rtl) "، " else ", ") { t(it) }).glow = g }
   }
   private fun El.hadith(a: App) {
-    val l = a.o.list("hadith"); val (d, y) = day(a); val h = l.getJSONObject((d + y) % l.length()); val how = a.o.str("hadithCardText"); val ar = how != "en"
+    val l = a.o.list("hadith"); val h = l.getJSONObject(day(a) % l.length()); val how = a.o.str("hadithCardText"); val ar = how != "en"
     box("glass rounded-[1.5rem] shadow-2xl w-[27rem] px-[1.6rem] py-[1.25rem]") {
       box("flex items-center justify-between text-[0.85rem] font-semibold uppercase tracking-[0.16em] text-accent") { text(a.t("Today's Hadith")); if (a.t.lang != "ar") text("حديث اليوم", "arabic text-[0.95rem] tracking-normal") }
       if (ar) text(h.getString("ar"), "quran mt-[0.6rem] leading-[1.7] text-ink text-[1.7rem]")
@@ -268,7 +269,7 @@ object ClassicHome {
     }
   }
   private fun El.ayah(a: App, wide: Boolean, names: String) {
-    val l = a.o.list("ayat"); val (d, y) = day(a); val q = l.getJSONObject((d * 7 + y) % l.length()); val how = a.o.str("quranCardText"); val ar = how != "en"; val arabic = a.t.lang == "ar"; val n = q.getInt("ayah")
+    val l = a.o.list("ayat"); val q = l.getJSONObject(day(a) * 7 % l.length()); val how = a.o.str("quranCardText"); val ar = how != "en"; val arabic = a.t.lang == "ar"; val n = q.getInt("ayah")
     box("glass flex min-w-0 flex-col rounded-[1.5rem] px-[1.8rem] py-[1.3rem] shadow-2xl $names") {
       box("flex items-center justify-between text-[0.85rem] font-semibold uppercase tracking-[0.16em] text-accent") {
         text("${a.t("Ayah of the day")} · ${if (arabic) q.getString("ref") else "${q.getString("surah")} ${q.getString("ref")}"}")

@@ -11,7 +11,7 @@ use crate::{
     times::{self, Calendar, Now},
     weather::{self, Today},
 };
-use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
+use chrono::{DateTime, Local, NaiveDate, TimeZone, Timelike};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -65,6 +65,10 @@ pub fn when(ms: i64) -> DateTime<Local> {
 impl App {
     pub fn t(&self, s: &str) -> String {
         self.o.words.say(s)
+    }
+    /// Days since 1970, for what's new every day.
+    pub fn day(&self) -> usize {
+        self.now.date_naive().signed_duration_since(NaiveDate::default()).num_days() as usize
     }
     pub fn told(&self, k: &str) -> &Value {
         &self.info[k]
@@ -419,7 +423,7 @@ pub fn hijri(a: &App) -> String {
 }
 fn hadith(e: &mut Tree, a: &App) {
     let l = a.o.list("hadith");
-    let h = &l[(a.now.ordinal() as i32 + a.now.year()) as usize % l.len()];
+    let h = &l[a.day() % l.len()];
     let how = a.o.str("hadithCardText");
     let ar = how != "en";
     e.boxed("glass rounded-[1.5rem] shadow-2xl w-[27rem] px-[1.6rem] py-[1.25rem]", |e| {
@@ -441,7 +445,7 @@ fn hadith(e: &mut Tree, a: &App) {
 /// The verse of the day.
 pub fn ayah_of(a: &App) -> &Value {
     let l = a.o.list("ayat");
-    &l[(a.now.ordinal() as i32 * 7 + a.now.year()) as usize % l.len()]
+    &l[a.day() * 7 % l.len()]
 }
 fn ayah(e: &mut Tree, a: &App, wide: bool, names: &str) {
     let q = ayah_of(a);

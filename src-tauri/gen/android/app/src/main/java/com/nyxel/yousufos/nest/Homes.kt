@@ -43,7 +43,7 @@ object Bits {
   fun apps(a: App) = a.apps.filter { !it.hidden }.let { l -> l.filter { it.pinned } + l.filter { !it.pinned } }
   fun day(a: App) = a.t.date(Date(a.clock), "EEEEMMMMd")
   fun hijri(a: App) = Hijri.of(a.cal, a.o.int("prayer.hijriOffset")).name(a.t.lang in setOf("ar", "ur", "fa"))
-  fun ayah(a: App): org.json.JSONObject { val l = a.o.list("ayat"); val c = a.cal; return l.getJSONObject((c.get(Calendar.DAY_OF_YEAR) * 7 + c.get(Calendar.YEAR)) % l.length()) }
+  fun ayah(a: App): org.json.JSONObject { val l = a.o.list("ayat"); return l.getJSONObject(ClassicHome.day(a) * 7 % l.length()) }
   /** An app in a layout's own shape. */
   fun El.app(a: App, p: AppInfo, names: String, start: Boolean = false, f: El.() -> Unit = {}) = with(Shell) { button("app:${p.id}", names, { a.launch(p) }) { first = start; back = GuideHome.paintOf(p.bg); face(p); f() } }
   /** A channel's logo, or its name: that does it better than an icon. */

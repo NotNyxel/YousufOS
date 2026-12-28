@@ -33,8 +33,9 @@ export const HADITH = [
   { ar: "أفشوا السلام بينكم", en: "Spread the greeting of peace among yourselves.", ref: "Sahih Muslim" },
 ];
 
+/** Days since 1970 where the TV is: goes on over New Year. */
+export const dayNumber = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+
 export function hadithOfTheDay(date = new Date()) {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((date - start) / 86400000);
-  return HADITH[(dayOfYear + date.getFullYear()) % HADITH.length];
+  return HADITH[dayNumber(date) % HADITH.length];
 }
