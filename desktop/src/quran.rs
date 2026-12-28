@@ -111,9 +111,9 @@ pub fn sign(n: usize) -> String {
 
 type Texts = Arc<Vec<String>>;
 static TEXTS: Mutex<Option<HashMap<String, Texts>>> = Mutex::new(None);
-/// Next to this version's own folder: the other one keeps it there, too.
+/// Where the other version keeps it, too: what's downloaded is there in both.
 pub fn dir(o: &Store) -> PathBuf {
-    o.dir.parent().unwrap_or(&o.dir).join("quran")
+    crate::arg("--keep").map_or_else(|| o.dir.clone(), PathBuf::from).join("quran")
 }
 /// A translation or tafsir, one text for each verse; None: it isn't here.
 fn words(o: &Store, id: &str) -> Option<Texts> {

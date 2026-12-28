@@ -123,7 +123,7 @@ fn start(app: &AppHandle) -> bool {
     let Some(p) = program().filter(|_| n < 2) else { return false };
     let res = app.path().resource_dir().unwrap_or_default().join("nest");
     let mut cmd = Command::new(p);
-    cmd.arg("--res").arg(res).arg("--data").arg(app_data_dir(app).join("nest")).stdin(Stdio::piped()).stdout(Stdio::piped());
+    cmd.arg("--res").arg(res).arg("--data").arg(app_data_dir(app).join("nest")).arg("--keep").arg(app.path().app_data_dir().unwrap_or_else(|_| app_data_dir(app))).stdin(Stdio::piped()).stdout(Stdio::piped());
     let Ok(mut c) = cmd.spawn() else { return false };
     let (Some(i), Some(o)) = (c.stdin.take(), c.stdout.take()) else { return false };
     let _ = std::fs::write(tries(app), (n + 1).to_string());
