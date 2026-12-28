@@ -42,6 +42,8 @@ adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20; adb shell am force-st
 echo "--- switched off again, by its own switch"
 conf '{"language":"en","layout":"classic","setup":{"done":true},"updates":{"auto":false},"screensaver":{"timeout":0},"experimental":{"falcon":true}}'
 start; alive falcon 10; shot falcon-classic; A=$(adb shell pidof $P)
+# The news goes by along the bottom: two pictures of it, and how much work that is.
+sleep 5; adb shell dumpsys gfxinfo $P reset > /dev/null; sleep 6; echo "the news:"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|percentile" | head -5; shot falcon-news
 adb shell dumpsys gfxinfo $P reset > /dev/null; key DPAD_LEFT; sleep 1
 # Down the menu quickly: every page is there with the highlight.
 for i in livetv apps games prayer quran cameras news; do adb shell input keyevent DPAD_DOWN; adb exec-out screencap -p > "$OUT/menu-$i.png"; done

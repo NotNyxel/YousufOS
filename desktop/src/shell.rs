@@ -30,9 +30,8 @@ pub struct App {
     pub sleep: String,
     /// The wallpaper that shows: its name and who took it.
     pub photo: (String, String),
-    /// Which app the large card shows, and which headline the strip.
+    /// Which app the large card shows, 
     pub one: usize,
-    pub line: usize,
     /// Cinema: the slide at the top, and whether the page is scrolled; Discover: what the highlight rests on.
     pub slide: i64,
     pub deep: bool,
@@ -509,10 +508,9 @@ fn one(e: &mut Tree, a: &App, l: &Look) {
         });
     });
 }
-/// The news along the bottom, one headline at a time.
+/// The news along the bottom, going by.
 fn headline(e: &mut Tree, a: &App, l: &Look) {
     let all = a.headlines();
-    let n = (!all.is_empty()).then(|| all[a.line % all.len()]);
     e.boxed("glass-strong relative flex h-[3.6rem] items-center overflow-hidden border-x-0 border-b-0", |e| {
         e.boxed("relative z-10 flex h-full shrink-0 items-center gap-[0.7rem] bg-accent ps-[2rem] pe-[1.4rem] text-on-accent", |e| {
             e.boxed("h-[0.55rem] w-[0.55rem] rounded-full bg-on-accent", |_| {});
@@ -521,30 +519,23 @@ fn headline(e: &mut Tree, a: &App, l: &Look) {
         });
         e.boxed("relative h-full flex-1 overflow-hidden", |e| {
             let none = if a.news_loading { "جارٍ تحميل الأخبار…" } else { "الأخبار غير متاحة حالياً — تحقق من الاتصال بالإنترنت" };
-            if l.calm || all.is_empty() {
-                e.boxed("arabic flex h-full w-full items-center px-[1.6rem]", |e| {
-                    e.text(n.map_or("YousufOS", |x| x.0), "shrink-0 text-[1.15rem] font-semibold text-accent");
-                    e.text("|", "mx-[0.8rem] text-ink-faint");
-                    e.text(n.map_or(none, |x| x.1), "truncate text-[1.2rem] font-medium text-ink");
-                });
-            } else {
-                // All of them, going by; twice, so that it has no end.
-                e.me().ltr = true;
-                e.me().late = true;
-                e.boxed("absolute inset-y-0 left-0 flex w-max items-center", |e| {
-                    e.me().slide = (all.iter().map(|x| x.1.chars().count()).sum::<usize>() as f32 * 0.16).max(60.0);
-                    for _ in 0..2 {
-                        e.boxed("arabic flex shrink-0 items-center", |e| {
-                            for (from, title) in &all {
-                                e.text(from, "whitespace-nowrap text-[1.15rem] font-semibold text-accent");
-                                e.text("|", "mx-[0.8rem] text-ink-faint");
-                                e.text(title, "whitespace-nowrap text-[1.2rem] font-medium text-ink");
-                                e.boxed("mx-[2.2rem] h-[0.45rem] w-[0.45rem] rotate-45 bg-accent/70 shrink-0", |_| {});
-                            }
-                        });
-                    }
-                });
-            }
+            let all = if all.is_empty() { vec![("YousufOS", none)] } else { all };
+            // All of them, going by; twice, so that it has no end.
+            e.me().ltr = true;
+            e.me().late = true;
+            e.boxed("absolute inset-y-0 left-0 flex w-max items-center", |e| {
+                e.me().slide = (all.iter().map(|x| x.1.chars().count()).sum::<usize>() as f32 * 0.16).max(60.0);
+                for _ in 0..2 {
+                    e.boxed("arabic flex shrink-0 items-center", |e| {
+                        for (from, title) in &all {
+                            e.text(from, "whitespace-nowrap text-[1.15rem] font-semibold text-accent");
+                            e.text("|", "mx-[0.8rem] text-ink-faint");
+                            e.text(title, "whitespace-nowrap text-[1.2rem] font-medium text-ink");
+                            e.boxed("mx-[2.2rem] h-[0.45rem] w-[0.45rem] rotate-45 bg-accent/70 shrink-0", |_| {});
+                        }
+                    });
+                }
+            });
             for (side, angle) in [("left-0", 90.0), ("right-0", 270.0)] {
                 e.boxed(&format!("absolute inset-y-0 {side} w-[4rem]"), |e| e.me().back = Some(Back::Grad(Grad::two(angle, l.strong, l.strong & 0xffffff))));
             }

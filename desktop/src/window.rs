@@ -54,7 +54,6 @@ struct Host {
     begun: Instant,
     minute: i64,
     turn: f64,
-    headline: f64,
     fetched: f64,
     hide: Option<f64>,
     pointer: PhysicalPosition<f64>,
@@ -95,7 +94,7 @@ pub fn run(ui: Ui) {
         }
         let _ = t.send_event(Msg::Alone);
     });
-    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, headline: 5000.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None, ctrl: false, window: false };
+    let mut h = Host { ui, gl: None, tell, begun: Instant::now(), minute: 0, turn: 0.0, fetched: f64::MIN, hide: None, pointer: Default::default(), moving: false, changed: true, slides: false, above: None, rest: None, ctrl: false, window: false };
     let _ = ev.run_app(&mut h);
 }
 
@@ -330,12 +329,6 @@ impl Host {
                 self.ui.wall.turn()
             }
             self.turn = c + self.ui.wall.every.max(10000.0);
-        }
-        if c >= self.headline {
-            self.ui.app.line += 1;
-            let all = self.ui.app.headlines();
-            self.headline = c + if all.is_empty() { 5000.0 } else { (5000.0 + all[self.ui.app.line % all.len()].1.chars().count() as f64 * 70.0).min(14000.0) };
-            self.ui.dirty |= self.ui.app.page == "home";
         }
         self.photo();
     }

@@ -238,6 +238,7 @@ class Nest(ctx: Context) : View(ctx) {
     clock = if (still) SystemClock.uptimeMillis() else android.view.animation.AnimationUtils.currentAnimationTimeMillis(); moving = false; drawn++; ax = 0f; ay = 0f; range = null
     val t0 = System.nanoTime(); painting = true; try { draw(c, r, Look.ink); if (Build.VERSION.SDK_INT >= 29 && c.isHardwareAccelerated) near(c, r) } finally { painting = false; alive = false }; costs[3] = (System.nanoTime() - t0) / 1e6f
     if (moving) postInvalidateOnAnimation()
+    if (roll != null && !still) beat()
   }
   private fun step(from: Float, to: Float, t0: Long, ms: Float): Float { if (still || t0 == 0L) return to; val k = (clock - t0) / ms; if (k >= 1) return to; moving = true; return from + (to - from) * ease.getInterpolation(max(0f, k)) }
 
@@ -256,17 +257,17 @@ class Nest(ctx: Context) : View(ctx) {
     val i = movers.iterator()
     while (i.hasNext()) { val m = i.next(); moving = false; place(m.n as RenderNode, m.l, m.grows); if (!moving) i.remove() }
     moving = was
-    val r = roll; val rest = if (r != null && shows && Build.VERSION.SDK_INT >= 29 && (r.node as RenderNode).hasDisplayList()) r.step(now) else -1L
-    kick?.invalidate(); if (movers.isNotEmpty() || rest == 0L) beat() else if (rest > 0) { removeCallbacks(later); postDelayed(later, rest) }
+    val r = roll?.takeIf { rolls() }; r?.step(now)
+    kick?.invalidate(); if (movers.isNotEmpty() || r != null) beat()
   }
   @androidx.annotation.RequiresApi(29) private fun place(n: RenderNode, l: Live, grows: Boolean) {
     if (grows) { l.grow = step(l.from, l.to, l.t, 170f); n.setScaleX(l.grow); n.setScaleY(l.grow) }
     else { if (l.st != 0L) { l.sx = step(l.fx, l.tx, l.st, 260f); l.sy = step(l.fy, l.ty, l.st, 260f) } else { l.sx = l.tx; l.sy = l.ty }; n.setTranslationX(-l.sx); n.setTranslationY(-l.sy) }
   }
   private var roll: Roll? = null; private var shows = true
-  private val later = Runnable { beat() }
-  /** The news strip goes on to the next one. */
-  fun rolled() { val r = roll ?: return; r.next(); beat() }
+  /** Whether the news strip can be seen: only then does it go on. */
+  var strip: () -> Boolean = { true }
+  private fun rolls() = shows && strip() && Build.VERSION.SDK_INT >= 29 && (roll?.node as? RenderNode)?.hasDisplayList() == true
   override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); shows = v == VISIBLE; if (shows && roll != null) beat() }
   /** Where what's being painted is in the list it's in, and which part of that list will come into sight. */
   private var ax = 0f; private var ay = 0f; private var range: RectF? = null
@@ -387,7 +388,7 @@ class Nest(ctx: Context) : View(ctx) {
       else { p.color = col; if (s.bw[1] > 0) c.drawRect(0f, 0f, e.w, s.bw[1], p); if (s.bw[3] > 0) c.drawRect(0f, e.h - s.bw[3], e.w, e.h, p); if (s.bw[0] > 0) c.drawRect(0f, 0f, s.bw[0], e.h, p); if (s.bw[2] > 0) c.drawRect(e.w - s.bw[2], 0f, e.w, e.h, p) }
     }
     e.paint?.invoke(c, e.w, e.h)
-    e.roll?.let { r -> r.at(e.w, e.h); if (Build.VERSION.SDK_INT >= 29 && hard(c)) { roll = r; r.step(clock); c.save(); c.clipRect(0f, 0f, e.w, e.h); c.drawRenderNode(r.node as RenderNode); c.restore(); beat() } else r.still(c) }
+    e.roll?.let { r -> r.at(e.w, e.h); if (Build.VERSION.SDK_INT >= 29 && hard(c)) { roll = r; r.step(clock); c.save(); c.clipRect(0f, 0f, e.w, e.h); c.drawRenderNode(r.node as RenderNode); c.restore(); beat() } else { r.still(c); if (!still && Build.VERSION.SDK_INT < 29) moving = true } }
     when (e.kind) {
       El.WORDS -> letters(c, e, s, tint)
       El.ICON -> icon(c, e, tint, s.fill?.on(tint))

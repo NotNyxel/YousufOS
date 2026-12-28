@@ -299,7 +299,7 @@ object ClassicHome {
       else text("${i + 1} / ${l.size}", "tabular text-[1rem] text-ink-faint")
     }
   } }
-  /** The news along the bottom, one headline at a time. */
+  /** The news along the bottom, going by. */
   private fun El.headline(a: App) {
     val all = a.headlines()
     box("glass-strong relative flex h-[3.6rem] items-center overflow-hidden border-x-0 border-b-0") {
@@ -308,11 +308,10 @@ object ClassicHome {
       }
       box("relative h-full flex-1 overflow-hidden") {
         val r = a.strip ?: Roll().also { a.strip = it }
-        r.say(all.ifEmpty { listOf("YousufOS" to if (a.newsLoading) "جارٍ تحميل الأخبار…" else "الأخبار غير متاحة حالياً — تحقق من الاتصال بالإنترنت") }, !Look.calm)
+        r.say(all.ifEmpty { listOf("YousufOS" to if (a.newsLoading) "جارٍ تحميل الأخبار…" else "الأخبار غير متاحة حالياً — تحقق من الاتصال بالإنترنت") })
         box("h-full w-full") { roll = r }
-        val edge = if (Look.calm) "w-[1.4rem]" else "w-[4rem]"
-        box("absolute inset-y-0 left-0 $edge") { back = Grad(90f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
-        box("absolute inset-y-0 right-0 $edge") { back = Grad(270f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
+        box("absolute inset-y-0 left-0 w-[4rem]") { back = Grad(90f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
+        box("absolute inset-y-0 right-0 w-[4rem]") { back = Grad(270f, intArrayOf(Look.strong, Look.fade(Look.strong, 0f)), floatArrayOf(0f, 1f)) }
       }
     }
   }

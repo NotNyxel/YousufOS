@@ -36,7 +36,8 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     app = App(o)
     nest.page = { Look.most = if (app.page != "games") 1000.0 else if (app.party.full) 100.0 else 112.0; Look.set(o, nest.width.toFloat(), nest.height.toFloat(), nest.width / 960f); Shell.build(app) }
     setBackgroundColor(Color.BLACK); addView(wall, -1, -1); addView(nest, -1, -1); addView(wait, LayoutParams(-1, -1))
-    nest.kick = object : android.view.View(act) { override fun onDraw(c: Canvas) {} }.also { it.setWillNotDraw(false); it.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; addView(it, LayoutParams(1, 1)) }
+    nest.kick = object : android.view.View(act) { override fun onDraw(c: Canvas) {} }.also { it.setWillNotDraw(false); it.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; addView(it, LayoutParams(1, 1, android.view.Gravity.BOTTOM or android.view.Gravity.LEFT)) /* (down where the news goes by: what lies between counts as changed, too) */ }
+    nest.strip = { app.page == "home" && app.sheets.isEmpty() }
     app.again = { nest.again() }; app.soon = { nest.soon() }; app.fresh_ = { nest.fresh }; nest.beside = { if (app.menu) app.parts.values.map { it.e } else emptyList() }
     app.later = { k, ms, f -> soon.remove(k)?.let { ui.removeCallbacks(it) }; val r = Runnable { soon.remove(k); f() }; soon[k] = r; ui.postDelayed(r, ms) }
     app.focus = { k -> nest.focus(k) }; app.focusIn = { nest.into(it) }; app.tv = JsApi(act); app.tuner = act.packageManager.hasSystemFeature("android.software.live_tv"); app.version = try { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
@@ -89,12 +90,12 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
 
   /** The start: what's kept is drawn at once, the rest comes. */
   fun begin() {
-    shown = true; walls(); load(); minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
+    shown = true; walls(); load(); minute.run(); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000)
     app.page = ""; page("home"); nest.ready(); inside(); brain.start(); ui.postDelayed({ app.panel_.set() }, 3000); ui.postDelayed({ Old.bring(act, app) }, 25000); ui.postDelayed(ahead, 4500); work.execute { Recs.due(act.applicationContext) }
   }
   fun close() { shown = false; if (app.page == "games") app.party.close(); brain.close(); app.panel_.close(); app.cinema.close(); app.jam.stop(); ui.removeCallbacksAndMessages(null); wall.stop(); work.shutdown(); live.close(); slow.shutdown(); app.recite.close(); app.kept.close(); try { o.flush() } catch (_: Exception) {} }
   /** YousufOS is in front again, or no longer. */
-  private fun awake(on: Boolean) { if (on == shown) return; shown = on; ui.removeCallbacks(minute); ui.removeCallbacks(headline); ui.removeCallbacks(slide); if (on) { minute.run(); ui.postDelayed(headline, 5000); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000); if (app.page == "cameras") app.cams.start() } else { app.cams.stop(); wall.stop() }; if (on) walls() }
+  private fun awake(on: Boolean) { if (on == shown) return; shown = on; ui.removeCallbacks(minute); ui.removeCallbacks(slide); if (on) { minute.run(); app.slideAt = System.currentTimeMillis(); ui.postDelayed(slide, 14000); if (app.page == "cameras") app.cams.start() } else { app.cams.stop(); wall.stop() }; if (on) walls() }
 
   // ------------------------------------------------------- settings changed here
   private val slow = Executors.newSingleThreadExecutor(); 
@@ -219,12 +220,6 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
   fun nightly() { val d = app.cal.get(java.util.Calendar.DAY_OF_YEAR); if (d == day0) return; if (day0 >= 0) { walls(); live.fetch() }; day0 = d }
   /** Which photos the wallpaper goes through, as Settings -> Wallpapers wants them. */
   fun walls() { if (!shown) return; if (o.on("fun.sky")) return wall.sky(app); val night = app.times.night; val page = app.page; work.execute { val l = try { Walls.list(act, o, night) } catch (_: Throwable) { Walls.own0(o, night) }; ui.post { if (shown) wall.show(o, l, app.page) } } }
-
-  /** The next one along the bottom of the home screen. */
-  private val headline = object : Runnable { override fun run() {
-    if (app.page == "home" && !app.menu) nest.rolled()
-    ui.postDelayed(this, app.strip?.lasts() ?: 5000L)
-  } }
 
   // -------------------------------------------------------------- what's on it
   private fun load() { if (!work.isShutdown) work.execute {
