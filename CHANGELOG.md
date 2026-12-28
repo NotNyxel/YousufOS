@@ -6,6 +6,11 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.6.3 · 28 December 2026
+
+- The istighfar reminder goes through all its phrases. Whenever YousufOS had started again it began with the first one again, so that one came far more often than the others. Now it carries on with the next.
+- Today's hadith no longer says its last four again around New Year.
+
 ## 4.6.2 · 28 December 2026
 
 - **The news bar scrolls again.** All the headlines go by in one line without end, instead of one source at a time, whatever Settings → Appearance → Visual effects is on. Only the bar itself is drawn again as it moves, so it doesn't slow the TV down.
