@@ -1086,8 +1086,10 @@ export default function App() {
   const closeAdhan = useCallback(() => {
     setAdhan(null);
     lastInput.current = Date.now();
-    go("home");
-  }, [go]);
+    // What was being watched carries on; leaving its page would close it.
+    if (!tvPlaying) go("home");
+    else requestAnimationFrame(() => restoreMain());
+  }, [go, tvPlaying]);
 
   const closeNote = useCallback(() => {
     setNotes((l) => l.slice(1));
