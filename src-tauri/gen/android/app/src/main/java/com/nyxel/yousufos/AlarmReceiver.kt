@@ -41,5 +41,10 @@ class UpdatedReceiver : BroadcastReceiver() {
   override fun onReceive(ctx: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
     Bridge.toFront(ctx)
+    // Android may still be showing what was used before it by then: once more, unless it's there.
+    val wait = goAsync()
+    val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    ui.postDelayed({ if (!Bridge.mainResumed) Bridge.toFront(ctx) }, 2500)
+    ui.postDelayed({ if (!Bridge.mainResumed) Bridge.toFront(ctx); wait.finish() }, 7000)
   }
 }
