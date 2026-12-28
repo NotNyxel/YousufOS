@@ -6,6 +6,18 @@ Every YousufOS release. Install a release on the TV laptop with
 
 The source code in this repository starts with 1.7.0. Earlier versions are available as installers on their releases.
 
+## 4.6.1 · 28 December 2026
+
+**On the TV** (Falcon Mode)
+- **The news bar is fixed.** Long headlines glide to their end instead of being cut off, each new one slides in, and the first letters and the gold label are no longer darkened.
+- **Moving around is smoother.** The highlight and long lists glide without the whole page being drawn again and again.
+
+**On a computer** (Falcon Mode)
+- **Settings and search don't use the web version's pages any more.** They look the same and open at once.
+- Pressing a channel on the home screen plays it. Before, nothing happened.
+- The screensaver no longer starts while you're using the keyboard.
+- The Ctrl shortcuts and F11 work.
+
 ## 4.6.0 · 27 December 2026
 
 **Falcon Mode on the TV is quicker** (Settings → Experimental)
