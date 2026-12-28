@@ -1,0 +1,35 @@
+# mpv's library for Windows (it plays the channels): the builds it comes from are only kept for
+# 30 days, so the one YousufOS uses is kept here, under a tag of its own. Runs when this file changes.
+name: Parts
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/parts.yml]
+permissions:
+  contents: write
+env:
+  TAG: mpv-windows-1
+jobs:
+  mpv:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch, compare, keep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "It's here already."; gh release view "$TAG" --json body --jq .body; exit 0; fi
+          gh api repos/zhongfly/mpv-winbuild/releases/latest > r.json
+          jq -r '.tag_name, (.assets[] | "\(.name) \(.size) \(.digest)")' r.json
+          name=$(jq -r '.assets[].name | select(test("^mpv-dev-lgpl-x86_64-[0-9]+-git-.*\\.7z$"))' r.json | head -1)
+          gh release download "$(jq -r .tag_name r.json)" -R zhongfly/mpv-winbuild -p "$name" -p sha256.txt
+          grep -F "$name" sha256.txt | tr -d '\r'
+          want=$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .digest' r.json)
+          [ "sha256:$(sha256sum "$name" | cut -d' ' -f1)" = "$want" ]
+          mkdir x && 7z x -ox "$name" > /dev/null
+          find x -type f | head -40
+          cp "$(find x -name 'libmpv-2.dll')" .
+          sum=$(sha256sum libmpv-2.dll)
+          echo "$sum"; ls -l libmpv-2.dll
+          printf 'Not a version of YousufOS: a part that the Windows installer needs.\n\n`libmpv-2.dll` is the library of [mpv](https://github.com/mpv-player/mpv) with [FFmpeg](https://github.com/FFmpeg/FFmpeg) in it, unchanged from `%s` ([zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild), release %s, the LGPL build). It is under the LGPL, not under the licence of YousufOS. The name of the file says which version of mpv it was made from; that project has the scripts it was built with.\n\nSHA-256: `%s`\n' "$name" "$(jq -r .tag_name r.json)" "${sum%% *}" > notes.md
+          gh release create "$TAG" libmpv-2.dll --prerelease --latest=false --target "$GITHUB_SHA" --title "Part: mpv for Windows" --notes-file notes.md
