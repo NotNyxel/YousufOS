@@ -740,6 +740,8 @@ function DuaVoiceRows({ settings, update }) {
     <>
       <OptionRow label="Dua voice" hint={device.length ? "Built-in voices, or this device's own Arabic voices" : "Built-in voices (this device has no Arabic voice of its own)"}
         value={value} onChange={(v) => update("adhan.duaVoice", v)} options={options} />
+      <OptionRow label="How long the dua stays" hint="After the voice has finished" value={settings.adhan.duaStay ?? 5} onChange={(v) => update("adhan.duaStay", v)}
+        options={[[5, "5 seconds"], [10, "10 seconds"], [20, "20 seconds"], [30, "30 seconds"], [60, "1 minute"], [120, "2 minutes"], [300, "5 minutes"], [0, "Until someone presses OK"]].map(([value, label]) => ({ value, label }))} />
       <ActionRow label="Hear the dua" hint="Plays it now with this voice" Icon={Play} onAction={() => {
         preview.current?.stop();
         preview.current = speakDua(value === "off" ? "kareem" : value, settings.adhan.volume);

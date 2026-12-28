@@ -75,8 +75,13 @@ export default function AdhanOverlay({ prayer, settings, onClose, iftar = false 
       const voice = settings.adhan.duaVoice || "kareem";
       dua = speakDua(voice, settings.adhan.volume);
       // Text only: long enough to read it; with a voice: a few seconds after it ends.
-      if (voice === "off") duaTimer = setTimeout(() => closeRef.current(), 25000);
-      else dua.done.then(() => !cancelled && (duaTimer = setTimeout(() => closeRef.current(), 5000)));
+      // How long is a setting; 0: until OK.
+      const stay = (settings.adhan.duaStay ?? 5) * 1000;
+      const leave = (more) => {
+        if (!cancelled && stay > 0) duaTimer = setTimeout(() => closeRef.current(), stay + more);
+      };
+      if (voice === "off") leave(20000);
+      else dua.done.then(() => leave(0));
     };
     const tryNext = async () => {
       if (cancelled) return;

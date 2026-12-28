@@ -309,6 +309,7 @@ object SettingsPage {
     if (o.on("adhan.dua", true)) {
       val v = o.str("adhan.duaVoice").ifEmpty { "kareem" }; val own = pairs(o, "duaVoices").map { it.first as String to it.second }; val all = own + a.voices + ("off" to "Text only (no voice)")
       option("Dua voice", if (a.voices.isNotEmpty()) "Built-in voices, or this device's own Arabic voices" else "Built-in voices (this device has no Arabic voice of its own)", v, if (all.any { it.first == v }) all else own + (v to "Device voice (not found)") + all.drop(own.size)) { o.set("adhan.duaVoice", it) }
+      pick("How long the dua stays", "After the voice has finished", "adhan.duaStay", listOf(5 to "5 seconds", 10 to "10 seconds", 20 to "20 seconds", 30 to "30 seconds", 60 to "1 minute", 120 to "2 minutes", 300 to "5 minutes", 0 to "Until someone presses OK"), 5)
       action("Hear the dua", "Plays it now with this voice", "i:play") { a.web("dua", if (v == "off") "kareem" else v) {} }
     }
     flip("Special Fajr Adhan", "Mishary Alafasy, maqam Hijaz, with “prayer is better than sleep”", "adhan.useFajrFile"); action("Test Adhan", "Shows the fullscreen notification now", "i:play") { a.web("action:testAdhan", null) {} }
@@ -447,7 +448,7 @@ object SettingsPage {
       box("min-w-0 flex-1") { text(t(if (ap.fresh) "A new version is here" else "Updates and what's new"), "text-[1.6rem] font-bold"); text(t("This TV has {version}", "version" to ap.version), "dim-on-focus mt-[0.2rem] text-[1.1rem] text-ink-dim") }
       icon(if (Look.rtl) "i:chevron-left" else "i:chevron-right", "h-[1.8rem] w-[1.8rem] shrink-0 opacity-60")
     } }
-    flip("Check every day", "", "updates.auto"); flip("Install updates automatically", "New versions install by themselves (never during a video or the Adhan)", "updates.autoInstall")
+    flip("Check every day", "", "updates.auto"); flip("Install updates automatically", "Off: it asks first. On: new versions install by themselves when nobody has used the TV for ten minutes", "updates.byItself", false)
     action("Can this TV update YousufOS?", if (!can.optBoolean("allowed")) "No: “Install unknown apps” is off for YousufOS. Press to fix it" else if (can.optBoolean("silent")) "Yes, by itself" else "Yes, after you press “Update” on Android's screen (this Android version always asks)", "i:shield-check") { if (!can.optBoolean("allowed")) a.web("updatehelp", "permission") {} }
     action("GitHub repository", o.str("updates.repo").ifEmpty { "NotNyxel/YousufOS" }, "i:pencil") { typed(t("GitHub repository"), t("For example: yousuf/yousufos"), o.str("updates.repo")) { v -> o.set("updates.repo", Regex("^([\\w.-]+/[\\w.-]+)").find(v.trim().replace(Regex("^(https?://)?(www\\.)?github\\.com/", RegexOption.IGNORE_CASE), "").removeSuffix(".git"))?.value ?: "") } }
     action("GitHub token", if (token.isEmpty()) "Not needed for a public repository. For a private one: a fine-grained token with read access to its contents" else t("Saved ({tail})", "tail" to "…${token.takeLast(4)}"), "i:key-round") { typed(t("GitHub token"), t("Typing is easier from the phone remote (Admin panel → Remote → Keyboard)."), "", secret = true) { o.set("updates.token", it.replace(Regex("[\\s\"'`]"), "")) } }

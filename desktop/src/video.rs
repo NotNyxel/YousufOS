@@ -242,8 +242,7 @@ impl Video {
     pub fn play(&mut self, s: Source) {
         self.set("user-agent", if s.ua.is_empty() { UA } else { &s.ua });
         self.set("referrer", &s.referer);
-        // (A comma would be the next one.)
-        self.set("http-header-fields", &s.headers.iter().map(|h| h.replace('\\', "\\\\").replace(',', "\\,")).collect::<Vec<_>>().join(","));
+        self.set("http-header-fields", &fields(&s.headers));
         self.set("http-proxy", &s.proxy);
         self.set("start", &if s.at > 0.0 { format!("{:.1}", s.at) } else { "none".into() });
         self.set("mute", if s.silent { "yes" } else { "no" });
@@ -324,6 +323,41 @@ impl Drop for Video {
             (self.lib.destroy)(self.mpv);
         }
     }
+}
+
+/// The first picture of a stream (from another thread; it waits for it).
+pub fn still(url: &str, headers: &[String], dir: &std::path::Path) -> Option<Vec<u8>> {
+    let lib = Lib::find()?;
+    let _ = std::fs::create_dir_all(dir);
+    let clean = || std::fs::read_dir(dir).into_iter().flatten().flatten().for_each(|f| drop(std::fs::remove_file(f.path())));
+    clean();
+    unsafe {
+        let mpv = (lib.create)();
+        if mpv.is_null() {
+            return None;
+        }
+        for (k, v) in [("vo", "image"), ("vo-image-format", "jpg"), ("vo-image-outdir", &*dir.to_string_lossy()), ("aid", "no"), ("sid", "no"), ("frames", "1"), ("config", "no"), ("idle", "once"), ("load-scripts", "no"), ("ytdl", "no"), ("network-timeout", "10"), ("user-agent", UA), ("http-header-fields", &fields(headers))] {
+            (lib.set)(mpv, c(k).as_ptr(), c(v).as_ptr());
+        }
+        if (lib.initialize)(mpv) >= 0 {
+            let f = c(url);
+            let a = [c"loadfile".as_ptr(), f.as_ptr(), null()];
+            (lib.command)(mpv, 0, a.as_ptr());
+            for _ in 0..150 {
+                if (*(lib.event)(mpv, 0.1)).id == END {
+                    break;
+                }
+            }
+        }
+        (lib.destroy)(mpv);
+    }
+    let b = std::fs::read_dir(dir).ok()?.flatten().find_map(|f| std::fs::read(f.path()).ok().filter(|b| !b.is_empty()));
+    clean();
+    b
+}
+/// (A comma would be the next one.)
+fn fields(h: &[String]) -> String {
+    h.iter().map(|h| h.replace('\\', "\\\\").replace(',', "\\,")).collect::<Vec<_>>().join(",")
 }
 
 /// Tests, also where there's no screen: is the library there, and does it play this? 0: it does.

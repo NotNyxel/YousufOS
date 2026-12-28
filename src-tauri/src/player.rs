@@ -164,7 +164,11 @@ pub fn play_external(app: AppHandle, channels: Vec<Channel>, index: usize) -> Re
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let list: Vec<_> = channels.iter().map(|c| serde_json::json!({ "name": c.name, "url": c.url.trim(), "logo": c.logo, "ua": c.ua, "ref": c.referer })).collect();
             let line = serde_json::json!({ "info": { "proxy": crate::stream_proxy().unwrap_or_default() }, "watch": { "list": list, "i": index } });
-            crate::nest::watch(&app, crate::config_path(&app)?, &line).map(|(c, i)| (c, Some(i)))?
+            #[cfg(desktop)]
+            let ours = crate::nest::watch(&app, crate::config_path(&app)?, &line).map(|(c, i)| (c, Some(i)));
+            #[cfg(mobile)]
+            let ours: Result<(Child, Option<std::process::ChildStdin>), String> = Err(line.to_string());
+            ours?
         }
         Err(e) => return Err(e.to_string()),
     };

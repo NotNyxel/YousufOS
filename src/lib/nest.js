@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { android, invoke, isAndroid, isTauri, listen } from "./platform";
 import { recitedFar, reciteFar } from "../quran/audio";
 
-/** The pages it has. (Live TV once it says that it can play one: nest-video.) */
+/** The pages it has. (Live TV and the cameras once it says that it can play one: nest-video.) */
 export const NESTED = ["home", "prayer", "apps", "news", "quran", "settings", "search"];
 const send = (line) => invoke("nest_send", { line }).catch(() => {});
 const api = {
@@ -78,7 +78,7 @@ export function useNest({ loaded, on, page, covered, settings, photo, family, to
       listen("nest-recite", recitedFar),
       listen("nest-video", () => {
         if (NESTED.includes("livetv")) return;
-        NESTED.push("livetv");
+        NESTED.push("livetv", "cameras");
         window.dispatchEvent(new Event("yos-nest"));
       }),
       listen("nest-tv", (on) => calls.current.onTv(on)),

@@ -127,7 +127,7 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
     if (now != order && !work.isShutdown) { order = now; val l = scanned; work.execute { val s = Tv.order(act, l, o); val r = live.rows(s); ui.post { dish = s; app.dish = s.count { !it.radio }; live.dish(l, s, r); mine(); nest.again() } } } else live.make()
     if (app.page == "livetv") live.fetch()
   }
-  private var scanned: List<Tv.Ch> = emptyList(); private var film0 = false
+  private var scanned: List<Tv.Ch> = emptyList(); private var film0 = false; private var held0 = false
   /** The list under the menu, as it is now. */
   private fun stand(anew: Boolean = false) {
     val here = app.page == "livetv"
@@ -161,15 +161,17 @@ class Host(private val act: MainActivity) : FrameLayout(act) {
       "allow" -> { menu(); if (android.os.Build.VERSION.SDK_INT >= 23) act.requestPermissions(arrayOf(Tv.MAY), 7301) }
       "scan" -> { menu(); Bridge.scan(act) }
       "page" -> {}
+      // The Adhan closed it: the channel comes back after that, or else the list.
+      "held" -> { stand(true); held0 = true; film0 = true }
       else -> { stand(true); if (!film0) menu() }
     }
   }
   /** Into the list again, as soon as the player is really gone. */
-  private fun again0(n: Int) { if (app.page != "livetv" || app.sheets.isNotEmpty() || app.menu) return; if (n > 0 && (live.up || !shown || !Bridge.mainResumed || Bridge.player != null || Bridge.tuner != null)) { ui.postDelayed({ again0(n - 1) }, 200); return }; stand(true); enter() }
+  private fun again0(n: Int, menu: Boolean = false) { if (app.page != "livetv" || app.sheets.isNotEmpty() || app.menu && !menu) return; if (n > 0 && (live.up || !shown || !Bridge.mainResumed || Bridge.player != null || Bridge.tuner != null)) { ui.postDelayed({ again0(n - 1, menu) }, 200); return }; stand(true); enter() }
   /** Something the players, the tuner or the TV told. True: dealt with here. */
   fun heard(name: String, json: String): Boolean {
     // A recording is over: back to where it was chosen.
-    if ((name == "media-closed" || name == "player-closed") && film0) { film0 = false; ui.postDelayed({ again0(30) }, 250) }
+    if ((name == "media-closed" || name == "player-closed") && film0) { val held = held0; film0 = false; held0 = false; ui.postDelayed({ again0(30, held) }, 250) }
     if (name == "android-resume") awake(true); if (name == "android-pause") awake(false); app.panel_.heard(name, json)
     if (name == "tv-permission") { load(); return true }
     if (name == "remote-text" && app.sheets.isNotEmpty()) { app.sheets.last().typed(app, JSONArray("[$json]").optString(0)); return true }

@@ -279,7 +279,7 @@ export function UpdatesRows({ settings, update }) {
       </button>
       <ToggleRow label="Check every day" value={u.auto !== false} onChange={(v) => update("updates.auto", v)} />
       {isAndroid() && (
-        <ToggleRow label="Install updates automatically" hint={t("New versions install by themselves (never during a video or the Adhan)")} value={u.autoInstall !== false} onChange={(v) => update("updates.autoInstall", v)} />
+        <ToggleRow label="Install updates automatically" hint={t("Off: it asks first. On: new versions install by themselves when nobody has used the TV for ten minutes")} value={u.byItself === true} onChange={(v) => update("updates.byItself", v)} />
       )}
       {can && (
         <ActionRow label="Can this TV update YousufOS?" Icon={ShieldCheck}

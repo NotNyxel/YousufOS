@@ -50,6 +50,7 @@ export const DEFAULTS = {
     resumeMedia: true, // carry on with the video after the Adhan
     useFajrFile: true,
     dua: true, // the dua after the Adhan
+    duaStay: 5, // seconds the dua stays after the voice; 0: until OK
     duaVoice: "kareem", // kareem | kareem-slow | device:<id> | off
   },
   reminders: {

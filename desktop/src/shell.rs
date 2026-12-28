@@ -59,6 +59,7 @@ pub struct App {
     pub recite: crate::sound::State,
     pub kept: quran::Kept,
     pub tv: crate::tv::Tv,
+    pub cams: crate::cams::Cams,
 }
 
 pub fn act(page: &str) -> Act {
@@ -157,6 +158,7 @@ pub fn build(a: &App, l: &Look) -> Tree {
             "news" => news(e, a),
             "search" => search::build(e, a, l),
             "quran" => quran::build(e, a),
+            "cameras" => crate::cams::build(e, a),
             "livetv" => crate::tv::build(e, a),
             "settings" if a.locked() => settings::locked(e, a),
             "settings" => settings::build(e, a, l),

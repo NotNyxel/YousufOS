@@ -767,6 +767,7 @@ fn prayer(r: &mut Rows) {
         }
         all.push((json!("off"), "Text only (no voice)".into()));
         r.option("Dua voice", hint, &json!(v), all, |u, v| u.put("adhan.duaVoice", v.clone()));
+        r.pick("How long the dua stays", "After the voice has finished", "adhan.duaStay", choices(&[(5, "5 seconds"), (10, "10 seconds"), (20, "20 seconds"), (30, "30 seconds"), (60, "1 minute"), (120, "2 minutes"), (300, "5 minutes"), (0, "Until someone presses OK")]), 5);
         r.action("Hear the dua", "Plays it now with this voice", "i:play", move |u| u.ask("dua", json!(if v == "off" { "kareem" } else { &v }), |_, _| {}));
     }
     r.flip("Special Fajr Adhan", "Mishary Alafasy, maqam Hijaz, with “prayer is better than sleep”", "adhan.useFajrFile", true);

@@ -31,9 +31,11 @@ class AdhanScreen(private val a: App, private val i: Int, private val at: Long, 
   private fun say() {
     if (over) return; if (!o.on("adhan.dua", true)) return a.shut(this)
     playing = false; dua = true; a.again(); val v = o.str("adhan.duaVoice").ifEmpty { "kareem" }
-    if (v == "off") a.later("adhan", 25000) { a.shut(this) } else a.brain.dua(v) { if (!over) a.later("adhan", 5000) { a.shut(this) } }
+    // How long it stays (Settings); 0: until OK. Without a voice there's time to read it first.
+    val stay = o.num("adhan.duaStay", 5.0).toLong() * 1000; fun leave(more: Long) { if (!over && stay > 0) a.later("adhan", stay + more) { a.shut(this) } }
+    if (v == "off") leave(20000) else a.brain.dua(v) { leave(0) }
   }
-  override fun gone() { over = true; a.later("adhan", 0) {}; clip?.stop(); a.brain.hushDua(); a.tv.adhanDone(o.on("adhan.resumeMedia", true)); a.brain.touched() }
+  override fun gone() { over = true; a.later("adhan", 0) {}; clip?.stop(); a.brain.hushDua(); a.tv.adhanDone(o.on("adhan.resumeMedia", true)); a.brain.prayed() }
   override fun build(e: El, a: App) = with(e) { val t = a.t; val night = i == 0 || i >= 4; val w = a.o.list("walls").objects(); val z = w.filter { Regex("sheikh zayed", RegexOption.IGNORE_CASE).containsMatchIn(it.optString("title")) }; val bg = z.firstOrNull { it.optBoolean("night") == night } ?: z.firstOrNull() ?: w.first { it.optString("category") == "mosques" }
     box("fixed inset-0 z-[85] overflow-hidden bg-black text-white") { modal = true
       box("absolute inset-0 opacity-75") { picture(bg.getString("src"), "h-full w-full object-cover") }
@@ -147,6 +149,19 @@ class MatchSoon(private val m: JSONObject) : Sheet() {
       text(Football.name(m, t.lang), "mt-[1.4rem] text-center text-[3rem] font-bold leading-tight", auto = true); text("${if (left > 0) t("Starts in {n} min", "n" to left) else t("Starting now")} · ${t(m.optString("league"))}", "mt-[0.6rem] text-center text-[1.7rem] text-ink-dim")
       if (own == null && usual.isNotEmpty()) text(t("Usually on {name}", "name" to usual), "mt-[0.3rem] text-center text-[1.4rem] text-ink-dim")
       box("mt-[2rem] flex gap-[1.2rem]") { val k = "focus-row rounded-[1.6rem] px-[2.8rem] py-[1.1rem] text-[1.9rem] font-bold"; if (own != null) button("match:watch", "$k bg-accent text-on-accent", { a.close(); a.channel(own) }) { first = true; text(t("Watch on {name}", "name" to own.optString("name"))) }; button("match:ok", "$k bg-ink/10", { a.close() }) { first = own == null; text(t("OK")) } }
+    } }
+  }.let {}
+}
+
+/** There's a new version: now, later, or not this one. Nothing is installed without a yes. */
+class UpdateAsk(private val a: App, private val version: String) : Sheet() {
+  override fun build(e: El, a: App) = with(e) { val t = a.t
+    box("fixed inset-0 z-[70] flex items-center justify-center bg-black/65") { modal = true; box("glass-strong flex w-[58rem] flex-col items-center rounded-[1.8rem] px-[3.6rem] py-[3rem] text-center shadow-2xl") {
+      icon("i:download", "h-[3.6rem] w-[3.6rem] text-accent"); text(t("A new version is here"), "mt-[1.2rem] text-center text-[2.4rem] font-bold"); text("YousufOS $version", "tabular mt-[0.4rem] text-center text-[1.5rem] text-ink-dim")
+      text(t("YousufOS closes for about a minute while it updates."), "mt-[0.8rem] text-center text-[1.3rem] text-ink-dim")
+      val k = "focus-row rounded-[1.4rem] px-[2.2rem] py-[1rem] text-[1.5rem] font-bold"
+      box("mt-[2rem] flex gap-[1.2rem]") { button("ask:later", "$k bg-ink/10", { a.close() }) { first = true; text(t("Later")) }; button("ask:now", "$k bg-accent text-on-accent", { a.close(); a.brain.update() }) { text(t("Update now")) }
+        button("ask:skip", "$k bg-ink/10", { a.o.set("updates.skip", version); a.close() }) { text(t("Skip this version")) } }
     } }
   }.let {}
 }

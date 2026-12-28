@@ -132,6 +132,10 @@ impl Pics {
         }
         some
     }
+    /// One that was made here.
+    pub fn put(&self, name: String, i: Image) {
+        self.have.borrow_mut().insert(name, i);
+    }
     pub fn get(&self, src: &str) -> Option<Image> {
         if src.is_empty() {
             return None;

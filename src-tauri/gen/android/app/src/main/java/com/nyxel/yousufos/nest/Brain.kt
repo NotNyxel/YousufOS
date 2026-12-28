@@ -24,6 +24,14 @@ class Brain(private val host: Host, private val a: App, private val act: com.nyx
   private var last = SystemClock.uptimeMillis()
   /** Someone's there. */
   fun touched() { last = SystemClock.uptimeMillis() }
+  private var prayer = 0L
+  /** The Adhan's screen closed: nothing else comes up for a while. */
+  fun prayed() { prayer = SystemClock.uptimeMillis(); touched() }
+  /** Nobody is in the middle of something: the home screen, untouched for [minutes], and not just after the Adhan. */
+  private fun calm(minutes: Int): Boolean { val n = SystemClock.uptimeMillis(); return !playing && !away && !Bridge.comingBack && !Bridge.adhanHold && (minutes >= 10 || a.page == "home") && a.sheets.all { it is Saver } && n - last > minutes * 60000L && (prayer == 0L || n - prayer > 15 * 60000L) }
+  private var newer: Updates.Release? = null
+  /** Someone said yes. */
+  fun update() { val r = newer ?: return; host.sheet(UpdateScreen(a)); a.updates.start(r) }
   private inline fun <reified T : Sheet> open() = a.sheets.any { it is T }
   private val front get() = a.tv.front()
   /** A channel, a film or another app is on. */
@@ -177,15 +185,17 @@ class Brain(private val host: Host, private val a: App, private val act: com.nyx
   }
 
   // ------------------------------------------------------------- updates
+  private val byItself get() = o.on("updates.byItself")
+  private val day0 get() = "${a.cal.get(Calendar.YEAR)}-${a.cal.get(Calendar.DAY_OF_YEAR)}"
   private fun updates(now: Long) {
+    // (Once a day, and only on a quiet home screen.)
+    newer?.let { r -> if (!byItself && o.on("updates.auto", true) && r.version != o.str("updates.skip") && o.str("updates.asked") != "$day0:${r.version}" && calm(1) && a.sheets.isEmpty()) { o.set("updates.asked", "$day0:${r.version}"); host.sheet(UpdateAsk(a, r.version)) } }
     if (!o.on("updates.auto", true) || now - o.num("updates.lastCheck") < 6 * 3600000L || a.updates.busy) return
     o.set("updates.lastCheck", now)
     a.updates.look { r -> if (r == null || r.version == o.str("updates.skip")) return@look
-      if (!o.on("updates.autoInstall", true)) return@look a.say(t("YousufOS {version} is available: Settings → Updates", "version" to r.version))
-      if (playing || open<AdhanScreen>()) return@look o.set("updates.lastCheck", 0)
-      a.say(t("Updating YousufOS to {version}…", "version" to r.version))
-      // The download can take a while: if something is on by then, the install waits until it's over.
-      a.updates.start(r) { while (playing || away || open<AdhanScreen>()) Thread.sleep(20000); ui.post { if (!open<UpdateScreen>()) host.sheet(UpdateScreen(a)) }; Thread.sleep(1200) } }
+      newer = r; if (!byItself) return@look
+      // The download can take a while: the install waits until nobody has done anything for ten minutes.
+      a.updates.start(r) { while (!calm(10)) Thread.sleep(20000); ui.post { host.lose { it is Saver }; if (!open<UpdateScreen>()) host.sheet(UpdateScreen(a)) }; Thread.sleep(1200) } }
   }
 
   // ------------------------------------------------------------- the doorbell

@@ -96,6 +96,19 @@ object Bridge {
   @Volatile var adhanHold = false
   @Volatile private var heldAt = 0L
   @Volatile private var interruptedApp: String? = null
+  /**
+   * The channel or film that was on, to open again. Bringing YousufOS to the front
+   * closes its own player (Android: a "singleTask" closes what lies on top of it),
+   * so there's mostly nothing left to go back to.
+   */
+  private var again: Intent? = null
+  /** What the player would have said when it closed: said once it really is over. */
+  var left: Pair<String, String>? = null
+  /** The player is on its way back: nothing else opens until then. */
+  @Volatile var backUntil = 0L
+  val comingBack get() = android.os.SystemClock.uptimeMillis() < backUntil
+  private val main0 = android.os.Handler(android.os.Looper.getMainLooper())
+  private fun itsOver() { val l = left; again = null; left = null; if (l != null) emit(l.first, l.second) }
 
   fun holdForAdhan(ctx: Context) {
     val now = System.currentTimeMillis()
@@ -103,9 +116,11 @@ object Bridge {
     adhanHold = true
     heldAt = now
     // Safety: if the Adhan screen never reports back, the player goes back to normal after 20 minutes.
-    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (adhanHold && heldAt == now) adhanHold = false }, 20 * 60_000L)
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (adhanHold && heldAt == now) { adhanHold = false; itsOver() } }, 20 * 60_000L)
     val p = player
     val tu = tuner
+    left = null
+    again = p?.again() ?: tu?.again()
     if (p != null) {
       interruptedApp = null
       p.holdForAdhan()
@@ -128,12 +143,26 @@ object Bridge {
     val app = interruptedApp
     interruptedApp = null
     val tu = tuner
+    val what = again
+    if (p == null && tu == null && (what != null || left != null)) {
+      // It was closed meanwhile: the same channel, or the film from where it was, opens anew.
+      if (!resume || what == null) return itsOver()
+      again = null; left = null
+      backUntil = android.os.SystemClock.uptimeMillis() + 5000
+      try {
+        ctx.startActivity(what.addFlags(if (ctx is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (_: Exception) {
+        backUntil = 0
+      }
+      return
+    }
+    again = null
     if (tu != null) {
       if (!resume) {
         tu.finish(); return
       }
       try {
-        ctx.startActivity(Intent(ctx, TunerActivity::class.java)
+        ctx.startActivity((what ?: Intent(ctx, TunerActivity::class.java))
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
           .putExtra(TunerActivity.EXTRA_RESUME, true))
       } catch (_: Exception) {
@@ -145,7 +174,7 @@ object Bridge {
         p.finishQuietly(); return
       }
       try {
-        ctx.startActivity(Intent(ctx, PlayerActivity::class.java)
+        ctx.startActivity((what ?: Intent(ctx, PlayerActivity::class.java))
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
           .putExtra(PlayerActivity.EXTRA_RESUME, true))
       } catch (_: Exception) {
@@ -574,7 +603,7 @@ class JsApi(private val act: MainActivity) {
     o.optJSONObject("ground")?.let { Backdrop.set(act, it) }
     Watch.where = "livetv"
     ui {
-      if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null) {
+      if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null || Bridge.comingBack) {
         Bridge.emit("browse-closed", JSONObject().put("to", "gone").toString())
         return@ui
       }
@@ -879,7 +908,7 @@ class JsApi(private val act: MainActivity) {
   // ------------------------------------------------------------- the Adhan
   /** The Adhan is starting: pause what's playing (see Bridge.holdForAdhan). */
   @JavascriptInterface
-  fun adhanBegin() {
+  fun adhanBegin() = ui {
     Pip.stop()
     Bridge.holdForAdhan(act.applicationContext)
     Bridge.toFront(act)
@@ -1006,7 +1035,25 @@ class JsApi(private val act: MainActivity) {
    * (works on boxes whose installer ignores the normal way, e.g. some Xiaomi).
    */
   @JavascriptInterface
-  fun installApkScreen(path: String): String {
+  fun installApkScreen(path: String): String = screen(path)
+
+  /**
+   * YousufOS closes while it's replaced, and Android then shows whatever was used before it
+   * (Shahid opened "on its own" once). The TV's home screen goes in between first.
+   */
+  private fun behind() {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val who = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: return
+    if (who == act.packageName || who == "android" || !Bridge.mainResumed) return
+    try {
+      act.startActivity(home)
+      Thread.sleep(500)
+      Bridge.toFront(act)
+      Thread.sleep(700)
+    } catch (_: Exception) {
+    }
+  }
+  private fun screen(path: String): String {
     if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
       openSettings("installs")
       return "permission"
@@ -1041,6 +1088,7 @@ class JsApi(private val act: MainActivity) {
       // TV's settings over a film. The interface shows how to allow it.
       return "permission"
     }
+    behind()
     return try {
       val installer = pm.packageInstaller
       val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)

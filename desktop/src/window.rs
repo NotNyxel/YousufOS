@@ -40,6 +40,7 @@ pub enum Msg {
     /// Something about the moving picture; lists of channels.
     Film,
     Lists(crate::tv::News),
+    Shot(String, Result<skia_safe::Image, String>),
 }
 /// How anything else says something to the window.
 pub type Tell = Box<dyn Fn(Msg) + Send + Sync>;
@@ -153,6 +154,9 @@ impl Host {
             let (dir, t) = (self.ui.app.o.dir.clone(), self.tell.clone());
             std::thread::spawn(move || drop(t.send_event(Msg::Lists(f.go(&dir)))));
         }
+        let (on, t) = (self.ui.shown && self.ui.app.page == "cameras" && self.ui.app.tv.play.is_none(), self.tell.clone());
+        let (o, dir) = (&self.ui.app.o, self.ui.app.o.dir.clone());
+        self.ui.app.cams.go(on, || crate::cams::all(o), &dir, move |id, r| drop(t.send_event(Msg::Shot(id, r))));
         let want = self.ui.film();
         let watching = want.is_some() && self.ui.app.tv.play.is_some();
         if watching != self.awake.is_some() {
@@ -476,6 +480,13 @@ impl ApplicationHandler<Msg> for Host {
             Msg::Weather(w) => self.ui.app.weather = w,
             Msg::Recite(s) => self.ui.recited(s),
             Msg::Lists(n) => crate::tv::came(&mut self.ui, n),
+            Msg::Shot(id, r) => {
+                let why = r.map(|i| self.ui.pics.put(format!("cam:{id}"), i)).err();
+                // (One that worked a moment ago stays.)
+                if why.is_none() || !self.ui.app.cams.have.get(&id).is_some_and(|x| x.is_none()) {
+                    self.ui.app.cams.have.insert(id, why);
+                }
+            }
             Msg::Film => {
                 let Some(Some(v)) = &mut self.film else { return };
                 let new = v.look();

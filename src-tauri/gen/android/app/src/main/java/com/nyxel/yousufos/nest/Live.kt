@@ -171,7 +171,7 @@ class Live(private val act: MainActivity, private val o: Store) {
 
   /** The real thing, over the still one: the same picture, with the tuner behind it. */
   fun open(): Boolean {
-    if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null || up) return false
+    if (!Bridge.mainResumed || Bridge.tuner != null || Bridge.player != null || Bridge.comingBack || up) return false
     up = true; Watch.where = "livetv"
     TunerActivity.all = allJson(); TunerActivity.groups = groupsJson(); TunerActivity.browseAll = JSONArray(every); TunerActivity.browseWith = with(false)
     said = sign()

@@ -542,6 +542,9 @@ pub fn play(u: &mut Ui, list: Vec<Ch>, i: usize) {
 fn turned(u: &mut Ui) {
     let Some(c) = u.app.tv.play.as_ref().map(|p| p.list[p.i].clone()) else { return };
     (u.app.tv.how, u.dirty) = (How::Coming, true);
+    if c.camera {
+        return;
+    }
     let mut v = json!({ "url": c.url, "name": c.name });
     if !c.ua.is_empty() {
         v["ua"] = json!(c.ua)
@@ -642,7 +645,7 @@ pub fn key(u: &mut Ui, k: &str) -> bool {
         "ArrowUp" | "PageUp" | "ChannelUp" => zap(u, -1),
         "ArrowDown" | "PageDown" | "ChannelDown" => zap(u, 1),
         "ArrowLeft" | "ArrowRight" | "Enter" if !info => hint(u),
-        "y" | "Y" | "ColorYellow" | "ContextMenu" => {
+        "y" | "Y" | "ColorYellow" | "ContextMenu" if !p.list[p.i].camera => {
             let c = p.list[p.i].clone();
             options(u, c)
         }
@@ -668,8 +671,10 @@ pub fn over(e: &mut Tree, a: &App) {
                     e.text(&a.t("Loading…"), "text-[1.4rem] text-white/70");
                 } else {
                     e.icon("i:tv-minimal", "h-[3.5rem] w-[3.5rem] text-white/50");
-                    e.text(&a.t("This channel isn't available right now"), "text-[1.8rem] font-semibold");
-                    e.text(&a.t("Press ▲ or ▼ to try another channel"), "text-[1.15rem] text-white/60");
+                    e.text(&if c.camera { a.o.words.with("No picture: {error}", &[("error", &c.name)]) } else { a.t("This channel isn't available right now") }, "text-[1.8rem] font-semibold");
+                    if !c.camera {
+                        e.text(&a.t("Press ▲ or ▼ to try another channel"), "text-[1.15rem] text-white/60");
+                    }
                 }
             })
         }
@@ -681,6 +686,9 @@ pub fn over(e: &mut Tree, a: &App) {
         }
         if !info {
             return;
+        }
+        if c.camera {
+            return e.boxed("absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent px-[3rem] pb-[4rem] pt-[2.2rem]", |e| { e.text(&c.name, "truncate text-[2.2rem] font-bold").auto = true; });
         }
         e.boxed("absolute inset-x-0 top-0 flex items-center gap-[1.4rem] bg-gradient-to-b from-black/80 to-transparent px-[3rem] pb-[4rem] pt-[2.2rem]", |e| {
             e.boxed(&format!("flex h-[5rem] w-[8rem] shrink-0 items-center justify-center rounded-[1rem] p-[0.6rem] {}", if c.light { "bg-white/85" } else { "bg-white/10" }), |e| {
@@ -775,7 +783,7 @@ impl Ui {
         if t.none || !self.shown {
             return None;
         }
-        let of = |c: &Ch, silent| Source { url: c.url.clone(), ua: c.ua.clone(), referer: c.referer.clone(), proxy: text(&a.info, "proxy"), silent, live: true, ..Default::default() };
+        let of = |c: &Ch, silent| Source { url: c.url.clone(), ua: c.ua.clone(), referer: c.referer.clone(), proxy: text(&a.info, "proxy"), silent, live: true, headers: c.headers.clone(), ..Default::default() };
         if let Some(p) = &t.play {
             return Some(of(&p.list[p.i], false));
         }

@@ -24,6 +24,9 @@ pub struct Stream {
     pub light: bool,
     pub radio: bool,
     pub country: String,
+    /// Lines "Name: value".
+    pub headers: Vec<String>,
+    pub camera: bool,
     id: String,
     geo: bool,
     seldom: bool,
@@ -149,7 +152,7 @@ fn parse(all: &str, org: bool) -> Vec<Stream> {
             let from = if (2..=3).contains(&end.len()) && end.bytes().all(|b| b.is_ascii_alphabetic()) { end } else { "" };
             let low = t.to_lowercase();
             out.push(Stream {
-                name: bare(t), url: l.into(), logo: g("tvg-logo").into(), group: g("group-title").split(';').next().unwrap_or("").trim().into(), ua: ua.into(), referer: referer.into(), light: false, radio: false,
+                name: bare(t), url: l.into(), logo: g("tvg-logo").into(), group: g("group-title").split(';').next().unwrap_or("").trim().into(), ua: ua.into(), referer: referer.into(), light: false, radio: false, headers: vec![], camera: false,
                 country: if g("tvg-country").is_empty() { from } else { g("tvg-country") }.to_lowercase(), id: id.into(), geo: low.contains("geo-blocked") || t.contains('Ⓖ'), seldom: low.contains("not 24/7"), org,
             });
         }

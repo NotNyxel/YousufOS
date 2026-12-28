@@ -1888,5 +1888,19 @@
   "Yellow": "الأصفر",
   "Live TV: yellow on an internet channel, then Record. While watching one, the blue button records it for two hours.": "في البث المباشر: الزر الأصفر على قناة إنترنت ثم تسجيل. وأثناء مشاهدتها يسجلها الزر الأزرق لساعتين.",
   "This TV's own tuner says it can record the dish, too: YousufOS can't use that yet.": "يقول مستقبل هذا التلفاز إنه يستطيع تسجيل قنوات الدش أيضاً، لكن YousufOS لا يستخدم ذلك بعد.",
-  "This TV doesn't let apps record channels from the dish.": "لا يسمح هذا التلفاز للتطبيقات بتسجيل قنوات الدش."
+  "This TV doesn't let apps record channels from the dish.": "لا يسمح هذا التلفاز للتطبيقات بتسجيل قنوات الدش.",
+  "How long the dua stays": "مدة بقاء الدعاء",
+  "After the voice has finished": "بعد انتهاء الصوت",
+  "5 seconds": "5 ثوانٍ",
+  "10 seconds": "10 ثوانٍ",
+  "20 seconds": "20 ثانية",
+  "30 seconds": "30 ثانية",
+  "1 minute": "دقيقة",
+  "2 minutes": "دقيقتان",
+  "5 minutes": "5 دقائق",
+  "Until someone presses OK": "حتى يضغط أحد على OK",
+  "Off: it asks first. On: new versions install by themselves when nobody has used the TV for ten minutes": "متوقف: يسأل أولاً. مُفعّل: تُثبَّت الإصدارات الجديدة وحدها عندما لا يستخدم أحد التلفاز لعشر دقائق",
+  "YousufOS closes for about a minute while it updates.": "يُغلق YousufOS نحو دقيقة أثناء التحديث.",
+  "Update now": "حدّث الآن",
+  "Skip this version": "تخطَّ هذا الإصدار"
 }

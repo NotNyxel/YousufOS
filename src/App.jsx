@@ -1439,7 +1439,8 @@ export default function App() {
     update("updates.lastCheck", Date.now());
     lookForUpdate(u).then((r) => {
       if (!r.available || r.latest === u.skip) return;
-      if (isAndroid() && u.autoInstall !== false) {
+      // (4.6.4: it asks first, unless someone switched this on. The old switch was "autoInstall".)
+      if (isAndroid() && u.byItself === true) {
         // Not in the middle of a video or the Adhan; the next check tries again.
         if (android().playerOpen() || adhan) {
           update("updates.lastCheck", 0);
@@ -1448,7 +1449,7 @@ export default function App() {
         setToast(t("Updating YousufOS to {version}…", { version: r.latest }));
         // The download can take a while: if a video, another app or the Adhan is
         // on by then, the install waits until it's over.
-        const busyNow = () => android().playerOpen() || document.hidden || !!document.querySelector("[data-adhan-screen]");
+        const busyNow = () => android().playerOpen() || document.hidden || Date.now() - lastInput.current < 600000 || !!document.querySelector("[data-adhan-screen]");
         const whenFree = async () => {
           while (busyNow()) await new Promise((ok) => setTimeout(ok, 20000));
           // Android closes YousufOS in a moment: this says why.

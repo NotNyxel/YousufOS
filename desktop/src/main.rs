@@ -2,6 +2,7 @@
 //! The other version starts this and still has the pages that aren't here yet; they
 //! tell each other where to go on, one line of JSON at a time (src-tauri/src/nest.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod cams;
 mod el;
 mod homes;
 mod lists;
@@ -39,7 +40,7 @@ use std::{
 };
 
 /// The pages that are here.
-const PAGES: [&str; 8] = ["home", "livetv", "prayer", "quran", "apps", "news", "settings", "search"];
+const PAGES: [&str; 9] = ["home", "livetv", "cameras", "prayer", "quran", "apps", "news", "settings", "search"];
 
 /// Everything on the screen, and what the keys do to it.
 pub struct Ui {
@@ -101,7 +102,7 @@ impl Ui {
             calendar: times::Calendar::new(&o), times: times::now(&o, now), o, page: "home".into(), menu: false, weather: None, news: Default::default(), news_loading: false, now, sleep: String::new(),
             photo: Default::default(), one: 0, slide: 0, deep: false, about: String::new(), menu_at: String::new(), family: vec![], eid: String::new(), ramadan: None,
             section: "appearance".into(), find: String::new(), unlocked: false, armed: None, sheets: vec![], toast: None, info: json!({}), seek: Default::default(),
-            part: "surahs".into(), recite: Default::default(), kept, tv: Default::default(),
+            part: "surahs".into(), recite: Default::default(), kept, tv: Default::default(), cams: Default::default(),
         };
         Ui { app, nest: Nest::default(), wall: Default::default(), look, fonts: text::Type::new(res.clone()), pics: pics::Pics::new(res, dir.join("pics")), dirty: true, shown: false, peek: None, told: None, clock: 0.0, look_at: None, part_at: None, slide_at: 14000.0, left: false, sets: 0, asked: 0, answers: HashMap::new(), learn: None, active: f64::MIN, reciter: None, read_at: None }
     }
@@ -136,6 +137,9 @@ impl Ui {
         self.app.o.put(v);
         // (Mostly it only says again what was changed here.)
         if was != self.app.o.all {
+            if cams::changed(&was, &self.app.o.all) {
+                self.app.cams = Default::default()
+            }
             self.fresh()
         }
     }
@@ -311,7 +315,7 @@ impl Ui {
     }
     /// It's here. (Live TV: when there's something to play it with.)
     fn has(&self, page: &str) -> bool {
-        PAGES.contains(&page) && (page != "livetv" || !self.app.tv.none)
+        PAGES.contains(&page) && (!["livetv", "cameras"].contains(&page) || !self.app.tv.none)
     }
     pub fn go(&mut self, page: &str, section: &str) {
         self.peek = None;

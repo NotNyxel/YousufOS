@@ -203,6 +203,7 @@ class TunerActivity : ComponentActivity() {
     })
 
     Bridge.tuner = this
+    Bridge.backUntil = 0
     val b = browseWith
     browseWith = null
     if (b != null) startBrowsing(b) else load(intent)
@@ -452,8 +453,11 @@ class TunerActivity : ComponentActivity() {
     Bridge.tuner = null
     if (browse != null) Trail.step("native Live TV: closed ($pageTo)")
     Watch.where = ""
-    if (browse != null) Bridge.emit("browse-closed", JSONObject().put("to", pageTo).toString())
-    Bridge.emit("player-closed", JSONObject().put("error", false).put("index", index).put("tuner", true).toString())
+    val held = heldForAdhan && Bridge.adhanHold
+    if (browse != null) Bridge.emit("browse-closed", JSONObject().put("to", if (held) "held" else pageTo).toString())
+    val said = JSONObject().put("error", false).put("index", index).put("tuner", true).toString()
+    // Only until the Adhan is over: then the channel carries on (Bridge.adhanDone).
+    if (held) Bridge.left = "player-closed" to said else Bridge.emit("player-closed", said)
   }
 
   private fun leave(to: String) {
@@ -606,6 +610,7 @@ class TunerActivity : ComponentActivity() {
     }
     index = i.getIntExtra(EXTRA_INDEX, 0).coerceIn(0, list.length() - 1)
     listLabel = labels.optString("list")
+    if (labels.has("proxy")) proxy = labels.optString("proxy")
     checking = labels.optBoolean("check")
     direction = 0
     words = null
@@ -1062,6 +1067,12 @@ class TunerActivity : ComponentActivity() {
 
   // ------------------------------------------------------------- the Adhan
   /** The Adhan is starting: stop the picture and wait behind YousufOS. */
+  /** To open the same channel again; null: only its list was open, or the channels were being checked. */
+  fun again(): Intent? {
+    if (browsing || checking || current() == null) return null
+    return Intent(this, TunerActivity::class.java).putExtra(EXTRA_LIST, list.toString()).putExtra(EXTRA_INDEX, index)
+      .putExtra(EXTRA_LABELS, JSONObject(labels.toString()).put("list", listLabel).put("proxy", proxy).toString())
+  }
   fun holdForAdhan() {
     heldForAdhan = true
     calm()

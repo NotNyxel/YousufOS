@@ -120,6 +120,7 @@ class PlayerActivity : ComponentActivity() {
     okToApp = req.optBoolean("okToApp", false)
     started = System.currentTimeMillis()
     Bridge.player = this
+    Bridge.backUntil = 0
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     WindowCompat.setDecorFitsSystemWindows(window, false)
     WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
@@ -200,9 +201,10 @@ class PlayerActivity : ComponentActivity() {
     } else {
       entries = req.optJSONArray("entries") ?: JSONArray()
       val items = (0 until entries.length()).map { i -> mediaItem(entries.getJSONObject(i)) }
-      val first = entries.optJSONObject(0)
+      val at = req.optInt("first", 0).coerceIn(0, (items.size - 1).coerceAtLeast(0)) // (carried on after the Adhan)
+      val first = entries.optJSONObject(at)
       val startMs = ((first?.optDouble("start", 0.0) ?: 0.0).coerceAtLeast(0.0) * 1000).toLong()
-      player.setMediaItems(items, 0, startMs)
+      player.setMediaItems(items, at, startMs)
       player.prepare()
       player.playWhenReady = first?.optBoolean("pause", false) != true
       if (req.optBoolean("audioOnly")) view.useArtwork = true
@@ -536,9 +538,12 @@ class PlayerActivity : ComponentActivity() {
   private fun report() {
     if (reported) return
     reported = true
+    val held = heldForAdhan && Bridge.adhanHold
     val error = failed && System.currentTimeMillis() - started < 20_000
-    if (live) Bridge.emit("player-closed", JSONObject().put("error", error).put("index", channel).toString())
-    else Bridge.emit("media-closed", JSONObject().put("error", error).put("state", state()).toString())
+    val said = if (live) "player-closed" to JSONObject().put("error", error && !held).put("index", channel).toString()
+      else "media-closed" to JSONObject().put("error", error && !held).put("state", state()).toString()
+    // Only until the Adhan is over: then it carries on (Bridge.adhanDone).
+    if (held) Bridge.left = said else Bridge.emit(said.first, said.second)
   }
 
   private fun close() {
@@ -554,6 +559,17 @@ class PlayerActivity : ComponentActivity() {
   private var heldForAdhan = false
 
   /** The Adhan is starting: pause and wait behind YousufOS (Bridge.adhanDone brings it back). */
+  /** To open it again as it is now. */
+  fun again(): Intent {
+    val q = JSONObject(req.toString())
+    if (live) q.put("index", channel)
+    else if (::player.isInitialized) {
+      val i = player.currentMediaItemIndex
+      q.put("first", i)
+      q.optJSONArray("entries")?.optJSONObject(i)?.put("start", player.currentPosition.coerceAtLeast(0) / 1000.0)?.put("pause", !player.playWhenReady)
+    }
+    return Intent(this, PlayerActivity::class.java).putExtra("req", q.toString())
+  }
   fun holdForAdhan() {
     heldForAdhan = true
     if (::player.isInitialized) player.playWhenReady = false
