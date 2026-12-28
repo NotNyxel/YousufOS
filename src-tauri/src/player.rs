@@ -21,12 +21,20 @@ pub struct Player(Mutex<Option<Mpv>>);
 pub struct Mpv {
     child: Child,
     socket: PathBuf,
+    /// YousufOS's own player (where mpv isn't installed) is told things here.
+    to: Option<std::process::ChildStdin>,
 }
 
 #[derive(Deserialize)]
 pub struct Channel {
     name: String,
     url: String,
+    #[serde(default)]
+    logo: String,
+    #[serde(default)]
+    ua: String,
+    #[serde(default, rename = "ref")]
+    referer: String,
 }
 
 pub fn is_running(app: &AppHandle) -> bool {
@@ -48,6 +56,18 @@ pub fn stop(app: &AppHandle) -> bool {
 
 /// Sends an mpv input command, e.g. ["playlist-next"].
 pub fn command(app: &AppHandle, args: &[&str]) {
+    if let Some(Mpv { to: Some(to), .. }) = app.state::<Player>().0.lock().unwrap().as_mut() {
+        let line = match args {
+            ["keypress", k] => serde_json::json!({ "key": match *k { "UP" => "ArrowUp", "DOWN" => "ArrowDown", "LEFT" => "ArrowLeft", "RIGHT" => "ArrowRight", "ENTER" | "SPACE" => "Enter", "ESC" => "Escape", "PGUP" => "PageUp", "PGDWN" => "PageDown", _ => "y" } }),
+            ["quit", ..] => serde_json::json!({ "quit": true }),
+            ["show-text", s, ..] => serde_json::json!({ "toast": s }),
+            ["cycle", "pause"] => serde_json::json!({ "pause": "cycle" }),
+            [_, "pause", v] => serde_json::json!({ "pause": v }),
+            _ => return,
+        };
+        let _ = writeln!(to, "{line}").and_then(|_| to.flush());
+        return;
+    }
     #[cfg(unix)]
     {
         let socket = match app.state::<Player>().0.lock().unwrap().as_ref() {
@@ -109,7 +129,7 @@ pub fn play_external(app: AppHandle, channels: Vec<Channel>, index: usize) -> Re
     fs::write(&conf, INPUT_CONF).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(&socket);
 
-    let child = Command::new("mpv")
+    let mpv = Command::new("mpv")
         .args([
             "--fs",
             "--ontop",
@@ -137,16 +157,19 @@ pub fn play_external(app: AppHandle, channels: Vec<Channel>, index: usize) -> Re
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                "mpv is not installed. Install it with: sudo apt install mpv".to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
+        .spawn();
+    let (child, to) = match mpv {
+        Ok(c) => (c, None),
+        // Without it: the player that comes with YousufOS.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let list: Vec<_> = channels.iter().map(|c| serde_json::json!({ "name": c.name, "url": c.url.trim(), "logo": c.logo, "ua": c.ua, "ref": c.referer })).collect();
+            let line = serde_json::json!({ "info": { "proxy": crate::stream_proxy().unwrap_or_default() }, "watch": { "list": list, "i": index } });
+            crate::nest::watch(&app, crate::config_path(&app)?, &line).map(|(c, i)| (c, Some(i)))?
+        }
+        Err(e) => return Err(e.to_string()),
+    };
     let pid = child.id();
-    *app.state::<Player>().0.lock().unwrap() = Some(Mpv { child, socket });
+    *app.state::<Player>().0.lock().unwrap() = Some(Mpv { child, socket, to });
 
     // Back to the channel list when mpv quits (Back pressed, or nothing played).
     let started = std::time::Instant::now();
@@ -315,7 +338,7 @@ pub fn play_media(app: AppHandle, entries: Vec<MediaEntry>, headers: Vec<String>
             }
         })?;
     let pid = child.id();
-    *app.state::<Player>().0.lock().unwrap() = Some(Mpv { child, socket: socket.clone() });
+    *app.state::<Player>().0.lock().unwrap() = Some(Mpv { child, socket: socket.clone(), to: None });
 
     let state = std::sync::Arc::new(Mutex::new(serde_json::json!({ "pos": 0.0, "duration": 0.0, "paused": false, "index": 0, "pid": pid })));
     #[cfg(unix)]

@@ -83,12 +83,7 @@ pub fn nest_send(app: AppHandle, line: Value) {
     }
     #[cfg(windows)]
     if let (true, Some((c, _))) = (show, app.state::<Nest>().to.lock().unwrap().as_ref()) {
-        // Only who's in front may put another one there.
-        #[link(name = "user32")]
-        extern "system" {
-            fn AllowSetForegroundWindow(id: u32) -> i32;
-        }
-        unsafe { AllowSetForegroundWindow(c.id()) };
+        front_for(c.id());
     }
     if show || line.get("hide").is_some() {
         app.state::<Nest>().front.store(show, Ordering::Relaxed);
@@ -113,6 +108,42 @@ pub fn stop(app: &AppHandle) {
     }
 }
 
+/// The program, with where it finds its things.
+fn ours(app: &AppHandle) -> Option<Command> {
+    let mut cmd = Command::new(program()?);
+    cmd.arg("--res").arg(app.path().resource_dir().unwrap_or_default().join("nest")).arg("--data").arg(app_data_dir(app).join("nest")).arg("--keep").arg(app.path().app_data_dir().unwrap_or_else(|_| app_data_dir(app))).stdin(Stdio::piped()).stdout(Stdio::piped());
+    Some(cmd)
+}
+/// Only its player, for the web version: mpv's library is in it, so nothing has to be installed.
+/// What it changes in the settings (a favourite, the channel watched last) is passed on.
+pub fn watch(app: &AppHandle, conf: PathBuf, line: &Value) -> Result<(Child, ChildStdin), String> {
+    let mut cmd = ours(app).ok_or("There's no player on this computer.")?;
+    let mut c = cmd.arg("--watch").arg("yes").arg("--conf").arg(conf).spawn().map_err(|e| e.to_string())?;
+    let (Some(mut i), Some(o)) = (c.stdin.take(), c.stdout.take()) else { return Err("There's no player on this computer.".into()) };
+    front_for(c.id());
+    writeln!(i, "{line}").and_then(|_| i.flush()).map_err(|e| e.to_string())?;
+    let a = app.clone();
+    std::thread::spawn(move || {
+        for l in BufReader::new(o).lines().map_while(Result::ok) {
+            if let Some(v) = serde_json::from_str::<Value>(&l).ok().and_then(|mut v| v.get_mut("nest-set").map(Value::take)) {
+                let _ = a.emit("nest-set", v);
+            }
+        }
+    });
+    Ok((c, i))
+}
+/// Only who's in front may put another one there.
+fn front_for(_id: u32) {
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        extern "system" {
+            fn AllowSetForegroundWindow(id: u32) -> i32;
+        }
+        unsafe { AllowSetForegroundWindow(_id) };
+    }
+}
+
 fn start(app: &AppHandle) -> bool {
     let s = app.state::<Nest>();
     let mut to = s.to.lock().unwrap();
@@ -120,10 +151,7 @@ fn start(app: &AppHandle) -> bool {
         return true;
     }
     let n = tried(app);
-    let Some(p) = program().filter(|_| n < 2) else { return false };
-    let res = app.path().resource_dir().unwrap_or_default().join("nest");
-    let mut cmd = Command::new(p);
-    cmd.arg("--res").arg(res).arg("--data").arg(app_data_dir(app).join("nest")).arg("--keep").arg(app.path().app_data_dir().unwrap_or_else(|_| app_data_dir(app))).stdin(Stdio::piped()).stdout(Stdio::piped());
+    let Some(mut cmd) = ours(app).filter(|_| n < 2) else { return false };
     let Ok(mut c) = cmd.spawn() else { return false };
     let (Some(i), Some(o)) = (c.stdin.take(), c.stdout.take()) else { return false };
     let _ = std::fs::write(tries(app), (n + 1).to_string());

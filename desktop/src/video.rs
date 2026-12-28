@@ -326,6 +326,42 @@ impl Drop for Video {
     }
 }
 
+/// Tests, also where there's no screen: is the library there, and does it play this? 0: it does.
+pub fn test(file: &str) -> i32 {
+    let Some(lib) = Lib::find() else {
+        eprintln!("mpv's library isn't here");
+        return 1;
+    };
+    unsafe {
+        let mpv = (lib.create)();
+        for (k, v) in [("vo", "null"), ("ao", "null"), ("config", "no"), ("idle", "yes")] {
+            (lib.set)(mpv, c(k).as_ptr(), c(v).as_ptr());
+        }
+        if (lib.initialize)(mpv) < 0 {
+            return 2;
+        }
+        let v = (lib.get)(mpv, c"mpv-version".as_ptr());
+        println!("{}", CStr::from_ptr(v).to_string_lossy());
+        let f = c(file);
+        let a = [c"loadfile".as_ptr(), f.as_ptr(), null()];
+        (lib.command)(mpv, 0, a.as_ptr());
+        for _ in 0..200 {
+            let e = &*(lib.event)(mpv, 0.1);
+            if e.id == PLAYING {
+                for k in [c"video-codec", c"audio-codec", c"width"] {
+                    let v = (lib.get)(mpv, k.as_ptr());
+                    println!("{}: {}", k.to_string_lossy(), if v.is_null() { "-".into() } else { CStr::from_ptr(v).to_string_lossy() });
+                }
+                return 0;
+            }
+            if e.id == END {
+                return 3;
+            }
+        }
+        4
+    }
+}
+
 /// The screen stays on as long as this is kept.
 pub struct Awake(#[cfg(unix)] Option<std::process::Child>);
 #[cfg(windows)]

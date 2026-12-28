@@ -10,7 +10,9 @@
     "resources": {
       "../native/": "nest/native/",
       "../src/assets/wallpapers/": "nest/wallpapers/",
-      "gen/android/app/src/main/assets/fonts/": "nest/fonts/"
+      "gen/android/app/src/main/assets/fonts/": "nest/fonts/",
+      "binaries/libmpv-2.dll": "libmpv-2.dll",
+      "licenses/": "licenses/"
     }
   }
 }

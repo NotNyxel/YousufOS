@@ -1,0 +1,47 @@
+# The Windows installer, without a release: built, its player tried, a few pages drawn.
+name: Try PC
+on:
+  push:
+    branches: [try-pc]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            desktop
+          key: windows
+      - name: Build
+        shell: bash
+        run: |
+          npm ci
+          npx tauri build --bundles nsis
+          mkdir -p out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe out/
+      - name: As it's installed
+        shell: pwsh
+        run: |
+          $s = (Get-ChildItem out/*-setup.exe)[0].FullName
+          Start-Process $s -ArgumentList '/S' -Wait
+          $d = "$env:LOCALAPPDATA/YousufOS"
+          Get-ChildItem $d | Format-Table Name, Length
+          & "$d/yousufos-rust.exe" --res "$d/nest" --data "$env:TEMP/yos" --player scripts/clip.mp4 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "the player: $LASTEXITCODE" }
+          $n = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+          $j = foreach ($p in 'home','livetv','quran') { "{`"out`":`"out/$p.png`",`"page`":`"$p`",`"keys`":`"d`",`"now`":$n,`"conf`":{`"setup`":{`"done`":true}},`"feed`":`"`",`"info`":{},`"photo`":{}}" }
+          [IO.File]::WriteAllText("$pwd/jobs", ($j -join "`n"))
+          & "$d/yousufos-rust.exe" --res "$d/nest" --data "$env:TEMP/yos" --shots jobs | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "the pages: $LASTEXITCODE" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc
+          path: out/*

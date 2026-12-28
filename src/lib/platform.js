@@ -186,7 +186,7 @@ export const nowPlayable = (channels) => {
 export const playedAt = (i) => playedList[i];
 export const playExternal = (channels, index, extra) => {
   playedList = channels;
-  return invoke("play_external", { channels: channels.map((c) => ({ name: c.name, url: c.url })), index, extra });
+  return invoke("play_external", { channels: channels.map((c) => ({ name: c.name, url: c.url, logo: /^https?:/.test(c.logo || "") ? c.logo : "", ua: c.ua || "", ref: c.ref || "" })), index, extra });
 };
 export const playerCommand = (...args) => invoke("player_command", { args });
 

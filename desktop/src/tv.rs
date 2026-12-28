@@ -64,6 +64,8 @@ pub struct Tv {
     pub how: How,
     pub why: String,
     pub none: bool,
+    /// Only this is here, for the other version: no pages behind it.
+    pub alone: bool,
     /// Whether the other version was told that something plays.
     told: bool,
 }
@@ -476,6 +478,9 @@ fn options(u: &mut Ui, c: Ch) {
                     })
                 }).collect()) })
             }))
+        }
+        if a.tv.alone {
+            return l;
         }
         l.push(item("i:circle-dot", a.t("Record"), |u, c| {
             let (title, c) = (u.app.t("Record"), c.clone());

@@ -549,9 +549,14 @@ fn main() {
     if let Some(f) = arg("--check") {
         return check(&ui, &f);
     }
+    if let Some(f) = arg("--player") {
+        std::process::exit(video::test(&f));
+    }
     if let Some(f) = arg("--shots") {
         return shots(ui, &f);
     }
+    let mut ui = ui;
+    ui.app.tv.alone = arg("--watch").is_some();
     window::run(ui, &tell);
 }
 

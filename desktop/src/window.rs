@@ -285,6 +285,18 @@ impl Host {
                         crate::rows::typed(&mut self.ui, &c.to_string());
                     }
                 }
+                "pause" => {
+                    if let Some(Some(f)) = &self.film {
+                        if v == "cycle" { f.command(&["cycle", "pause"]) } else { f.set("pause", v.as_str().unwrap_or("no")) }
+                    }
+                }
+                // Only the player, for the other version.
+                "watch" => {
+                    let l = v["list"].as_array().into_iter().flatten().map(|c| std::sync::Arc::new(crate::lists::Stream::of(c))).collect();
+                    self.tick(true);
+                    crate::tv::play(&mut self.ui, l, v["i"].as_u64().unwrap_or(0) as usize);
+                    self.front(true);
+                }
                 "answer" => self.ui.answer(v),
                 "window" => {
                     self.window = v == true;
@@ -581,6 +593,10 @@ impl ApplicationHandler<Msg> for Host {
         let clock = self.clock();
         let soon = self.ui.late(clock).into_iter().chain(self.hide).chain(self.above).fold(if self.ui.shown { clock + 1000.0 } else { clock + 60000.0 }, f64::min);
         self.film();
+        // It was closed (or this computer can't).
+        if self.ui.app.tv.alone && self.ui.shown && self.ui.app.tv.play.is_none() {
+            std::process::exit(if self.ui.app.tv.none { 5 } else { 0 })
+        }
         if self.ui.dirty && self.ui.shown {
             self.again()
         }

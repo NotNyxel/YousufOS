@@ -1,0 +1,17 @@
+libmpv-2.dll
+============
+
+YousufOS plays channels, cameras and films with libmpv, the library of mpv
+(https://mpv.io), which has FFmpeg (https://ffmpeg.org) and other free
+libraries in it. It is a separate file, used unchanged, and not part of
+YousufOS's own licence: it is under the GNU Lesser General Public License,
+version 2.1 or later (mpv) and version 3 or later (FFmpeg as built here).
+The texts are next to this file; the LGPL 3 builds on the GPL 3.
+
+You may replace libmpv-2.dll with another build of the same library.
+
+Where it comes from, and its source code:
+  the build     https://github.com/zhongfly/mpv-winbuild
+                (mpv-dev-lgpl-x86_64-20261228-git-ec8b33a694.7z)
+  mpv           https://github.com/mpv-player/mpv  (commit ec8b33a694)
+  FFmpeg        https://github.com/FFmpeg/FFmpeg   (commit a2d9195dd)
